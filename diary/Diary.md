@@ -66,3 +66,4 @@
 2026-11-27 — Fixed customer Browse Categories sidebar selection feedback and accessibility by syncing active/aria-pressed states with category chips, renaming the section label, and improving long-label wrapping; updated `FarmsupplySystems-UI-Starter/index.html`, `auth.js`, and `styles.css`.
 
 2026-11-29 — Improved Organization A customer portal usability without changing the Verdant palette or visual identity: made product images fully visible with contain sizing, simplified narrow desktop-site/mobile layout, moved cart below catalog on compact screens, and improved product card spacing and secondary actions; updated FarmsupplySystems-UI-Starter/styles.css. Commit 0360a0de8bcd8e3cee27b0d244f03e1adaae65b7.
+2026-11-29 — Added a complete, consistently framed illustrative image for product FS-022 (T-Post 6-Foot Galvanized) under `FarmsupplySystems-UI-Starter/assets/products/`; no product details or other product images changed.
