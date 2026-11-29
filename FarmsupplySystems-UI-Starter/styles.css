@@ -1195,3 +1195,185 @@
   outline: 2px solid #dbe8d7;
   outline-offset: 2px;
 }
+
+
+/* Customer portal UX pass — responsive desktop-site and full product visibility */
+.customer-portal .shop-product-media {
+  height: 176px;
+  background: #edf1e7;
+}
+.customer-portal .shop-product-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  object-position: center;
+  padding: 12px;
+  box-sizing: border-box;
+}
+.customer-portal .shop-product-card {
+  min-height: 0;
+}
+.customer-portal .shop-product-name {
+  min-height: 0;
+  line-height: 1.45;
+}
+.customer-portal .shop-product-description {
+  min-height: 0;
+}
+.customer-portal .shop-quick-view-button,
+.customer-portal .shop-compare-product-button {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid #e1e7dc;
+  border-radius: 7px;
+  background: #fff;
+  color: #45634b;
+  font: 600 9px 'DM Sans', sans-serif;
+  cursor: pointer;
+}
+.customer-portal .shop-quick-view-button:hover,
+.customer-portal .shop-compare-product-button:hover {
+  background: #eef3e9;
+  border-color: #cbd9c8;
+}
+
+/* Treat narrow desktop-site browser viewports as compact layouts too. */
+@media (max-width: 1100px) {
+  .customer-portal {
+    display: flex;
+    flex-direction: column;
+  }
+  .customer-portal .shop-sidebar {
+    position: sticky;
+    inset: 0 0 auto;
+    width: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 11px 16px;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+  .customer-portal .shop-brand {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  .customer-portal .shop-sidebar > .shop-nav-label,
+  .customer-portal .shop-sidebar > nav,
+  .customer-portal .shop-sidebar-divider,
+  .customer-portal .shop-help-card {
+    display: none;
+  }
+  .customer-portal .shop-account {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .customer-portal .shop-main {
+    min-height: 0;
+    margin: 0;
+  }
+  .customer-portal .shop-topbar {
+    position: sticky;
+    top: 0;
+    min-height: 62px;
+    padding: 10px 18px;
+    gap: 12px;
+  }
+  .customer-portal .shop-breadcrumb {
+    display: none;
+  }
+  .customer-portal .shop-search {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+  .customer-portal .shop-content-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .customer-portal .shop-product-column {
+    order: 1;
+  }
+  .customer-portal .shop-cart-column {
+    position: static;
+    order: 2;
+  }
+  .customer-portal .shop-cart-items {
+    max-height: 320px;
+  }
+  .customer-portal .shop-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .customer-portal .shop-product-media {
+    height: 164px;
+  }
+  .customer-portal .shop-workspace {
+    padding: 22px 20px;
+  }
+  .customer-portal .shop-category-chips {
+    padding-bottom: 7px;
+    scroll-snap-type: x proximity;
+  }
+  .customer-portal .shop-category-chips button {
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 680px) {
+  .customer-portal .shop-sidebar {
+    padding: 10px 13px;
+  }
+  .customer-portal .shop-account {
+    display: none;
+  }
+  .customer-portal .shop-topbar {
+    top: 0;
+    padding: 9px 13px;
+  }
+  .customer-portal .shop-workspace {
+    padding: 17px 13px;
+  }
+  .customer-portal .shop-hero {
+    min-height: 174px;
+  }
+  .customer-portal .shop-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .customer-portal .shop-product-card {
+    padding: 9px;
+  }
+  .customer-portal .shop-product-media {
+    height: 142px;
+    margin: -9px -9px 10px;
+  }
+  .customer-portal .shop-product-image {
+    padding: 9px;
+  }
+  .customer-portal .shop-product-price {
+    font-size: 14px;
+  }
+  .customer-portal .shop-add-button,
+  .customer-portal .shop-quick-view-button,
+  .customer-portal .shop-compare-product-button {
+    min-height: 38px;
+    font-size: 10px;
+  }
+  .customer-portal .shop-cart-card {
+    padding: 13px;
+  }
+}
+
+@media (max-width: 380px) {
+  .customer-portal .shop-product-grid {
+    grid-template-columns: 1fr;
+  }
+  .customer-portal .shop-product-media {
+    height: 190px;
+  }
+}
