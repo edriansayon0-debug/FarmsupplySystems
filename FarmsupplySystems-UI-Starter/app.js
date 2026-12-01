@@ -16,6 +16,16 @@ const ORG_ID = "4e762e56-2d6c-468d-a50b-6c009e700064";
 const content = document.getElementById("content");
 const title = document.getElementById("title");
 const toast = document.getElementById("toast");
+const dashboardMarkup = content.innerHTML;
+let dashboardOrganizationRole = document.getElementById("organizationCardRole")?.textContent || "Account Role";
+let activeAdminPage = null;
+let dashboardRequestSequence = 0;
+let dashboardLoadPromise = null;
+
+function getAdminPageFromHash(hash) {
+  const route = String(hash || "").replace(/^#/, "");
+  return labels[route] ? route : "dashboard";
+}
 
 let customers = [];
 let orders = [];
@@ -323,8 +333,19 @@ async function renderOrgAUsersPage() {
    PAGE NAVIGATION
 ========================================= */
 
-function navigate(page) {
+function navigate(page, options = {}) {
   if (!labels[page]) return;
+  if (activeAdminPage === page && !options.force) {
+    if (page === "dashboard" && options.refreshIfCurrent) {
+      refreshDashboardData({ notifySuccess: false });
+    }
+    return;
+  }
+  if (activeAdminPage === "dashboard" && page !== "dashboard") {
+    dashboardOrganizationRole = document.getElementById("organizationCardRole")?.textContent || dashboardOrganizationRole;
+    invalidateDashboardLoad();
+  }
+  activeAdminPage = page;
 
   
 async function renderSettingsPage(){
@@ -1018,8 +1039,13 @@ document.querySelectorAll(".nav").forEach((nav) => {
   title.textContent = labels[page];
 
   if (page === "dashboard") {
-    location.hash = "";
-    location.reload();
+    if (!options.fromLocation && location.hash) location.hash = "";
+    content.innerHTML = dashboardMarkup;
+    const roleElement = document.getElementById("organizationCardRole");
+    if (roleElement) roleElement.textContent = dashboardOrganizationRole;
+    document.getElementById("sidebar").classList.remove("open");
+    bindDashboardControls();
+    refreshDashboardData({ notifySuccess: false });
     return;
   }
 
@@ -1090,8 +1116,8 @@ document.querySelectorAll(".nav").forEach((nav) => {
   `;
 
   document.getElementById("back").onclick = () => {
-  location.reload();
-};
+    navigate("dashboard", { refreshIfCurrent: true });
+  };
 
   location.hash = page;
 
@@ -1100,14 +1126,14 @@ document.querySelectorAll(".nav").forEach((nav) => {
 
 document.querySelectorAll(".nav").forEach((nav) => {
   nav.addEventListener("click", () => {
-    navigate(nav.dataset.page);
+    navigate(nav.dataset.page, { refreshIfCurrent: true });
   });
 });
 
-document.querySelectorAll("[data-goto]").forEach((button) => {
-  button.addEventListener("click", () => {
-    navigate(button.dataset.goto);
-  });
+content.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-goto]");
+  if (!button || !content.contains(button)) return;
+  navigate(button.dataset.goto, { refreshIfCurrent: true });
 });
 
 document.getElementById("menu").onclick = () => {
@@ -1357,7 +1383,7 @@ async function fetchDashboardOrders(startDate) {
   return rows;
 }
 
-async function loadDashboardData() {
+async function loadDashboardData(requestId) {
   const previousYearStart = new Date(new Date().getFullYear() - 1, 0, 1);
   const results = await Promise.all([
     fetchDashboardProducts(),
@@ -1372,6 +1398,7 @@ async function loadDashboardData() {
   ]);
   if (results[1].error) throw results[1].error;
   if (results[3].error) throw results[3].error;
+  if (!isDashboardRequestCurrent(requestId)) return false;
   lowStockThreshold = Number(results[3].data?.low_stock_threshold ?? 10);
   dashboardProducts = results[0] || [];
   dashboardCustomers = results[1].data || [];
@@ -1380,6 +1407,7 @@ async function loadDashboardData() {
   renderDashboardSales();
   renderDashboardRecentOrders();
   renderDashboardLowStock();
+  return true;
 }
 
 function isDashboardPaidSale(order) {
@@ -1646,49 +1674,87 @@ function renderDashboardLowStock() {
   }).join("");
 }
 
+function isDashboardRequestCurrent(requestId) {
+  return activeAdminPage === "dashboard" && requestId === dashboardRequestSequence;
+}
+
+function invalidateDashboardLoad() {
+  dashboardRequestSequence += 1;
+  dashboardLoadPromise = null;
+}
+
 async function initializeDashboard() {
-  try {
-    const { data, error } = await supabase.auth.getSession();
-    if (error || !data.session) return;
+  if (activeAdminPage !== "dashboard") return false;
+  if (dashboardLoadPromise) return dashboardLoadPromise;
 
-    const { data: membership, error: membershipError } = await supabase
-      .from("organization_memberships").select("id")
-      .eq("organization_id", ORG_ID)
-      .eq("user_id", data.session.user.id)
-      .eq("status", "active").maybeSingle();
+  const requestId = ++dashboardRequestSequence;
+  const currentLoad = (async () => {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (!isDashboardRequestCurrent(requestId)) return false;
+      if (error || !data.session) return false;
 
-    if (membershipError) {
-      console.error("Dashboard membership check error:", membershipError);
-      return;
+      const { data: membership, error: membershipError } = await supabase
+        .from("organization_memberships").select("id")
+        .eq("organization_id", ORG_ID)
+        .eq("user_id", data.session.user.id)
+        .eq("status", "active").maybeSingle();
+
+      if (!isDashboardRequestCurrent(requestId)) return false;
+      if (membershipError) throw membershipError;
+      if (!membership) return false;
+
+      return await loadDashboardData(requestId);
+    } catch (error) {
+      if (isDashboardRequestCurrent(requestId) &&
+          document.getElementById("totalProductsValue")) {
+        console.error("Dashboard loading error:", error);
+        notify("Dashboard data could not be loaded: " + (error.message || "Unknown error"));
+      }
+      return false;
     }
-    if (!membership) return;
-    await loadDashboardData();
-  } catch (error) {
-    console.error("Dashboard loading error:", error);
-    if (document.getElementById("totalProductsValue")) {
-      notify("Dashboard data could not be loaded: " + error.message);
+  })();
+
+  dashboardLoadPromise = currentLoad;
+  try {
+    return await currentLoad;
+  } finally {
+    if (dashboardLoadPromise === currentLoad) dashboardLoadPromise = null;
+  }
+}
+
+async function refreshDashboardData({ notifySuccess = true } = {}) {
+  if (activeAdminPage !== "dashboard") return false;
+  const button = document.getElementById("refresh");
+  if (button?.disabled) return false;
+  const originalText = button?.textContent;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Refreshing...";
+  }
+
+  try {
+    const refreshed = await initializeDashboard();
+    if (refreshed && notifySuccess && activeAdminPage === "dashboard") {
+      notify("Dashboard data refreshed.");
+    }
+    return refreshed;
+  } finally {
+    if (button && document.getElementById("refresh") === button) {
+      button.disabled = false;
+      button.textContent = originalText || "↻ Refresh data";
     }
   }
 }
 
-document.getElementById("refresh").onclick = async () => {
-  const button = document.getElementById("refresh");
-  if (!button || button.disabled) return;
-  const originalText = button.textContent;
-  button.disabled = true;
-  button.textContent = "Refreshing...";
-  try {
-    await loadDashboardData();
-    notify("Dashboard data refreshed.");
-  } catch (error) {
-    console.error("Dashboard refresh error:", error);
-    notify("Unable to refresh dashboard: " + error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = originalText;
+function bindDashboardControls() {
+  const refreshButton = document.getElementById("refresh");
+  if (refreshButton) {
+    refreshButton.onclick = () => refreshDashboardData({ notifySuccess: true });
   }
-};
-
+  const periodSelect = document.getElementById("period");
+  if (periodSelect) periodSelect.onchange = renderDashboardSales;
+}
 
 document.getElementById("bell").onclick = () => {
   notify("Notifications will be connected in a later phase.");
@@ -2646,9 +2712,7 @@ async function loadCustomerManagement() {
    OPEN PAGE FROM URL HASH
 ========================================= */
 
-if (location.hash && labels[location.hash.slice(1)]) {
-  navigate(location.hash.slice(1));
-}
+// Initial route is restored after all page modules and state are initialized.
 
 
 /* =========================================
@@ -3198,11 +3262,19 @@ function showOrganizationCustomerForm(customer) {
 }
 
 
-// Load live dashboard data for signed-in organization members.
-initializeDashboard();
+function syncAdminPageFromLocation(force = false) {
+  const page = getAdminPageFromHash(location.hash);
+  navigate(page, { force, fromLocation: true });
+}
+
+window.addEventListener("hashchange", () => syncAdminPageFromLocation());
+window.addEventListener("popstate", () => syncAdminPageFromLocation());
+
+// Restore the requested page on direct links and after a manual browser reload.
+syncAdminPageFromLocation(true);
 
 supabase.auth.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_IN" && session) {
-    setTimeout(() => initializeDashboard(), 0);
+  if (event === "SIGNED_IN" && session && activeAdminPage === "dashboard") {
+    initializeDashboard();
   }
 });
