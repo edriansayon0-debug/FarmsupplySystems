@@ -1756,17 +1756,8 @@ function bindDashboardControls() {
   if (periodSelect) periodSelect.onchange = renderDashboardSales;
 }
 
-document.getElementById("bell").onclick = () => {
-  notify("Notifications will be connected in a later phase.");
-};
-
 document.getElementById("period").onchange = renderDashboardSales;
 
-document.getElementById("search").onkeydown = (event) => {
-  if (event.key === "Enter" && event.target.value.trim()) {
-    notify("Search will be connected in a later phase.");
-  }
-};
 
 /* =========================================
    LOAD CUSTOMER AND ORDER DATA
