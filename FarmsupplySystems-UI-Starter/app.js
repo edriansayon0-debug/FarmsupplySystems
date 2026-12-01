@@ -2657,6 +2657,8 @@ if (location.hash && labels[location.hash.slice(1)]) {
 
 let organizationCustomers = [];
 let selectedOrganizationCustomerId = null;
+let organizationCustomerPage = 1;
+let organizationCustomerPageSize = 10;
 
 async function loadOrganizationCustomerManagement() {
   title.textContent = "Customer Management";
@@ -2699,6 +2701,19 @@ async function loadOrganizationCustomerManagement() {
   <option value="business">Business</option>
 </select>
 
+<select id="organizationCustomerStatusFilter" aria-label="Filter customer status"
+  style="padding:9px 11px;border:1px solid #e5e1d8;border-radius:7px;background:#fff;font:12px DM Sans">
+  <option value="all">Status: All</option>
+  <option value="active">Active</option>
+  <option value="inactive">Inactive</option>
+</select>
+
+<label class="organization-customer-page-size-label" for="organizationCustomerPageSize">
+  Show <select id="organizationCustomerPageSize" aria-label="Customers per page">
+    <option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option>
+  </select>
+</label>
+
           <span class="count" id="organizationCustomerCount">
             Loading...
           </span>
@@ -2721,6 +2736,7 @@ async function loadOrganizationCustomerManagement() {
             </tbody>
           </table>
         </div>
+        <div class="organization-customer-pagination" id="organizationCustomerPagination" aria-label="Customer list pages"></div>
       </article>
 
       <article class="card panel">
@@ -2776,11 +2792,21 @@ async function loadOrganizationCustomerManagement() {
   document.getElementById("addOrganizationCustomer").onclick =
     () => showOrganizationCustomerForm(null);
 
-  document.getElementById("organizationCustomerSearch").oninput =
-    renderOrganizationCustomerRows;
-  
-  document.getElementById("organizationCustomerTypeFilter").onchange =
-  renderOrganizationCustomerRows;
+  const resetCustomerListPage = () => {
+    organizationCustomerPage = 1;
+    renderOrganizationCustomerRows();
+  };
+  document.getElementById("organizationCustomerSearch").oninput = resetCustomerListPage;
+  document.getElementById("organizationCustomerTypeFilter").onchange = resetCustomerListPage;
+  document.getElementById("organizationCustomerStatusFilter").onchange = resetCustomerListPage;
+
+  const pageSizeSelect = document.getElementById("organizationCustomerPageSize");
+  pageSizeSelect.value = String(organizationCustomerPageSize);
+  pageSizeSelect.onchange = () => {
+    const nextSize = Number(pageSizeSelect.value);
+    organizationCustomerPageSize = [10, 25, 50, 100].includes(nextSize) ? nextSize : 10;
+    resetCustomerListPage();
+  };
 
   await fetchOrganizationCustomers();
 
@@ -2866,93 +2892,88 @@ async function fetchOrganizationCustomers() {
   }
 }
 
+function filterOrganizationCustomers(rows, searchTerm, typeFilter, statusFilter) {
+  const term = String(searchTerm || "").trim().toLowerCase();
+  return (Array.isArray(rows) ? rows : []).filter(customer => {
+    const matchesSearch = [
+      customer.full_name, customer.business_name, customer.email,
+      customer.phone, customer.customer_type
+    ].some(value => String(value || "").toLowerCase().includes(term));
+    const matchesType = typeFilter === "all" || customer.customer_type === typeFilter;
+    const matchesStatus = statusFilter === "all" || customer.status === statusFilter;
+    return matchesSearch && matchesType && matchesStatus;
+  });
+}
+
+function paginateOrganizationCustomers(rows, requestedPage, requestedPageSize) {
+  const pageSize = [10, 25, 50, 100].includes(Number(requestedPageSize)) ? Number(requestedPageSize) : 10;
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = Math.min(Math.max(1, Number(requestedPage) || 1), pageCount);
+  const start = (page - 1) * pageSize;
+  return { page, pageCount, pageSize, start, rows: rows.slice(start, start + pageSize) };
+}
+
 function renderOrganizationCustomerRows() {
   const tbody = document.getElementById("organizationCustomerRows");
   const count = document.getElementById("organizationCustomerCount");
   const search = document.getElementById("organizationCustomerSearch");
+  const typeSelect = document.getElementById("organizationCustomerTypeFilter");
+  const statusSelect = document.getElementById("organizationCustomerStatusFilter");
+  const pager = document.getElementById("organizationCustomerPagination");
+  if (!tbody || !count || !search || !typeSelect || !statusSelect) return;
 
-  if (!tbody || !count || !search) return;
-
-const term = search.value.trim().toLowerCase();
-
-const typeFilter = document.getElementById(
-  "organizationCustomerTypeFilter"
-).value;
-
-const filtered = organizationCustomers.filter((customer) => {
-  const matchesSearch = [
-    customer.full_name,
-    customer.business_name,
-    customer.email,
-    customer.phone,
-    customer.customer_type,
-  ].some((value) =>
-    String(value || "").toLowerCase().includes(term)
-  );
-
-  const matchesType =
-    typeFilter === "all" ||
-    customer.customer_type === typeFilter;
-
-  return matchesSearch && matchesType;
-});
-
-  count.textContent = `${filtered.length} customers`;
+  const filtered = filterOrganizationCustomers(organizationCustomers, search.value, typeSelect.value, statusSelect.value);
+  const pagination = paginateOrganizationCustomers(filtered, organizationCustomerPage, organizationCustomerPageSize);
+  organizationCustomerPage = pagination.page;
+  count.textContent = filtered.length + (filtered.length === 1 ? " customer" : " customers");
   tbody.replaceChildren();
 
-  if (!filtered.length) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="6">No customers found. Click Add Customer to create one.</td>
-      </tr>
-    `;
-    return;
+  if (!pagination.rows.length) {
+    tbody.innerHTML = "<tr><td colspan='6'>No customers match your search or filters. Click Add Customer to create one.</td></tr>";
+  } else {
+    pagination.rows.forEach(customer => {
+      const row = document.createElement("tr");
+      if (customer.id === selectedOrganizationCustomerId) row.style.background = "#e8f5eb";
+      row.innerHTML =
+        '<td class="ref">' + safeText(customer.id.slice(0, 8).toUpperCase()) + '</td>' +
+        '<td>' + safeText(organizationCustomerDisplayName(customer)) + '</td>' +
+        '<td>' + safeText(customer.customer_type) + '</td>' +
+        '<td>' + money(getOrganizationCustomerPaidTotal(customer)) + '</td>' +
+        '<td><span class="' + (customer.status === "active" ? "tag" : "pending") + '">' + safeText(customer.status) + '</span></td>' +
+        '<td><button class="link" data-customer-edit="' + safeText(customer.id) + '">Edit</button></td>';
+      row.style.cursor = "pointer";
+      row.addEventListener("click", event => {
+        if (event.target.closest("[data-customer-edit]")) return;
+        selectedOrganizationCustomerId = customer.id;
+        renderOrganizationCustomerRows();
+        renderOrganizationCustomerDetails();
+      });
+      tbody.appendChild(row);
+    });
   }
 
-  filtered.forEach((customer) => {
-    const row = document.createElement("tr");
-
-    if (customer.id === selectedOrganizationCustomerId) {
-      row.style.background = "#e8f5eb";
-    }
-
-row.innerHTML = `
-  <td class="ref">${safeText(customer.id.slice(0, 8).toUpperCase())}</td>
-  <td>${safeText(organizationCustomerDisplayName(customer))}</td>
-  <td>${safeText(customer.customer_type)}</td>
-  <td>${money(getOrganizationCustomerPaidTotal(customer))}</td>
-  <td>
-    <span class="${customer.status === "active" ? "tag" : "pending"}">
-      ${safeText(customer.status)}
-    </span>
-  </td>
-  <td>
-    <button class="link" data-customer-edit="${safeText(customer.id)}">
-      Edit
-    </button>
-  </td>
-`;
-
-    row.style.cursor = "pointer";
-    row.addEventListener("click", (event) => {
-      if (event.target.closest("[data-customer-edit]")) return;
-
-      selectedOrganizationCustomerId = customer.id;
-      renderOrganizationCustomerRows();
-      renderOrganizationCustomerDetails();
+  if (pager) {
+    const first = filtered.length ? pagination.start + 1 : 0;
+    const last = Math.min(pagination.start + pagination.rows.length, filtered.length);
+    pager.innerHTML =
+      "<span>Showing " + first + "–" + last + " of " + filtered.length + "</span>" +
+      "<div class='organization-customer-page-controls'>" +
+      "<button type='button' data-customer-page='" + (pagination.page - 1) + "'" + (pagination.page <= 1 ? " disabled" : "") + ">Previous</button>" +
+      "<span>Page " + pagination.page + " of " + pagination.pageCount + "</span>" +
+      "<button type='button' data-customer-page='" + (pagination.page + 1) + "'" + (pagination.page >= pagination.pageCount ? " disabled" : "") + ">Next</button></div>";
+    pager.querySelectorAll("[data-customer-page]").forEach(button => {
+      button.addEventListener("click", () => {
+        if (button.disabled) return;
+        organizationCustomerPage = Number(button.dataset.customerPage);
+        renderOrganizationCustomerRows();
+      });
     });
+  }
 
-    tbody.appendChild(row);
-  });
-
-  tbody.querySelectorAll("[data-customer-edit]").forEach((button) => {
-    button.onclick = (event) => {
+  tbody.querySelectorAll("[data-customer-edit]").forEach(button => {
+    button.onclick = event => {
       event.stopPropagation();
-
-      const customer = organizationCustomers.find(
-        (item) => item.id === button.dataset.customerEdit
-      );
-
+      const customer = organizationCustomers.find(item => item.id === button.dataset.customerEdit);
       if (customer) showOrganizationCustomerForm(customer);
     };
   });

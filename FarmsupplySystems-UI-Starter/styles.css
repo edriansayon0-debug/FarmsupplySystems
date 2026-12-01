@@ -1567,3 +1567,13 @@
 .users-directory-count{margin:13px 0 0;color:#85877e;font-size:10px}
 @media(max-width:760px){.users-directory-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.users-search-label{grid-column:1/-1}}
 @media(max-width:480px){.users-directory-card{padding:13px}.users-directory-toolbar{grid-template-columns:minmax(0,1fr)}.users-search-label{grid-column:auto}}
+
+
+/* Organization A customer list pagination and compact filter controls */
+.organization-customer-page-size-label{display:inline-flex;align-items:center;gap:6px;color:#66758a;font-size:10px;font-weight:600}
+.organization-customer-page-size-label select{min-height:36px;padding:7px 9px;border:1px solid #e5e1d8;border-radius:7px;background:#fff;color:#35483c;font:11px 'DM Sans',sans-serif}
+.organization-customer-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;color:#85877e;font-size:10px}
+.organization-customer-page-controls{display:flex;align-items:center;gap:8px}
+.organization-customer-page-controls button{min-height:32px;padding:6px 11px;border:1px solid #dce4d8;border-radius:7px;background:#fff;color:#315a3e;font:600 10px 'DM Sans',sans-serif;cursor:pointer}
+.organization-customer-page-controls button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.organization-customer-pagination{align-items:flex-start;flex-direction:column}.organization-customer-page-controls{width:100%;justify-content:space-between}}
