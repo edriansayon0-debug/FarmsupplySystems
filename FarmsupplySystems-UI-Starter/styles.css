@@ -1541,3 +1541,29 @@
     flex-basis: 34px;
   }
 }
+
+
+/* Admin Users — read-only Organization A directory */
+.users-page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 18px}
+.users-page-heading h2{font:700 22px Outfit;color:#1b4332;margin:3px 0 5px}
+.users-page-heading p{color:#85877e;font-size:12px;margin:0}
+.users-page-message{font-size:12px;color:#66758a;margin:0 0 14px;min-height:18px;line-height:1.5}
+.users-page-message.is-success{color:#237447}
+.users-page-message.is-empty{color:#66758a}
+.users-page-message.is-error,.users-page-message.is-denied{color:#a52a2a}
+.users-directory-card{padding:18px;min-width:0}
+.users-directory-toolbar{display:grid;grid-template-columns:minmax(220px,1.8fr) repeat(2,minmax(150px,1fr));gap:10px;align-items:end;margin-bottom:16px}
+.users-directory-toolbar label{display:flex;flex-direction:column;gap:5px;min-width:0;color:#526257;font-size:10px;font-weight:700}
+.users-directory-toolbar input,.users-directory-toolbar select{width:100%;min-width:0;min-height:40px;box-sizing:border-box;border:1px solid #e5e1d8;border-radius:7px;background:#fff;padding:9px 10px;color:#26372c;font:12px 'DM Sans',sans-serif}
+.users-directory-table-wrap{width:100%;overflow-x:auto}
+.users-directory-table{width:100%;min-width:620px;border-collapse:collapse;font-size:11px;text-align:left}
+.users-directory-table th{padding:12px 13px;background:#f6f7f3;color:#66756a;font-size:9px;font-weight:800;letter-spacing:.5px;white-space:nowrap}
+.users-directory-table td{padding:13px;border-bottom:1px solid #edf0e9;color:#35483c;vertical-align:middle;overflow-wrap:anywhere}
+.users-directory-table tbody tr:last-child td{border-bottom:0}
+.users-table-empty{text-align:center!important;color:#85877e!important;padding:28px 12px!important}
+.users-membership-status{display:inline-flex;align-items:center;border-radius:20px;padding:5px 9px;font-size:10px;font-weight:700;background:#f0f2ed;color:#66756a}
+.users-membership-status.is-active{background:#e8f5eb;color:#276749}
+.users-membership-status.is-inactive{background:#fbeceb;color:#a52a2a}
+.users-directory-count{margin:13px 0 0;color:#85877e;font-size:10px}
+@media(max-width:760px){.users-directory-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.users-search-label{grid-column:1/-1}}
+@media(max-width:480px){.users-directory-card{padding:13px}.users-directory-toolbar{grid-template-columns:minmax(0,1fr)}.users-search-label{grid-column:auto}}

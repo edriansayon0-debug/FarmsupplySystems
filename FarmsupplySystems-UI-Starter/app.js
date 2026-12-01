@@ -193,6 +193,132 @@ function statusClass(status) {
   return "pending";
 }
 
+
+function filterOrgAUserRows(rows, filters = {}) {
+  const search = String(filters.search || "").trim().toLocaleLowerCase();
+  const role = String(filters.role || "all");
+  const status = String(filters.status || "all");
+  return (Array.isArray(rows) ? rows : []).filter((row) => {
+    const name = String(row?.name || "");
+    const email = String(row?.email || "");
+    const rowRole = String(row?.role || "");
+    const rowStatus = String(row?.membership_status || "");
+    const matchesSearch = !search ||
+      name.toLocaleLowerCase().includes(search) ||
+      email.toLocaleLowerCase().includes(search);
+    return matchesSearch &&
+      (role === "all" || rowRole === role) &&
+      (status === "all" || rowStatus === status);
+  });
+}
+
+async function renderOrgAUsersPage() {
+  location.hash = "users";
+  document.getElementById("sidebar").classList.remove("open");
+  content.innerHTML = [
+    '<div class="users-page-heading"><div><span class="reports-kicker">ORGANIZATION A</span><h2>Admin Users</h2><p>View accounts and membership status for Farm Supplies &amp; Equipment</p></div></div>',
+    '<p class="users-page-message" id="usersPageMessage" role="status" aria-live="polite">Loading Organization A users...</p>',
+    '<section class="card users-directory-card"><div class="users-directory-toolbar">',
+    '<label class="users-search-label" for="usersSearch">Search users<input id="usersSearch" type="search" placeholder="Search by name or email" autocomplete="off"></label>',
+    '<label for="usersRoleFilter">Role<select id="usersRoleFilter"><option value="all">All roles</option><option value="org_admin">Organization Admin</option><option value="staff">Staff</option></select></label>',
+    '<label for="usersStatusFilter">Membership status<select id="usersStatusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>',
+    '</div><div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Membership status</th></tr></thead><tbody id="usersDirectoryRows"></tbody></table></div><p class="users-directory-count" id="usersDirectoryCount"></p></section>'
+  ].join("");
+
+  const message = document.getElementById("usersPageMessage");
+  const searchInput = document.getElementById("usersSearch");
+  const roleFilter = document.getElementById("usersRoleFilter");
+  const statusFilter = document.getElementById("usersStatusFilter");
+  const tableBody = document.getElementById("usersDirectoryRows");
+  const count = document.getElementById("usersDirectoryCount");
+  let directoryRows = [];
+
+  const setMessage = (text, kind = "") => {
+    message.textContent = text;
+    message.className = "users-page-message" + (kind ? " is-" + kind : "");
+  };
+
+  const renderRows = () => {
+    const filtered = filterOrgAUserRows(directoryRows, {
+      search: searchInput.value, role: roleFilter.value, status: statusFilter.value,
+    });
+    tableBody.replaceChildren();
+    if (!filtered.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 4;
+      cell.className = "users-table-empty";
+      cell.textContent = directoryRows.length
+        ? "No users match your search and filters."
+        : "No Organization A memberships were found.";
+      row.appendChild(cell);
+      tableBody.appendChild(row);
+    } else {
+      filtered.forEach((user) => {
+        const row = document.createElement("tr");
+        const values = [
+          String(user.name || "").trim() || "Unnamed user",
+          String(user.email || "").trim() || "Email unavailable",
+          user.role === "org_admin" ? "Organization Admin" :
+            user.role === "staff" ? "Staff" : String(user.role || "—"),
+          user.membership_status === "active" ? "Active" :
+            user.membership_status === "inactive" ? "Inactive" :
+              String(user.membership_status || "—"),
+        ];
+        values.forEach((value, index) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          if (index === 3) {
+            const status = document.createElement("span");
+            status.className = "users-membership-status" +
+              (user.membership_status === "active" ? " is-active" :
+                user.membership_status === "inactive" ? " is-inactive" : "");
+            status.textContent = value;
+            cell.replaceChildren(status);
+          }
+          row.appendChild(cell);
+        });
+        tableBody.appendChild(row);
+      });
+    }
+    count.textContent = filtered.length + " of " + directoryRows.length + " users";
+  };
+
+  searchInput.addEventListener("input", renderRows);
+  roleFilter.addEventListener("change", renderRows);
+  statusFilter.addEventListener("change", renderRows);
+
+  try {
+    const { data, error } = await supabase.rpc("get_org_a_user_directory");
+    if (error) {
+      const denied = error.code === "42501" ||
+        /permission denied|not authorized|authentication required|active administrator access/i.test(String(error.message || ""));
+      setMessage(
+        denied ? "Access denied. Only active Super Admins and active Organization A Admins can view this directory."
+          : "Unable to load Organization A users. " + String(error.message || "Please try again."),
+        denied ? "denied" : "error"
+      );
+      tableBody.replaceChildren();
+      count.textContent = "";
+      return;
+    }
+    directoryRows = Array.isArray(data) ? data : [];
+    setMessage(directoryRows.length ? "Organization A user directory loaded." : "No Organization A users were found.",
+      directoryRows.length ? "success" : "empty");
+    renderRows();
+  } catch (error) {
+    const denied = error?.code === "42501" ||
+      /permission denied|not authorized|authentication required|active administrator access/i.test(String(error?.message || ""));
+    setMessage(
+      denied ? "Access denied. Only active Super Admins and active Organization A Admins can view this directory."
+        : "Unable to load Organization A users. Please try again.",
+      denied ? "denied" : "error"
+    );
+    tableBody.replaceChildren();
+    count.textContent = "";
+  }
+}
+
 /* =========================================
    PAGE NAVIGATION
 ========================================= */
@@ -922,6 +1048,11 @@ document.querySelectorAll(".nav").forEach((nav) => {
     selectedCustomerId = null;
     selectedOrderId = null;
     loadTransactionsPage();
+    return;
+  }
+
+  if (page === "users") {
+    renderOrgAUsersPage();
     return;
   }
 
