@@ -60,6 +60,15 @@ function safeText(value) {
   });
 }
 
+
+function getAdminInitials(name){const parts=String(name||"Account").trim().split(/\s+/).filter(Boolean);return(parts.length>1?parts[0][0]+parts[1][0]:(parts[0]||"A").slice(0,2)).toUpperCase();}
+function validateAdminAvatarUrl(value){const raw=String(value??"").trim();if(!raw)return null;if(raw.length>2048)throw new Error("Avatar URL must be 2,048 characters or fewer.");let u;try{u=new URL(raw);}catch{throw new Error("Enter a valid HTTPS avatar URL.");}if(u.protocol!=="https:"||!u.hostname||u.username||u.password)throw new Error("Avatar URL must use HTTPS and cannot contain login credentials.");return u.href;}
+function validateAdminProfileFields(n,p,a){const full_name=String(n??"").trim(),phone=String(p??"").trim();if(full_name.length<2||full_name.length>80||/[\u0000-\u001f\u007f]/.test(full_name))throw new Error("Name must be 2–80 characters and cannot contain control characters.");if(phone&&(phone.length>20||!/^\+?[0-9\s().-]+$/.test(phone)||(phone.match(/\d/g)||[]).length<7||(phone.match(/\d/g)||[]).length>15))throw new Error("Enter a valid phone number (7–15 digits).");return{full_name,phone:phone||null,avatar_url:validateAdminAvatarUrl(a)};}
+async function saveAdminProfileRecord(client,id,data){const{data:row,error}=await client.from("profiles").update(data).eq("id",id).select("full_name, phone, avatar_url").single();if(error)throw error;if(!row)throw new Error("Profile update was not confirmed. Please refresh and try again.");return row;}
+async function changeAdminPasswordWithReauth(auth,user,currentPassword,newPassword){if(!user?.id||!user?.email)throw new Error("The signed-in administrator could not be verified. Please sign in again.");const{data:before,error:beforeError}=await auth.getUser();if(beforeError||!before?.user||before.user.id!==user.id||before.user.email?.toLowerCase()!==user.email.toLowerCase())throw new Error("Your signed-in administrator session changed. Please sign in again.");const{data:verified,error:verifyError}=await auth.signInWithPassword({email:before.user.email,password:currentPassword});if(verifyError)throw new Error("Current password could not be verified. Check it and try again.");if(!verified?.user||verified.user.id!==user.id)throw new Error("Password verification did not match the signed-in administrator. No password change was made.");const{data:after,error:afterError}=await auth.getUser();if(afterError||!after?.user||after.user.id!==user.id)throw new Error("The administrator session changed during verification. No password change was made.");const{error:updateError}=await auth.updateUser({password:newPassword});if(updateError)throw updateError;}
+function setAdminAvatar(element,name,url){if(!element)return;const initials=getAdminInitials(name);element.replaceChildren();let safe=null;try{safe=validateAdminAvatarUrl(url);}catch{}if(!safe){element.textContent=initials;return;}const img=document.createElement("img");img.alt="";img.decoding="async";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>element.replaceChildren(document.createTextNode(initials)),{once:true});img.src=safe;element.appendChild(img);}
+function updateAdminIdentity(profile){const name=String(profile?.full_name||"Account").trim()||"Account";["sidebarUserName","headerUserName"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=name;});setAdminAvatar(document.getElementById("sidebarAvatar"),name,profile?.avatar_url);setAdminAvatar(document.getElementById("headerAvatar"),name,profile?.avatar_url);}
+
 function dateText(value) {
   if (!value) return "—";
 
@@ -99,6 +108,39 @@ function statusClass(status) {
 
 function navigate(page) {
   if (!labels[page]) return;
+
+  
+async function renderSettingsPage(){
+ location.hash="settings";document.getElementById("sidebar").classList.remove("open");
+ content.innerHTML=[
+ "<div class='settings-page-heading'><div><span class='reports-kicker'>ACCOUNT & ORGANIZATION</span><h2>Preferences &amp; System Settings</h2><p>Manage your own administrator profile and account security</p></div></div>",
+ "<p class='settings-page-status' id='settingsLoadMessage' role='status' aria-live='polite'>Loading your settings...</p><div class='settings-grid'>",
+ "<section class='card settings-card'><div class='settings-card-heading'><div><h3>Administrator Profile</h3><p>Only your own profile can be edited</p></div><div class='settings-avatar-preview avatar' id='settingsAvatarPreview'>A</div></div><form id='settingsProfileForm' novalidate><label for='settingsFullName'>Full name</label><input id='settingsFullName' type='text' maxlength='80' autocomplete='name' required><label for='settingsPhone'>Phone number</label><input id='settingsPhone' type='tel' maxlength='20' autocomplete='tel' placeholder='+63 9XX XXX XXXX'><label for='settingsAvatarUrl'>Avatar image URL</label><input id='settingsAvatarUrl' type='url' maxlength='2048' inputmode='url' placeholder='https://example.com/avatar.jpg'><small class='settings-help'>Use a secure HTTPS image link. Leave blank to show your initials.</small><p class='settings-form-message' id='settingsProfileMessage' role='status' aria-live='polite'></p><button class='settings-primary-button' id='settingsProfileSave' type='submit' disabled>Save Profile</button></form></section>",
+ "<section class='card settings-card'><div class='settings-card-heading'><div><h3>Account Security</h3><p>Verify your current password before changing it</p></div></div><form id='settingsPasswordForm' novalidate><label for='settingsCurrentPassword'>Current password</label><input id='settingsCurrentPassword' type='password' autocomplete='current-password' required><label for='settingsNewPassword'>New password</label><input id='settingsNewPassword' type='password' autocomplete='new-password' required><label for='settingsConfirmPassword'>Confirm new password</label><input id='settingsConfirmPassword' type='password' autocomplete='new-password' required><small class='settings-help'>Use at least 8 characters. Supabase Auth enforces the project's configured password policy.</small><p class='settings-form-message' id='settingsPasswordMessage' role='status' aria-live='polite'></p><button class='settings-primary-button' id='settingsPasswordSave' type='submit' disabled>Change Password</button></form></section>",
+ "<section class='card settings-card settings-organization-card'><div class='settings-card-heading'><div><h3>Organization Information</h3><p>Read-only details for your authorized organization</p></div><span class='settings-readonly-label'>READ ONLY</span></div><div class='settings-organization-grid'><div><small>Organization</small><strong id='settingsOrgName'>—</strong></div><div><small>Organization Code</small><strong id='settingsOrgCode'>—</strong></div><div><small>Status</small><strong id='settingsOrgStatus'>—</strong></div><div class='settings-org-description'><small>Description</small><p id='settingsOrgDescription'>—</p></div></div></section>",
+ "<section class='card settings-card settings-inventory-card'><div><h3>Inventory Settings</h3><p>The low-stock alert threshold is managed in Inventory. No duplicate setting is created here.</p></div><button type='button' class='settings-secondary-button' id='settingsInventoryLink'>Manage Inventory Threshold →</button></section></div>"
+ ].join("");
+ const load=document.getElementById("settingsLoadMessage"),pf=document.getElementById("settingsProfileForm"),pw=document.getElementById("settingsPasswordForm"),ps=document.getElementById("settingsProfileSave"),ws=document.getElementById("settingsPasswordSave"),pm=document.getElementById("settingsProfileMessage"),wm=document.getElementById("settingsPasswordMessage");let user=null;
+ try{const{data:u,error:ue}=await supabase.auth.getUser();if(ue)throw ue;user=u.user;if(!user)throw new Error("Your session has expired. Please sign in again.");
+ const[pr,mr]=await Promise.all([supabase.from("profiles").select("full_name, phone, avatar_url, role, is_active").eq("id",user.id).maybeSingle(),supabase.from("organization_memberships").select("role, status").eq("organization_id",ORG_ID).eq("user_id",user.id).eq("status","active").maybeSingle()]);
+ if(pr.error)throw pr.error;if(mr.error)throw mr.error;const profile=pr.data;if(!profile||!profile.is_active)throw new Error("An active administrator profile is required to use Settings.");
+ const superAdmin=profile.role==="super_admin",orgAdmin=profile.role==="organization_admin"&&mr.data?.role==="org_admin"&&mr.data?.status==="active";if(!superAdmin&&!orgAdmin)throw new Error("You do not have administrator access to this organization.");
+ const{data:org,error:oe}=await supabase.from("organizations").select("name, organization_code, description, is_active").eq("id",ORG_ID).maybeSingle();if(oe)throw oe;if(!org)throw new Error("Your authorized organization could not be found.");
+ document.getElementById("settingsFullName").value=profile.full_name||"";document.getElementById("settingsPhone").value=profile.phone||"";document.getElementById("settingsAvatarUrl").value=profile.avatar_url||"";setAdminAvatar(document.getElementById("settingsAvatarPreview"),profile.full_name||"Account",profile.avatar_url);
+ document.getElementById("settingsOrgName").textContent=org.name||"—";document.getElementById("settingsOrgCode").textContent=org.organization_code||"—";document.getElementById("settingsOrgStatus").textContent=org.is_active?"Active":"Inactive";document.getElementById("settingsOrgDescription").textContent=org.description||"—";
+ ps.disabled=false;ws.disabled=false;load.textContent="Settings loaded.";load.classList.add("is-success");
+ }catch(e){load.textContent=e.message||"Unable to load administrator settings.";load.classList.add("is-error");pf.querySelectorAll("input,button").forEach(x=>x.disabled=true);pw.querySelectorAll("input,button").forEach(x=>x.disabled=true);return;}
+ document.getElementById("settingsAvatarUrl").addEventListener("input",()=>setAdminAvatar(document.getElementById("settingsAvatarPreview"),document.getElementById("settingsFullName").value||"Account",document.getElementById("settingsAvatarUrl").value));
+ document.getElementById("settingsFullName").addEventListener("input",()=>setAdminAvatar(document.getElementById("settingsAvatarPreview"),document.getElementById("settingsFullName").value||"Account",document.getElementById("settingsAvatarUrl").value));
+ pf.addEventListener("submit",async ev=>{ev.preventDefault();if(pf.dataset.busy==="true"||!user)return;pm.textContent="";try{const payload=validateAdminProfileFields(document.getElementById("settingsFullName").value,document.getElementById("settingsPhone").value,document.getElementById("settingsAvatarUrl").value);pf.dataset.busy="true";ps.disabled=true;ps.textContent="Saving...";pm.textContent="Saving your profile...";const saved=await saveAdminProfileRecord(supabase,user.id,payload);updateAdminIdentity(saved);setAdminAvatar(document.getElementById("settingsAvatarPreview"),saved.full_name,saved.avatar_url);document.getElementById("settingsFullName").value=saved.full_name||"";document.getElementById("settingsPhone").value=saved.phone||"";document.getElementById("settingsAvatarUrl").value=saved.avatar_url||"";pm.textContent="Profile saved successfully.";pm.classList.remove("is-error");pm.classList.add("is-success");}catch(e){pm.textContent=e.message||"Unable to save your profile.";pm.classList.remove("is-success");pm.classList.add("is-error");}finally{pf.dataset.busy="false";ps.disabled=false;ps.textContent="Save Profile";}});
+ pw.addEventListener("submit",async ev=>{ev.preventDefault();if(pw.dataset.busy==="true"||!user)return;wm.textContent="";let current=document.getElementById("settingsCurrentPassword").value,next=document.getElementById("settingsNewPassword").value,confirm=document.getElementById("settingsConfirmPassword").value;
+ if(!current||!next||!confirm){wm.textContent="Complete all password fields.";wm.classList.add("is-error");return;}if(next.length<8){wm.textContent="New password must contain at least 8 characters.";wm.classList.add("is-error");return;}if(next!==confirm){wm.textContent="The new passwords do not match.";wm.classList.add("is-error");return;}if(next===current){wm.textContent="Choose a new password different from your current password.";wm.classList.add("is-error");return;}
+ pw.dataset.busy="true";ws.disabled=true;ws.textContent="Verifying...";wm.textContent="Verifying your current password...";wm.classList.remove("is-error","is-success");
+ try{await changeAdminPasswordWithReauth(supabase.auth,user,current,next);pw.reset();wm.textContent="Password changed successfully. Your password fields have been cleared.";wm.classList.add("is-success");}catch(e){wm.textContent=e.message||"Unable to change your password.";wm.classList.add("is-error");}finally{current="";next="";confirm="";pw.dataset.busy="false";ws.disabled=false;ws.textContent="Change Password";}
+ });
+ document.getElementById("settingsInventoryLink").addEventListener("click",()=>navigate("inventory"));
+}
+
 
   
 
@@ -746,6 +788,11 @@ document.querySelectorAll(".nav").forEach((nav) => {
     selectedCustomerId = null;
     selectedOrderId = null;
     loadTransactionsPage();
+    return;
+  }
+
+  if (page === "settings") {
+    renderSettingsPage();
     return;
   }
 

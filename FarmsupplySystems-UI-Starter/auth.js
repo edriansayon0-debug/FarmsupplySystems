@@ -46,7 +46,13 @@ let comparedProductIds = [];
 // SCREEN MANAGEMENT
 // ==========================================
 
+
+function getAdminAvatarInitials(name){const parts=String(name||"Account").trim().split(/\s+/).filter(Boolean);return(parts.length>1?parts[0][0]+parts[1][0]:(parts[0]||"A").slice(0,2)).toUpperCase();}
+function setAdminAvatar(element,name,url){if(!element)return;const initials=getAdminAvatarInitials(name);element.replaceChildren();let safe=null;try{const u=new URL(String(url||"").trim());if(u.protocol==="https:"&&u.hostname&&!u.username&&!u.password)safe=u.href;}catch{}if(!safe){element.textContent=initials;return;}const img=document.createElement("img");img.alt="";img.decoding="async";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>element.replaceChildren(document.createTextNode(initials)),{once:true});img.src=safe;element.appendChild(img);}
+function clearAdminAvatars(){setAdminAvatar(document.getElementById("sidebarAvatar"),"ST",null);setAdminAvatar(document.getElementById("headerAvatar"),"ST",null);}
+
 function showLogin() {
+  clearAdminAvatars();
   authScreen.style.display = "grid";
   app.style.display = "none";
 
@@ -83,21 +89,19 @@ function showDashboard(user, profile) {
     headerUserName: name,
     sidebarUserRole: roleName,
     headerUserRole: roleName,
-    sidebarAvatar: name.substring(0, 2).toUpperCase(),
-    headerAvatar: name.substring(0, 2).toUpperCase(),
     organizationCardRole: roleName
   };
 
   Object.entries(userDetails).forEach(([id, value]) => {
     const element = document.getElementById(id);
-
-    if (element) {
-      element.textContent = value;
-    }
+    if (element) element.textContent = value;
   });
+  setAdminAvatar(document.getElementById("sidebarAvatar"), name, profile.avatar_url);
+  setAdminAvatar(document.getElementById("headerAvatar"), name, profile.avatar_url);
 }
 
 function showCustomer(profile) {
+  clearAdminAvatars();
   currentCustomer = profile;
 
   authScreen.style.display = "none";
@@ -161,7 +165,7 @@ setAuthMode("login");
 async function loadAdminProfile(user) {
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("full_name, role, is_active")
+    .select("full_name, role, is_active, avatar_url")
     .eq("id", user.id)
     .maybeSingle();
 
