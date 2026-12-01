@@ -67,3 +67,4 @@
 
 2026-11-29 — Improved Organization A customer portal usability without changing the Verdant palette or visual identity: made product images fully visible with contain sizing, simplified narrow desktop-site/mobile layout, moved cart below catalog on compact screens, and improved product card spacing and secondary actions; updated FarmsupplySystems-UI-Starter/styles.css. Commit 0360a0de8bcd8e3cee27b0d244f03e1adaae65b7.
 2026-11-29 — Added a complete, consistently framed illustrative image for product FS-022 (T-Post 6-Foot Galvanized) under `FarmsupplySystems-UI-Starter/assets/products/`; no product details or other product images changed.
+2026-12-01 — Removed duplicate horizontal category chips on wide desktop screens while retaining them for compact/mobile layouts; updated category/hero navigation targets and sidebar category selection scroll behavior in `FarmsupplySystems-UI-Starter/index.html`, `styles.css`, and `auth.js`.

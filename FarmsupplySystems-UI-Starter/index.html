@@ -209,12 +209,12 @@
     <nav class="shop-nav" aria-label="Customer navigation">
       <a class="shop-nav-link active" href="#shopCollection" data-customer-view="shop">⌂ <span>Shop collection</span></a>
       <a class="shop-nav-link" href="#customerProducts" data-customer-view="favorites">♡ <span>Saved favorites</span></a>
-      <a class="shop-nav-link" href="#shopCategories">▦ <span>Browse categories</span></a>
+      <a class="shop-nav-link" href="#shopCategoryNavigation">▦ <span>Browse categories</span></a>
       <a class="shop-nav-link" href="#customerOrderHistory">▤ <span>My purchases</span></a>
     </nav>
     <div class="shop-sidebar-divider"></div>
     <p class="shop-nav-label">BROWSE CATEGORIES</p>
-    <nav class="shop-category-nav" aria-label="Product categories">
+    <nav class="shop-category-nav" id="shopCategoryNavigation" aria-label="Product categories">
       <button type="button" data-shop-category="all" class="active" aria-pressed="true">▦ <span>All Products</span></button>
       <button type="button" data-shop-category="tractors-planting" aria-pressed="false">▣ <span>Tractors and Planting Equipment</span></button>
       <button type="button" data-shop-category="irrigation-water" aria-pressed="false">≋ <span>Irrigation and Water Equipment</span></button>
@@ -258,13 +258,13 @@
           <span>READY FOR EVERY SEASON</span>
           <h2>Equip your farm<br>for more.</h2>
           <p>Find dependable supplies and equipment to keep your farm growing, season after season.</p>
-          <a href="#shopCategories">Explore collection <span>→</span></a>
+          <a href="#customerProducts">Explore collection <span>→</span></a>
         </div>
         <div class="shop-hero-art" aria-hidden="true"><span class="hero-sun"></span><span class="hero-leaf leaf-one">✳</span><span class="hero-leaf leaf-two">❋</span><span class="hero-ground"></span></div>
         <div class="shop-hero-note"><span>✦</span><div><strong>Here for your farm</strong><small>Browse supplies for everyday farm work.</small></div></div>
       </section>
 
-      <section class="shop-category-section" id="shopCategories">
+      <section class="shop-category-section">
         <div class="shop-section-heading"><div><h2>Shop by category</h2><p>Find what your farm needs.</p></div></div>
         <div class="shop-category-chips" id="customerCategoryFilters">
           <button type="button" class="active" data-shop-filter="all">All Products</button>

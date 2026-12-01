@@ -1369,7 +1369,7 @@ document.querySelectorAll("[data-shop-filter]").forEach(button => {
 document.querySelectorAll("[data-shop-category]").forEach(button => {
   button.addEventListener("click", () => {
     setCustomerCategory(button.dataset.shopCategory);
-    document.getElementById("shopCategories")?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById("customerProducts")?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 });
 customerSearch?.addEventListener("input", applyCustomerProductView);

@@ -1377,3 +1377,11 @@
     height: 190px;
   }
 }
+
+
+/* Avoid showing the same category navigation twice on wide desktop layouts. */
+@media (min-width: 1101px) {
+  .customer-portal .shop-category-section {
+    display: none;
+  }
+}
