@@ -2187,10 +2187,59 @@ async function signOutUser(button) {
   }
 }
 
+const adminProfileMenu = document.getElementById("adminProfileMenu");
+const adminProfileTrigger = document.getElementById("adminProfileTrigger");
+const adminProfileDropdown = document.getElementById("adminProfileDropdown");
 const signOutButton = document.getElementById("signOutButton");
+
+function setAdminProfileMenuOpen(open, restoreFocus = false) {
+  if (!adminProfileMenu || !adminProfileTrigger || !adminProfileDropdown) return;
+  adminProfileDropdown.hidden = !open;
+  adminProfileTrigger.setAttribute("aria-expanded", String(open));
+  if (open && signOutButton) signOutButton.focus();
+  if (!open && restoreFocus) adminProfileTrigger.focus();
+}
+
+if (adminProfileMenu && adminProfileTrigger && adminProfileDropdown) {
+  adminProfileTrigger.addEventListener("click", () => {
+    setAdminProfileMenuOpen(adminProfileDropdown.hidden);
+  });
+
+  adminProfileTrigger.addEventListener("keydown", event => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setAdminProfileMenuOpen(true);
+    } else if (event.key === "Escape" && !adminProfileDropdown.hidden) {
+      event.preventDefault();
+      setAdminProfileMenuOpen(false, true);
+    }
+  });
+
+  adminProfileDropdown.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setAdminProfileMenuOpen(false, true);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp" ||
+               event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      if (signOutButton) signOutButton.focus();
+    }
+  });
+
+  adminProfileMenu.addEventListener("focusout", event => {
+    if (!adminProfileMenu.contains(event.relatedTarget)) {
+      setAdminProfileMenuOpen(false);
+    }
+  });
+
+  document.addEventListener("pointerdown", event => {
+    if (!adminProfileMenu.contains(event.target)) setAdminProfileMenuOpen(false);
+  });
+}
 
 if (signOutButton) {
   signOutButton.addEventListener("click", () => {
+    setAdminProfileMenuOpen(false);
     signOutUser(signOutButton);
   });
 }

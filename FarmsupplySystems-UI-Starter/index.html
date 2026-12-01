@@ -35,18 +35,22 @@
 <main>
 <header class="topbar">
 <div class="heading"><button id="menu" class="menu">☰</button><div><small>FARM SUPPLIES & EQUIPMENT</small><h1 id="title">Organization Profile & Overall Health</h1></div></div>
-<div class="actions"><label class="search">⌕ <input id="search" placeholder="Search anything here..."></label><button class="bell" id="bell">♧<i></i></button><button class="profile" id="signOutButton" type="button"
-  style="border:0;background:transparent;cursor:pointer;color:inherit;font:inherit">
-
-  <span class="avatar" id="headerAvatar">ST</span>
-
-  <span>
-    <b id="headerUserName">Account</b>
-    <small id="headerUserRole">Signed in</small>
-  </span>
-
-  ↪
-</button></div>
+<div class="actions"><label class="search">⌕ <input id="search" placeholder="Search anything here..."></label><button class="bell" id="bell">♧<i></i></button><div class="profile-menu" id="adminProfileMenu">
+  <button class="profile" id="adminProfileTrigger" type="button"
+    aria-haspopup="menu" aria-expanded="false" aria-controls="adminProfileDropdown"
+    style="border:0;background:transparent;cursor:pointer;color:inherit;font:inherit">
+    <span class="avatar" id="headerAvatar">ST</span>
+    <span>
+      <b id="headerUserName">Account</b>
+      <small id="headerUserRole">Signed in</small>
+    </span>
+    <span class="profile-menu-chevron" aria-hidden="true">⌄</span>
+  </button>
+  <div class="profile-dropdown" id="adminProfileDropdown" role="menu"
+    aria-labelledby="adminProfileTrigger" hidden>
+    <button class="profile-menu-item" id="signOutButton" type="button" role="menuitem">Sign Out</button>
+  </div>
+</div></div>
 </header>
 <section class="content" id="content">
 <section class="org card"><div class="orglogo">♧</div><div class="orgbody">
@@ -74,7 +78,7 @@
 <article class="card stat"><div>Total Products <span class="ico green">▣</span></div><strong id="totalProductsValue">—</strong><small>Active products in Organization A</small></article>
 <article class="card stat"><div>Inventory Value (Retail) <span class="ico blue">₱</span></div><strong id="inventoryValueValue">—</strong><small>Sale price × available stock</small></article>
 <article class="card stat"><div>Today's Paid Sales <span class="ico gold">↗</span></div><strong id="todaySalesValue">—</strong><small>Paid orders placed today</small></article>
-<article class="card stat"><div>Low Stock Items <span class="ico red">!</span></div><strong id="lowStockValue">—</strong><small><b class="danger">Needs attention</b> · 1–10 units</small></article>
+<article class="card stat"><div>Low Stock Items <span class="ico red">!</span></div><strong id="lowStockValue">—</strong><small><b class="danger">Needs attention</b> · <span id="dashboardLowStockRange">Loading...</span></small></article>
 </section>
 <section class="grid">
 <article class="card panel"><div class="panelhead"><div><h3>Sales Performance</h3><p>Paid order revenue</p></div><select id="period"><option value="7months">Last 7 months</option><option value="30days">Last 30 days</option><option value="year">This year</option></select></div>
@@ -82,12 +86,12 @@
 <div class="chart"><div class="yaxis" id="salesAxis"><span>—</span><span>—</span><span>—</span><span>—</span><span>₱0</span></div><div class="bars" id="salesBars"></div></div></article>
 <article class="card panel stock"><div class="panelhead"><div><h3>Inventory Status</h3><p>Active products by stock quantity</p></div><button class="link" data-goto="inventory">View inventory →</button></div>
 <div class="donut" id="inventoryDonut"><div><b id="inventoryTotalValue">—</b><small>Total products</small></div></div>
-<div class="legend"><p><i class="in"></i>In stock (&gt;10) <b id="inventoryInStock">—</b></p><p><i class="low"></i>Low stock (1–10) <b id="inventoryLowStock">—</b></p><p><i class="out"></i>Out of stock (0) <b id="inventoryOutStock">—</b></p></div></article>
+<div class="legend"><p><i class="in"></i><span id="inventoryInStockLabel">Loading...</span> <b id="inventoryInStock">—</b></p><p><i class="low"></i><span id="inventoryLowStockLabel">Loading...</span> <b id="inventoryLowStock">—</b></p><p><i class="out"></i><span>Out of stock (0)</span> <b id="inventoryOutStock">—</b></p></div></article>
 </section>
 <section class="grid lower">
 <article class="card panel"><div class="panelhead"><div><h3>Recent Orders</h3><p>Latest customer orders</p></div><button class="link" data-goto="customers">View all →</button></div>
 <div class="tablewrap"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody id="dashboardRecentOrders"><tr><td colspan="5">Loading orders...</td></tr></tbody></table></div></article>
-<article class="card panel alerts"><div class="panelhead"><div><h3>Low Stock Alerts</h3><p>Products that need restocking (10 or fewer)</p></div><span class="count" id="lowStockAlertCount">Loading...</span></div>
+<article class="card panel alerts"><div class="panelhead"><div><h3>Low Stock Alerts</h3><p id="dashboardLowStockDescription">Loading saved threshold...</p></div><span class="count" id="lowStockAlertCount">Loading...</span></div>
 <div id="dashboardLowStockAlerts"><p style="color:#85877e;font-size:11px">Loading inventory...</p></div>
 <button class="soft full" data-goto="inventory">Review stock alerts</button></article>
 </section>

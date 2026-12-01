@@ -835,60 +835,66 @@ async function renderReportsPage() {
       order.payment_status === "paid" &&
       !["cancelled", "rejected"].includes(order.order_status)
     );
-    const paidSalesTotal = paid.reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
-    document.getElementById("reportPaidSales").textContent = money(paidSalesTotal);
-    document.getElementById("reportAverageOrder").textContent =
-      money(paid.length ? paidSalesTotal / paid.length : 0);
-
-    const topName = document.getElementById("reportTopProduct");
-    const topSales = document.getElementById("reportTopProductSales");
+    let soldItems = [];
+    let soldItemsUnavailable = false;
     if (paid.length) {
-      const { data: soldItems, error: soldItemsError } = await supabase
+      const { data, error: soldItemsError } = await supabase
         .from("customer_order_items")
         .select("order_id, product_name, quantity, subtotal")
         .in("order_id", paid.map(order => order.id))
         .limit(10000);
       if (soldItemsError) {
         console.warn("Top performer report could not load order items:", soldItemsError);
+        soldItemsUnavailable = true;
+      } else {
+        soldItems = data || [];
+      }
+    }
+
+    const topName = document.getElementById("reportTopProduct");
+    const topSales = document.getElementById("reportTopProductSales");
+
+    function drawMonthlyRows() {
+      const months = Number(period.value || 6);
+      const now = new Date();
+      const reportPeriod = summarizeReportPeriod(orders, months, now);
+      const firstMonth = reportPeriod.start;
+      const periodEnd = reportPeriod.endExclusive;
+      const relevantOrders = reportPeriod.orders;
+      const paidInPeriod = reportPeriod.paidOrders;
+      document.getElementById("reportPaidSales").textContent = money(reportPeriod.paidSalesTotal);
+      document.getElementById("reportAverageOrder").textContent = money(reportPeriod.averageOrderValue);
+      document.getElementById("reportOrderCount").textContent =
+        relevantOrders.length.toLocaleString("en-PH");
+
+      if (!paidInPeriod.length) {
+        topName.textContent = "No sales yet";
+        topName.removeAttribute("title");
+        topSales.textContent = "No paid orders in selected period";
+      } else if (soldItemsUnavailable) {
         topName.textContent = "Unavailable";
+        topName.removeAttribute("title");
         topSales.textContent = "Could not load item sales";
       } else {
-        const productSales = {};
-        (soldItems || []).forEach(item => {
-          const name = item.product_name || "Unnamed product";
-          if (!productSales[name]) productSales[name] = { revenue: 0, quantity: 0 };
-          productSales[name].revenue += Number(item.subtotal || 0);
-          productSales[name].quantity += Number(item.quantity || 0);
-        });
-        const top = Object.entries(productSales).sort((x, y) => y[1].revenue - x[1].revenue)[0];
+        const periodPaidIds = new Set(paidInPeriod.map(order => order.id));
+        const top = getReportTopProduct(soldItems, periodPaidIds);
         if (top) {
           topName.textContent = top[0];
           topName.title = top[0];
           topSales.textContent = money(top[1].revenue) + " sales · " + top[1].quantity + " sold";
         } else {
           topName.textContent = "No sales yet";
+          topName.removeAttribute("title");
           topSales.textContent = "No item sales recorded";
         }
       }
-    } else {
-      topName.textContent = "No sales yet";
-      topSales.textContent = "No paid orders recorded";
-    }
-
-    function drawMonthlyRows() {
-      const months = Number(period.value || 6);
-      const now = new Date();
-      const firstMonth = new Date(now.getFullYear(), now.getMonth() - months + 1, 1);
-      const relevantOrders = orders.filter(order => new Date(order.created_at) >= firstMonth);
-      document.getElementById("reportOrderCount").textContent =
-        relevantOrders.length.toLocaleString("en-PH");
 
       const rows = [];
       const chartData = [];
       for (let offset = months - 1; offset >= 0; offset -= 1) {
         const monthStart = new Date(now.getFullYear(), now.getMonth() - offset, 1);
         const monthEnd = new Date(now.getFullYear(), now.getMonth() - offset + 1, 1);
-        const monthOrders = paid.filter(order => {
+        const monthOrders = paidInPeriod.filter(order => {
           const created = new Date(order.created_at);
           return created >= monthStart && created < monthEnd;
         });
@@ -1056,13 +1062,30 @@ function isDashboardPaidSale(order) {
     !["cancelled", "rejected"].includes(order.order_status);
 }
 
+function dashboardStockQuantity(product) {
+  const rawQuantity = Number(product?.stock_quantity ?? 0);
+  return Number.isFinite(rawQuantity) ? rawQuantity : 0;
+}
+
+function dashboardStockStatus(product) {
+  const quantity = dashboardStockQuantity(product);
+  if (quantity <= 0) return "out";
+  return quantity <= lowStockThreshold ? "low" : "in";
+}
+
+function dashboardStockRangeText() {
+  return lowStockThreshold === 1 ? "1 unit" : "1–" + lowStockThreshold.toLocaleString("en-PH") + " units";
+}
+
 function renderDashboardSummary() {
   const total = dashboardProducts.length;
-  const inStock = dashboardProducts.filter(p => Number(p.stock_quantity) > lowStockThreshold).length;
-  const lowStock = dashboardProducts.filter(p =>
-    Number(p.stock_quantity) > 0 && Number(p.stock_quantity) <= lowStockThreshold
-  ).length;
-  const outOfStock = dashboardProducts.filter(p => Number(p.stock_quantity) <= 0).length;
+  const stockCounts = dashboardProducts.reduce((counts, product) => {
+    counts[dashboardStockStatus(product)] += 1;
+    return counts;
+  }, { in: 0, low: 0, out: 0 });
+  const inStock = stockCounts.in;
+  const lowStock = stockCounts.low;
+  const outOfStock = stockCounts.out;
   const inventoryValue = dashboardProducts.reduce((sum, p) =>
     sum + Number(p.price || 0) * Number(p.stock_quantity || 0), 0);
 
@@ -1086,6 +1109,10 @@ function renderDashboardSummary() {
   setText("inventoryInStock", inStock.toLocaleString("en-PH"));
   setText("inventoryLowStock", lowStock.toLocaleString("en-PH"));
   setText("inventoryOutStock", outOfStock.toLocaleString("en-PH"));
+  setText("dashboardLowStockRange", dashboardStockRangeText());
+  setText("inventoryInStockLabel", "In stock (>" + lowStockThreshold.toLocaleString("en-PH") + ")");
+  setText("inventoryLowStockLabel", "Low stock (" + dashboardStockRangeText().replace(/ units?$/, "") + ")");
+  setText("dashboardLowStockDescription", "Out of Stock or Low Stock (" + dashboardStockRangeText() + ")");
 
   const donut = document.getElementById("inventoryDonut");
   if (donut) {
@@ -1105,6 +1132,48 @@ function compactPeso(value) {
   if (n >= 1000000) return "₱" + (n / 1000000).toFixed(1) + "M";
   if (n >= 1000) return "₱" + (n / 1000).toFixed(0) + "k";
   return "₱" + Math.round(n).toLocaleString("en-PH");
+}
+
+function getReportPeriodBounds(months, referenceDate = new Date()) {
+  const monthCount = Math.max(1, Math.floor(Number(months) || 6));
+  const currentMonthStart = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 1);
+  return {
+    start: new Date(currentMonthStart.getFullYear(), currentMonthStart.getMonth() - monthCount + 1, 1),
+    endExclusive: new Date(currentMonthStart.getFullYear(), currentMonthStart.getMonth() + 1, 1)
+  };
+}
+
+function summarizeReportPeriod(orders, months, referenceDate = new Date()) {
+  const { start, endExclusive } = getReportPeriodBounds(months, referenceDate);
+  const ordersInPeriod = orders.filter(order => {
+    const created = new Date(order.created_at);
+    return created >= start && created < endExclusive;
+  });
+  const paidOrders = ordersInPeriod.filter(order =>
+    order.payment_status === "paid" &&
+    !["cancelled", "rejected"].includes(order.order_status)
+  );
+  const paidSalesTotal = paidOrders.reduce((sum, order) =>
+    sum + Number(order.total_amount || 0), 0);
+  return {
+    start,
+    endExclusive,
+    orders: ordersInPeriod,
+    paidOrders,
+    paidSalesTotal,
+    averageOrderValue: paidOrders.length ? paidSalesTotal / paidOrders.length : 0
+  };
+}
+
+function getReportTopProduct(soldItems, paidOrderIds) {
+  const productSales = {};
+  soldItems.filter(item => paidOrderIds.has(item.order_id)).forEach(item => {
+    const name = item.product_name || "Unnamed product";
+    if (!productSales[name]) productSales[name] = { revenue: 0, quantity: 0 };
+    productSales[name].revenue += Number(item.subtotal || 0);
+    productSales[name].quantity += Number(item.quantity || 0);
+  });
+  return Object.entries(productSales).sort((x, y) => y[1].revenue - x[1].revenue)[0] || null;
 }
 
 function dashboardSalesBetween(start, end) {
@@ -1221,24 +1290,34 @@ function renderDashboardLowStock() {
   const count = document.getElementById("lowStockAlertCount");
   if (!container || !count) return;
 
-  const items = dashboardProducts.filter(p => Number(p.stock_quantity) <= lowStockThreshold)
-    .sort((a, b) => Number(a.stock_quantity) - Number(b.stock_quantity));
+  const items = dashboardProducts.filter(product => {
+    const status = dashboardStockStatus(product);
+    return status === "out" || status === "low";
+  }).sort((a, b) => {
+    const aStatus = dashboardStockStatus(a);
+    const bStatus = dashboardStockStatus(b);
+    if (aStatus !== bStatus) return aStatus === "out" ? -1 : 1;
+    return dashboardStockQuantity(a) - dashboardStockQuantity(b);
+  });
   const shown = items.slice(0, 3);
-  count.textContent = shown.length + " shown · " + items.length + " to restock";
+  count.textContent = shown.length + " shown · " + items.length + " need attention";
 
   if (!shown.length) {
-    container.innerHTML = "<p style='color:#267449;font-size:11px'>No low-stock products. Inventory looks good.</p>";
+    container.innerHTML = "<p style='color:#267449;font-size:11px'>No Out of Stock or Low Stock products to review.</p>";
     return;
   }
   container.innerHTML = shown.map(p => {
-    const quantity = Number(p.stock_quantity || 0);
+    const quantity = dashboardStockQuantity(p);
+    const status = dashboardStockStatus(p);
     const unit = p.unit || "units";
-    const cls = quantity <= 4 ? "danger" : "warn";
+    const isOutOfStock = status === "out";
+    const cls = isOutOfStock ? "danger" : "warn";
+    const statusLabel = isOutOfStock ? "Out of Stock" : quantity.toLocaleString("en-PH");
     return "<div class='alert'><span>🌾</span><div><b>" +
       safeText(p.product_name || "Product") + "</b><small>SKU: " +
-      safeText(p.product_code || "—") + " · " + quantity + " " +
+      safeText(p.product_code || "—") + " · " + quantity.toLocaleString("en-PH") + " " +
       safeText(unit) + " left</small></div><strong class='" + cls +
-      "'>" + quantity + "</strong></div>";
+      "'>" + statusLabel + "</strong></div>";
   }).join("");
 }
 
