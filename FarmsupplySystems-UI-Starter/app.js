@@ -22,6 +22,10 @@ let orders = [];
 let selectedCustomerId = null;
 let selectedOrderId = null;
 let customerSearch = "";
+let orderManagementSource = "customers";
+let orderManagementFilters = { search: "", status: "all", payment: "all", fulfillment: "all", from: "", to: "" };
+let orderManagementPage = 1;
+let orderUpdateInProgress = false;
 let lowStockThreshold = 10;
 
 function notify(message) {
@@ -733,6 +737,15 @@ document.querySelectorAll(".nav").forEach((nav) => {
     location.hash = "reports";
     document.getElementById("sidebar").classList.remove("open");
     renderReportsPage();
+    return;
+  }
+
+  if (page === "transactions") {
+    location.hash = "transactions";
+    document.getElementById("sidebar").classList.remove("open");
+    selectedCustomerId = null;
+    selectedOrderId = null;
+    loadTransactionsPage();
     return;
   }
 
@@ -1737,225 +1750,208 @@ function renderCustomerDetails() {
    ORDER MANAGEMENT VIEW
 ========================================= */
 
-function renderOrderManagement() {
-  title.textContent = "Order Management";
+async function loadTransactionsPage() {
+  content.innerHTML = "<section class='card panel'><p>Loading all Organization A orders...</p></section>";
+  const loaded = await fetchOrganizationCustomers();
+  if (!loaded) {
+    content.innerHTML = `
+      <section class="card panel">
+        <h2>Unable to load Transactions</h2>
+        <p>Orders could not be retrieved. Check your connection and administrator access, then try again.</p>
+        <button class="soft" id="retryTransactions">Try Again</button>
+      </section>`;
+    document.getElementById("retryTransactions").onclick = loadTransactionsPage;
+    return;
+  }
+  selectedCustomerId = null;
+  if (selectedOrderId && !orders.some(order => order.id === selectedOrderId)) selectedOrderId = null;
+  renderOrderManagement({ source: "transactions" });
+}
+
+function isReportPaidSale(order) {
+  return order.payment_status === "paid" &&
+    !["cancelled", "rejected"].includes(order.order_status);
+}
+
+function philippineDateLabel(value, options = { year: "numeric", month: "short", day: "numeric" }) {
+  if (!value) return "Date not available";
+  return new Intl.DateTimeFormat("en-PH", { ...options, timeZone: "Asia/Manila" }).format(new Date(value));
+}
+
+function addPhilippineCalendarDay(dateValue) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return [next.getUTCFullYear(), String(next.getUTCMonth() + 1).padStart(2, "0"), String(next.getUTCDate()).padStart(2, "0")].join("-");
+}
+
+function getOrderManagementFilteredOrders() {
+  const term = orderManagementFilters.search.trim().toLowerCase();
+  const startMs = orderManagementFilters.from ? Date.parse(orderManagementFilters.from + "T00:00:00+08:00") : null;
+  const endExclusiveMs = orderManagementFilters.to ? Date.parse(addPhilippineCalendarDay(orderManagementFilters.to) + "T00:00:00+08:00") : null;
+  return orders.filter(order => {
+    if (selectedCustomerId && order.customer_id !== selectedCustomerId) return false;
+    const customer = getCustomer(order.customer_id);
+    const matchesSearch = !term ||
+      String(order.order_number || "").toLowerCase().includes(term) ||
+      String(customer?.full_name || "Customer").toLowerCase().includes(term);
+    const matchesStatus = orderManagementFilters.status === "all" || order.order_status === orderManagementFilters.status;
+    const matchesPayment = orderManagementFilters.payment === "all" || order.payment_status === orderManagementFilters.payment;
+    const matchesFulfillment = orderManagementFilters.fulfillment === "all" || order.fulfillment_method === orderManagementFilters.fulfillment;
+    const created = new Date(order.created_at).getTime();
+    const matchesFrom = startMs === null || (Number.isFinite(created) && created >= startMs);
+    const matchesTo = endExclusiveMs === null || (Number.isFinite(created) && created < endExclusiveMs);
+    return matchesSearch && matchesStatus && matchesPayment && matchesFulfillment && matchesFrom && matchesTo;
+  });
+}
+
+function renderOrderManagement(options = {}) {
+  orderManagementSource = options.source || "customers";
+  title.textContent = orderManagementSource === "transactions" ? "Transactions & Sales" : "Order Management";
+  orderManagementFilters = { search: "", status: "all", payment: "all", fulfillment: "all", from: "", to: "" };
+  orderManagementPage = 1;
+
+  const allPaidSales = orders.filter(isReportPaidSale).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+  const pendingCount = orders.filter(order => order.order_status === "pending").length;
+  const unpaidCount = orders.filter(order => order.payment_status === "unpaid").length;
+  const heading = orderManagementSource === "transactions" ? "Transactions & Sales" : "Order Management";
 
   content.innerHTML = `
     <div class="sectiontitle">
-      <div>
-        <h2>Order Management</h2>
-        <p>
-          Review and manage customer orders for Farm Supplies & Equipment.
-        </p>
-      </div>
-
+      <div><h2>${heading}</h2><p>Review and manage customer orders for Farm Supplies &amp; Equipment.</p></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="outline" id="backToCustomers">
-          ← Back to Customers
-        </button>
-
-        <button class="soft" id="refreshOrders">
-          ↻ Refresh Orders
-        </button>
+        <button class="outline" id="backToCustomers">${orderManagementSource === "transactions" ? "← Back to Dashboard" : "← Back to Customers"}</button>
+        <button class="soft" id="refreshOrders">↻ Refresh Orders</button>
       </div>
     </div>
-
-    <section class="grid"
-      style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:stretch">
-
-      <article class="card panel">
-        <div class="panelhead">
-          <div>
-            <h3 id="orderListTitle">Customer Orders</h3>
-            <p>Click an order to view details.</p>
-          </div>
-
-          <span class="count" id="orderCount"></span>
-        </div>
-
-        <div class="tablewrap">
-          <table>
-            <thead>
-              <tr>
-                <th>ORDER</th>
-                <th>CUSTOMER</th>
-                <th>DATE</th>
-                <th>TOTAL</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-
-            <tbody id="orderRows">
-              <tr>
-                <td colspan="5">Loading orders...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </article>
-
-      <article class="card panel">
-        <div class="panelhead">
-          <div>
-            <h3>Order Details</h3>
-            <p>Selected order and actions</p>
-          </div>
-        </div>
-
-        <div id="orderDetails" style="margin-top:16px;color:#85877e">
-          Select an order to view its details.
-        </div>
-      </article>
+    <section class="stats" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px">
+      <article class="card stat"><div>Total Orders <span class="ico blue">▤</span></div><strong>${orders.length.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
+      <article class="card stat"><div>Pending Orders <span class="ico gold">◷</span></div><strong>${pendingCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
+      <article class="card stat"><div>Unpaid Orders <span class="ico red">₱</span></div><strong>${unpaidCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
+      <article class="card stat"><div>Paid Sales <span class="ico green">↗</span></div><strong>${money(allPaidSales)}</strong><small>Paid, non-cancelled orders · all orders</small></article>
     </section>
-  `;
+    <p style="font-size:11px;color:#85877e;margin:-5px 0 14px">Summary cards show all authorized Organization A orders and are not changed by the filters below.</p>
+    <section class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:stretch">
+      <article class="card panel">
+        <div class="panelhead"><div><h3 id="orderListTitle">Customer Orders</h3><p>Search and filter the complete order list.</p></div><span class="count" id="orderCount"></span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 14px" id="orderFilters">
+          <input id="orderSearch" type="search" placeholder="Search order number or customer" aria-label="Search orders">
+          <select id="orderStatusFilter" aria-label="Filter order status">
+            <option value="all">All order statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="processing">Processing</option><option value="ready_for_pickup">Ready for Pickup</option><option value="out_for_delivery">Out for Delivery</option><option value="completed">Completed</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option>
+          </select>
+          <select id="orderPaymentFilter" aria-label="Filter payment status"><option value="all">All payment statuses</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option></select>
+          <select id="orderFulfillmentFilter" aria-label="Filter fulfillment"><option value="all">All fulfillment methods</option><option value="delivery">Delivery</option><option value="pickup">Pickup</option></select>
+          <label style="font-size:10px;color:#66758a">From (Philippine date)<input id="orderDateFrom" type="date" aria-label="Start date" style="display:block;width:100%;margin-top:4px"></label>
+          <label style="font-size:10px;color:#66758a">To (Philippine date)<input id="orderDateTo" type="date" aria-label="End date" style="display:block;width:100%;margin-top:4px"></label>
+          <button class="outline" id="clearOrderFilters" type="button" style="grid-column:1/-1">Clear Filters</button>
+        </div>
+        <div class="tablewrap"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>DATE</th><th>TOTAL</th><th>STATUS</th><th>PAYMENT</th></tr></thead><tbody id="orderRows"><tr><td colspan="6">Loading orders...</td></tr></tbody></table></div>
+      </article>
+      <article class="card panel"><div class="panelhead"><div><h3>Order Details</h3><p>Selected order and actions</p></div></div><div id="orderDetails" style="margin-top:16px;color:#85877e">Select an order to view its details.</div></article>
+    </section>`;
 
-  document.getElementById("backToCustomers").onclick = async () => {
-  await loadOrganizationCustomerManagement();
-};
-
+  document.getElementById("backToCustomers").onclick = () => {
+    if (orderManagementSource === "transactions") navigate("dashboard");
+    else loadOrganizationCustomerManagement();
+  };
+  const bindFilter = (id, key, eventName) => {
+    const element = document.getElementById(id);
+    element.addEventListener(eventName, () => {
+      orderManagementFilters[key] = element.value;
+      renderOrderRows();
+    });
+  };
+  bindFilter("orderSearch", "search", "input");
+  bindFilter("orderStatusFilter", "status", "change");
+  bindFilter("orderPaymentFilter", "payment", "change");
+  bindFilter("orderFulfillmentFilter", "fulfillment", "change");
+  bindFilter("orderDateFrom", "from", "change");
+  bindFilter("orderDateTo", "to", "change");
+  ["orderDateFrom", "orderDateTo"].forEach(id => {
+    document.getElementById(id).addEventListener("change", () => {
+      const from = document.getElementById("orderDateFrom").value;
+      const to = document.getElementById("orderDateTo").value;
+      if (from && to && from > to) {
+        notify("The start date must be on or before the end date.");
+        document.getElementById(id).value = "";
+        orderManagementFilters[id === "orderDateFrom" ? "from" : "to"] = "";
+        renderOrderRows();
+      }
+    });
+  });
+  document.getElementById("clearOrderFilters").onclick = () => {
+    orderManagementFilters = { search: "", status: "all", payment: "all", fulfillment: "all", from: "", to: "" };
+    ["orderSearch","orderStatusFilter","orderPaymentFilter","orderFulfillmentFilter","orderDateFrom","orderDateTo"].forEach(id => {
+      const el = document.getElementById(id);
+      el.value = ["orderStatusFilter","orderPaymentFilter","orderFulfillmentFilter"].includes(id) ? "all" : "";
+    });
+    renderOrderRows();
+  };
   document.getElementById("refreshOrders").onclick = async () => {
-    const refreshButton = document.getElementById("refreshOrders");
-
-    if (!refreshButton || refreshButton.disabled) return;
-
-    const originalText = refreshButton.textContent;
-
-    refreshButton.disabled = true;
-    refreshButton.textContent = "Refreshing...";
-
+    const button = document.getElementById("refreshOrders");
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    button.textContent = "Refreshing...";
     try {
       const refreshed = await fetchOrganizationCustomers();
-
-      if (!refreshed) return;
-
-      if (
-        selectedCustomerId &&
-        !customers.some(
-          (customer) => customer.id === selectedCustomerId
-        )
-      ) {
-        selectedCustomerId = null;
-      }
-
-      if (
-        selectedOrderId &&
-        !orders.some(
-          (order) => order.id === selectedOrderId
-        )
-      ) {
-        selectedOrderId = null;
-      }
-
+      if (!refreshed) throw new Error("Orders could not be refreshed. Please try again.");
+      if (selectedOrderId && !orders.some(order => order.id === selectedOrderId)) selectedOrderId = null;
       renderOrderRows();
-
-      if (selectedOrderId) {
-        await renderOrderDetails();
-      } else {
-        const details = document.getElementById("orderDetails");
-
-        if (details) {
-          details.textContent =
-            "Select an order to view its details.";
-        }
-      }
-
+      if (selectedOrderId) await renderOrderDetails();
+      else document.getElementById("orderDetails").textContent = "Select an order to view its details.";
       notify("Orders refreshed.");
     } catch (error) {
       console.error("Order refresh error:", error);
-
-      notify(
-        "Unable to refresh orders: " +
-        (error.message || "Unknown error")
-      );
+      notify("Unable to refresh orders: " + (error.message || "Unknown error"));
+      const details = document.getElementById("orderDetails");
+      if (details) details.textContent = "Orders could not be refreshed. Your previous list is still shown.";
     } finally {
-      refreshButton.disabled = false;
-      refreshButton.textContent = originalText;
+      button.disabled = false;
+      button.textContent = "↻ Refresh Orders";
     }
   };
-
   renderOrderRows();
 }
 
 function renderOrderRows() {
   const tbody = document.getElementById("orderRows");
   const count = document.getElementById("orderCount");
-
   if (!tbody || !count) return;
-
-  const orderList = selectedCustomerId
-    ? orders.filter((order) => {
-        return order.customer_id === selectedCustomerId;
-      })
-    : orders;
-
-  count.textContent = `${orderList.length} orders`;
-
+  const orderList = getOrderManagementFilteredOrders();
+  count.textContent = `${orderList.length.toLocaleString("en-PH")} of ${orders.length.toLocaleString("en-PH")} orders`;
   const listTitle = document.getElementById("orderListTitle");
-
   if (listTitle && selectedCustomerId) {
     const customer = getCustomer(selectedCustomerId);
-
-    listTitle.textContent =
-      `Orders — ${customer?.full_name || "Customer"}`;
+    listTitle.textContent = `Orders — ${customer?.full_name || "Customer"}`;
+  } else if (listTitle) {
+    listTitle.textContent = orderManagementSource === "transactions" ? "Transactions" : "Customer Orders";
   }
-
   tbody.replaceChildren();
-
   if (!orderList.length) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="5">No orders found.</td>
-      </tr>
-    `;
-
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 6;
+    cell.textContent = orders.length ? "No orders match the current search or filters." : "No orders have been placed for this organization yet.";
+    row.appendChild(cell);
+    tbody.appendChild(row);
     return;
   }
-
-  orderList.forEach((order) => {
+  orderList.forEach(order => {
     const customer = getCustomer(order.customer_id);
-
     const row = document.createElement("tr");
-
     row.style.cursor = "pointer";
-
-    if (order.id === selectedOrderId) {
-      row.style.background = "#e8f5eb";
-    }
-
+    if (order.id === selectedOrderId) row.style.background = "#e8f5eb";
     row.innerHTML = `
-      <td class="ref">
-        ${safeText(order.order_number || order.id || "No Order ID")}
-      </td>
-
-      <td>
-        ${safeText(customer?.full_name || "Customer")}
-      </td>
-
-      <td>
-    ${
-   order.created_at
-  ? new Date(order.created_at).toLocaleDateString("en-PH")
-  : "Date not available" }
-      </td>
-
-      <td>
-        ${money(order.total_amount)}
-      </td>
-
-      <td>
-        <span class="${statusClass(order.order_status)}">
-          ${statusText(order.order_status)}
-        </span>
-      </td>
-    `;
-
+      <td class="ref">${safeText(order.order_number || order.id || "No Order ID")}</td>
+      <td>${safeText(customer?.full_name || "Customer")}</td>
+      <td>${safeText(philippineDateLabel(order.created_at))}</td>
+      <td>${money(order.total_amount)}</td>
+      <td><span class="${statusClass(order.order_status)}">${statusText(order.order_status)}</span></td>
+      <td><span class="${statusClass(order.payment_status)}">${statusText(order.payment_status)}</span></td>`;
     row.addEventListener("click", async () => {
       selectedOrderId = order.id;
-
       renderOrderRows();
       await renderOrderDetails();
     });
-
     tbody.appendChild(row);
   });
 }
@@ -2200,6 +2196,7 @@ async function renderOrderDetails() {
 
   if (saveButton) {
     saveButton.onclick = async () => {
+      if (orderUpdateInProgress) return;
       const newStatus =
         document.getElementById("orderStatusSelect").value;
 
@@ -2220,6 +2217,7 @@ async function renderOrderDetails() {
 
   if (paidButton) {
     paidButton.onclick = async () => {
+      if (orderUpdateInProgress) return;
       const confirmed = confirm(
         "Confirm that cash has been received for this order?"
       );
@@ -2236,37 +2234,40 @@ async function renderOrderDetails() {
 ========================================= */
 
 async function updateOrder(order, newStatus, newPaymentStatus) {
+  if (orderUpdateInProgress) return;
+  orderUpdateInProgress = true;
   const saveButton = document.getElementById("saveOrderStatus");
   const paidButton = document.getElementById("markOrderPaid");
-
-  if (saveButton) saveButton.disabled = true;
-  if (paidButton) paidButton.disabled = true;
-
+  if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Saving..."; }
+  if (paidButton) { paidButton.disabled = true; paidButton.textContent = "Updating payment..."; }
+  let updateSaved = false;
   try {
-    const { error } = await supabase.rpc(
-      "admin_update_customer_order",
-      {
-        p_order_id: order.id,
-        p_order_status: newStatus,
-        p_payment_status: newPaymentStatus,
-      }
-    );
-
+    const { error } = await supabase.rpc("admin_update_customer_order", {
+      p_order_id: order.id,
+      p_order_status: newStatus,
+      p_payment_status: newPaymentStatus,
+    });
     if (error) throw error;
-
-    await loadCustomerAndOrderData();
-
+    updateSaved = true;
+    const refreshed = await fetchOrganizationCustomers();
+    if (!refreshed) throw new Error("The update was saved, but the latest order list could not be reloaded. Refresh orders to verify.");
     renderOrderRows();
-    await renderOrderDetails();
-
+    if (orders.some(item => item.id === selectedOrderId)) await renderOrderDetails();
+    else document.getElementById("orderDetails").textContent = "Select an order to view its details.";
     notify("Order updated successfully.");
   } catch (error) {
     console.error("Order update error:", error);
-
-    notify("Could not update order: " + error.message);
-
-    if (saveButton) saveButton.disabled = false;
-    if (paidButton) paidButton.disabled = false;
+    notify((updateSaved ? "Order saved, but refresh failed: " : "Could not update order: ") + (error.message || "Unknown error"));
+    const details = document.getElementById("orderDetails");
+    if (details) details.textContent = updateSaved
+      ? "The update was saved. Refresh orders to confirm the latest details."
+      : "The update could not be confirmed. Refresh orders before trying again.";
+  } finally {
+    orderUpdateInProgress = false;
+    const currentSave = document.getElementById("saveOrderStatus");
+    const currentPaid = document.getElementById("markOrderPaid");
+    if (currentSave) { currentSave.disabled = false; currentSave.textContent = "Save Order Status"; }
+    if (currentPaid) { currentPaid.disabled = false; currentPaid.textContent = "Mark as Paid (cash received)"; }
   }
 }
 
@@ -2412,12 +2413,31 @@ async function loadOrganizationCustomerManagement() {
   `;
 
  document.getElementById("openOrderManagement").onclick = async () => {
-  selectedCustomerId = null;
-  selectedOrderId = null;
-
-  await fetchOrganizationCustomers();
-
-  renderOrderManagement();
+  const button = document.getElementById("openOrderManagement");
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = "Loading Orders...";
+  try {
+    const loaded = await fetchOrganizationCustomers();
+    if (!loaded) throw new Error("Customer orders could not be loaded. Please try again.");
+    selectedCustomerId = null;
+    selectedOrderId = null;
+    renderOrderManagement({ source: "customers" });
+  } catch (error) {
+    console.error("Customer Order Management loading error:", error);
+    content.innerHTML = `
+      <section class="card panel">
+        <h2>Unable to load Order Management</h2>
+        <p>${safeText(error.message || "Please try again.")}</p>
+        <button class="soft" id="retryCustomerOrderManagement">Try Again</button>
+        <button class="outline" id="returnToCustomers" style="margin-left:8px">Back to Customers</button>
+      </section>`;
+    document.getElementById("retryCustomerOrderManagement").onclick = loadOrganizationCustomerManagement;
+    document.getElementById("returnToCustomers").onclick = loadOrganizationCustomerManagement;
+  } finally {
+    const retryButton = document.getElementById("openOrderManagement");
+    if (retryButton) { retryButton.disabled = false; retryButton.textContent = "View Order Management"; }
+  }
 };
 
   document.getElementById("refreshOrganizationCustomers").onclick =
@@ -2464,71 +2484,56 @@ function organizationCustomerDisplayName(customer) {
     : (customer.full_name || customer.business_name || "Customer");
 }
 
-async function fetchOrganizationCustomers() {
-  const { data: customerData, error: customerError } =
-    await supabase
-      .from("organization_customers")
-      .select(`
-        id,
-        organization_id,
-        auth_user_id,
-        customer_type,
-        full_name,
-        business_name,
-        email,
-        phone,
-        address,
-        status,
-        notes,
-        created_at
-      `)
+async function fetchAllOrganizationRows(tableName, columns) {
+  const pageSize = 500;
+  const allRows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase.from(tableName).select(columns)
       .eq("organization_id", ORG_ID)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    const page = data || [];
+    allRows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return allRows;
+}
 
-  if (customerError) {
-    console.error("Customer loading error:", customerError);
-    notify("Unable to load customers: " + customerError.message);
+async function fetchOrganizationCustomers() {
+  try {
+    const [customerData, orderData] = await Promise.all([
+      fetchAllOrganizationRows("organization_customers", `
+        id, organization_id, auth_user_id, customer_type, full_name,
+        business_name, email, phone, address, status, notes, created_at
+      `),
+      fetchAllOrganizationRows("customer_orders", `
+        id, order_number, created_at, customer_id, total_amount,
+        payment_status, order_status, fulfillment_method, payment_method,
+        delivery_address, customer_notes
+      `)
+    ]);
+    organizationCustomers = customerData || [];
+    customers = organizationCustomers.filter(customer => customer.auth_user_id).map(customer => ({
+      id: customer.auth_user_id,
+      full_name: organizationCustomerDisplayName(customer),
+      phone: customer.phone,
+    }));
+    orders = orderData || [];
+    const knownCustomers = new Set(customers.map(customer => customer.id));
+    orders.forEach(order => {
+      if (!knownCustomers.has(order.customer_id)) {
+        customers.push({ id: order.customer_id, full_name: "Customer", phone: null });
+        knownCustomers.add(order.customer_id);
+      }
+    });
+    return true;
+  } catch (error) {
+    console.error("Organization customer/order loading error:", error);
+    notify("Unable to load customer orders: " + (error.message || "Unknown error"));
     return false;
   }
-
-const { data: orderData, error: orderError } =
-  await supabase
-    .from("customer_orders")
-    .select(`
-      id,
-      order_number,
-      created_at,
-      customer_id,
-      total_amount,
-      payment_status,
-      order_status,
-      fulfillment_method,
-      payment_method,
-      delivery_address,
-      customer_notes
-    `)
-    .eq("organization_id", ORG_ID)
-    .order("created_at", { ascending: false });
-
-  if (orderError) {
-    console.error("Order loading error:", orderError);
-    notify("Unable to load customer orders: " + orderError.message);
-    return false;
-  }
-
- organizationCustomers = customerData || [];
-
-customers = organizationCustomers
-  .filter((customer) => customer.auth_user_id)
-  .map((customer) => ({
-    id: customer.auth_user_id,
-    full_name: organizationCustomerDisplayName(customer),
-    phone: customer.phone,
-  }));
-
-orders = orderData || [];
-
-  return true;
 }
 
 function renderOrganizationCustomerRows() {
