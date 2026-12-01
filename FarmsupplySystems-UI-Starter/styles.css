@@ -1481,3 +1481,63 @@
 .settings-avatar-actions .settings-remove-avatar{background:#f4f7f2;color:#315a3e;border:1px solid #cfddca}
 .settings-avatar-file-input{display:none!important}
 @media(max-width:480px){.settings-avatar-upload{align-items:flex-start;gap:12px}.settings-avatar-actions{flex:1}.settings-avatar-actions button{flex:1}}
+
+
+/* Keep administrator header and Settings avatars perfectly circular. */
+.topbar .profile .avatar {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  max-width: 38px;
+  max-height: 38px;
+  flex: 0 0 38px;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.topbar .profile .avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 100%;
+  min-height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.settings-avatar-preview {
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  min-height: 52px;
+  flex: 0 0 52px;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.settings-avatar-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 100%;
+  min-height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+@media (max-width: 720px) {
+  .topbar .profile .avatar {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    max-width: 34px;
+    max-height: 34px;
+    flex-basis: 34px;
+  }
+}
