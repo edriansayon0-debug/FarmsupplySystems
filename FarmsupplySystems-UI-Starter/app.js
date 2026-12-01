@@ -1784,6 +1784,11 @@ function addPhilippineCalendarDay(dateValue) {
   return [next.getUTCFullYear(), String(next.getUTCMonth() + 1).padStart(2, "0"), String(next.getUTCDate()).padStart(2, "0")].join("-");
 }
 
+function isUnpaidOrder(order) {
+  return order.payment_status === "unpaid" &&
+    !["cancelled", "rejected"].includes(order.order_status);
+}
+
 function getOrderManagementFilteredOrders() {
   const term = orderManagementFilters.search.trim().toLowerCase();
   const startMs = orderManagementFilters.from ? Date.parse(orderManagementFilters.from + "T00:00:00+08:00") : null;
@@ -1795,7 +1800,9 @@ function getOrderManagementFilteredOrders() {
       String(order.order_number || "").toLowerCase().includes(term) ||
       String(customer?.full_name || "Customer").toLowerCase().includes(term);
     const matchesStatus = orderManagementFilters.status === "all" || order.order_status === orderManagementFilters.status;
-    const matchesPayment = orderManagementFilters.payment === "all" || order.payment_status === orderManagementFilters.payment;
+    const matchesPayment = orderManagementFilters.payment === "all" ||
+      (orderManagementFilters.payment === "unpaid" && isUnpaidOrder(order)) ||
+      (orderManagementFilters.payment === "paid" && order.payment_status === "paid");
     const matchesFulfillment = orderManagementFilters.fulfillment === "all" || order.fulfillment_method === orderManagementFilters.fulfillment;
     const created = new Date(order.created_at).getTime();
     const matchesFrom = startMs === null || (Number.isFinite(created) && created >= startMs);
@@ -1810,9 +1817,6 @@ function renderOrderManagement(options = {}) {
   orderManagementFilters = { search: "", status: "all", payment: "all", fulfillment: "all", from: "", to: "" };
   orderManagementPage = 1;
 
-  const allPaidSales = orders.filter(isReportPaidSale).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
-  const pendingCount = orders.filter(order => order.order_status === "pending").length;
-  const unpaidCount = orders.filter(order => order.payment_status === "unpaid").length;
   const heading = orderManagementSource === "transactions" ? "Transactions & Sales" : "Order Management";
 
   content.innerHTML = `
@@ -1823,22 +1827,17 @@ function renderOrderManagement(options = {}) {
         <button class="soft" id="refreshOrders">↻ Refresh Orders</button>
       </div>
     </div>
-    <section class="stats" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px">
-      <article class="card stat"><div>Total Orders <span class="ico blue">▤</span></div><strong>${orders.length.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
-      <article class="card stat"><div>Pending Orders <span class="ico gold">◷</span></div><strong>${pendingCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
-      <article class="card stat"><div>Unpaid Orders <span class="ico red">₱</span></div><strong>${unpaidCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
-      <article class="card stat"><div>Paid Sales <span class="ico green">↗</span></div><strong>${money(allPaidSales)}</strong><small>Paid, non-cancelled orders · all orders</small></article>
-    </section>
+    <section class="stats" id="orderSummaryCards" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px"></section>
     <p style="font-size:11px;color:#85877e;margin:-5px 0 14px">Summary cards show all authorized Organization A orders and are not changed by the filters below.</p>
     <section class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:stretch">
       <article class="card panel">
         <div class="panelhead"><div><h3 id="orderListTitle">Customer Orders</h3><p>Search and filter the complete order list.</p></div><span class="count" id="orderCount"></span></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 14px" id="orderFilters">
+        <div class="order-management-filters" id="orderFilters">
           <input id="orderSearch" type="search" placeholder="Search order number or customer" aria-label="Search orders">
           <select id="orderStatusFilter" aria-label="Filter order status">
             <option value="all">All order statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="processing">Processing</option><option value="ready_for_pickup">Ready for Pickup</option><option value="out_for_delivery">Out for Delivery</option><option value="completed">Completed</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option>
           </select>
-          <select id="orderPaymentFilter" aria-label="Filter payment status"><option value="all">All payment statuses</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option></select>
+          <select id="orderPaymentFilter" aria-label="Filter payment status"><option value="all">All payment statuses</option><option value="unpaid">Unpaid (excluding cancelled/rejected)</option><option value="paid">Paid</option></select>
           <select id="orderFulfillmentFilter" aria-label="Filter fulfillment"><option value="all">All fulfillment methods</option><option value="delivery">Delivery</option><option value="pickup">Pickup</option></select>
           <label style="font-size:10px;color:#66758a">From (Philippine date)<input id="orderDateFrom" type="date" aria-label="Start date" style="display:block;width:100%;margin-top:4px"></label>
           <label style="font-size:10px;color:#66758a">To (Philippine date)<input id="orderDateTo" type="date" aria-label="End date" style="display:block;width:100%;margin-top:4px"></label>
@@ -1848,6 +1847,8 @@ function renderOrderManagement(options = {}) {
       </article>
       <article class="card panel"><div class="panelhead"><div><h3>Order Details</h3><p>Selected order and actions</p></div></div><div id="orderDetails" style="margin-top:16px;color:#85877e">Select an order to view its details.</div></article>
     </section>`;
+
+  renderOrderManagementSummary();
 
   document.getElementById("backToCustomers").onclick = () => {
     if (orderManagementSource === "transactions") navigate("dashboard");
@@ -1895,6 +1896,7 @@ function renderOrderManagement(options = {}) {
       const refreshed = await fetchOrganizationCustomers();
       if (!refreshed) throw new Error("Orders could not be refreshed. Please try again.");
       if (selectedOrderId && !orders.some(order => order.id === selectedOrderId)) selectedOrderId = null;
+      renderOrderManagementSummary();
       renderOrderRows();
       if (selectedOrderId) await renderOrderDetails();
       else document.getElementById("orderDetails").textContent = "Select an order to view its details.";
@@ -1910,6 +1912,21 @@ function renderOrderManagement(options = {}) {
     }
   };
   renderOrderRows();
+}
+
+function renderOrderManagementSummary() {
+  const container = document.getElementById("orderSummaryCards");
+  if (!container) return;
+  const totalCount = orders.length;
+  const pendingCount = orders.filter(order => order.order_status === "pending").length;
+  const unpaidCount = orders.filter(isUnpaidOrder).length;
+  const paidSales = orders.filter(isReportPaidSale).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+  container.innerHTML = `
+    <article class="card stat"><div>Total Orders <span class="ico blue">▤</span></div><strong>${totalCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
+    <article class="card stat"><div>Pending Orders <span class="ico gold">◷</span></div><strong>${pendingCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
+    <article class="card stat"><div class="order-summary-label">Unpaid (excluding cancelled/rejected) <span class="ico red">₱</span></div><strong>${unpaidCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
+    <article class="card stat"><div>Paid Sales <span class="ico green">↗</span></div><strong>${money(paidSales)}</strong><small>Paid, non-cancelled/rejected orders · all orders</small></article>
+  `;
 }
 
 function renderOrderRows() {
@@ -2251,6 +2268,7 @@ async function updateOrder(order, newStatus, newPaymentStatus) {
     updateSaved = true;
     const refreshed = await fetchOrganizationCustomers();
     if (!refreshed) throw new Error("The update was saved, but the latest order list could not be reloaded. Refresh orders to verify.");
+    renderOrderManagementSummary();
     renderOrderRows();
     if (orders.some(item => item.id === selectedOrderId)) await renderOrderDetails();
     else document.getElementById("orderDetails").textContent = "Select an order to view its details.";

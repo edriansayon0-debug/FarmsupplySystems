@@ -1395,3 +1395,78 @@
 .profile-menu-item{display:block;width:100%;border:0;border-radius:6px;background:transparent;padding:10px 12px;color:#26372c;text-align:left;font:600 12px 'DM Sans',sans-serif;cursor:pointer}
 .profile-menu-item:hover,.profile-menu-item:focus-visible{background:#edf5ef;color:#1b4332;outline:none}
 .profile-menu-item:focus-visible{box-shadow:inset 0 0 0 2px #2d6a4f}
+
+
+/* Admin Order Management filters — consistent control sizing and responsive alignment */
+.order-management-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.8fr) repeat(5, minmax(0, 1fr));
+  align-items: end;
+  gap: 9px;
+  margin: 0 0 14px;
+  min-width: 0;
+}
+.order-management-filters > input,
+.order-management-filters > select,
+.order-management-filters > label,
+.order-management-filters > button {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.order-management-filters > input,
+.order-management-filters > select,
+.order-management-filters > label > input,
+.order-management-filters > button {
+  min-height: 42px;
+  height: 42px;
+}
+.order-management-filters > input,
+.order-management-filters > select,
+.order-management-filters > label > input {
+  padding: 9px 10px;
+  border: 1px solid #e5e1d8;
+  border-radius: 7px;
+  background: #fff;
+  color: #26372c;
+  font: 12px 'DM Sans', sans-serif;
+}
+.order-management-filters > label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  color: #66758a;
+  font-size: 10px;
+}
+.order-management-filters > label > input { margin-top: 0 !important; }
+.order-management-filters > button { grid-column: 1 / -1; }
+.order-management-filters #orderSearch { min-width: 0; }
+.order-summary-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.order-summary-label .ico { flex: 0 0 auto; }
+@media (max-width: 1120px) {
+  .order-management-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .order-management-filters > input[type="search"] { grid-column: span 2; }
+}
+@media (max-width: 760px) {
+  .order-management-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .order-management-filters > input[type="search"] { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .order-management-filters { grid-template-columns: minmax(0, 1fr); }
+  .order-management-filters > input[type="search"],
+  .order-management-filters > button { grid-column: auto; }
+}
+
+/* Keep the longer unpaid filter label fully readable at desktop and tablet widths. */
+.order-management-filters #orderPaymentFilter { grid-column: span 2; }
+@media (max-width: 480px) {
+  .order-management-filters #orderPaymentFilter { grid-column: auto; }
+}
