@@ -13,7 +13,9 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: linear-gradient(135deg, #f5f3eb, #e8eee7);
+  background:
+    linear-gradient(135deg, rgba(18, 47, 29, 0.20), rgba(18, 47, 29, 0.10)),
+    url("./assets/login-farm-background.webp") center / cover no-repeat;
 }
 
 .auth-screen.hidden {
