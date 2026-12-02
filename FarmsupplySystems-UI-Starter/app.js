@@ -37,6 +37,13 @@ let orderManagementFilters = { search: "", status: "all", payment: "all", fulfil
 let orderManagementPage = 1;
 let orderUpdateInProgress = false;
 let lowStockThreshold = 10;
+let adminSearchRequestSequence = 0;
+let adminSearchDebounceTimer = null;
+let adminNotificationRows = [];
+let adminNotificationReadIds = new Set();
+let adminNotificationUserId = null;
+let adminNotificationRefreshSequence = 0;
+
 
 function notify(message) {
   toast.textContent = message;
@@ -335,10 +342,12 @@ async function renderOrgAUsersPage() {
 
 function navigate(page, options = {}) {
   if (!labels[page]) return;
+  document.getElementById("sidebar")?.classList.remove("open");
   if (activeAdminPage === page && !options.force) {
     if (page === "dashboard" && options.refreshIfCurrent) {
       refreshDashboardData({ notifySuccess: false });
     }
+    refreshAdminNotifications();
     return;
   }
   if (activeAdminPage === "dashboard" && page !== "dashboard") {
@@ -346,6 +355,13 @@ function navigate(page, options = {}) {
     invalidateDashboardLoad();
   }
   activeAdminPage = page;
+  adminSearchRequestSequence += 1;
+  window.clearTimeout(adminSearchDebounceTimer);
+  const globalSearchInput = document.getElementById("adminGlobalSearchInput");
+  if (globalSearchInput) globalSearchInput.value = "";
+  closeAdminSearch();
+  closeAdminNotifications();
+  refreshAdminNotifications();
 
   
 async function renderSettingsPage(){
@@ -705,6 +721,7 @@ async function renderProductsPage() {
     }
     notify("Product archived. It can be restored from the Archived filter.");
     await loadProducts();
+    refreshAdminNotifications();
   }
 
   async function restoreProduct(product) {
@@ -717,6 +734,7 @@ async function renderProductsPage() {
     }
     notify("Product restored to the active catalog.");
     await loadProducts();
+    refreshAdminNotifications();
   }
 
   document.getElementById("productAddBtn").addEventListener("click", () => openProductForm(null));
@@ -1020,6 +1038,7 @@ async function renderInventoryPage() {
       event.target.reset();
       notify("Stock adjustment saved. New quantity: " + Number(data).toLocaleString("en-PH") + " " + (product.unit || "Unit"));
       await loadInventory();
+      refreshAdminNotifications();
       if (!historyPanel.hidden) await loadMovementHistory();
     } catch (error) {
       console.error("Stock adjustment error:", error);
@@ -2324,6 +2343,7 @@ function renderOrderRows() {
   orderList.forEach(order => {
     const customer = getCustomer(order.customer_id);
     const row = document.createElement("tr");
+    row.dataset.orderId = order.id;
     row.style.cursor = "pointer";
     if (order.id === selectedOrderId) row.style.background = "#e8f5eb";
     row.innerHTML = `
@@ -2642,6 +2662,7 @@ async function updateOrder(order, newStatus, newPaymentStatus) {
     if (orders.some(item => item.id === selectedOrderId)) await renderOrderDetails();
     else document.getElementById("orderDetails").textContent = "Select an order to view its details.";
     notify("Order updated successfully.");
+    refreshAdminNotifications();
   } catch (error) {
     console.error("Order update error:", error);
     notify((updateSaved ? "Order saved, but refresh failed: " : "Could not update order: ") + (error.message || "Unknown error"));
@@ -2988,6 +3009,7 @@ function renderOrganizationCustomerRows() {
   } else {
     pagination.rows.forEach(customer => {
       const row = document.createElement("tr");
+      row.dataset.customerId = customer.id;
       if (customer.id === selectedOrganizationCustomerId) row.style.background = "#e8f5eb";
       row.innerHTML =
         '<td class="ref">' + safeText(customer.id.slice(0, 8).toUpperCase()) + '</td>' +
@@ -3252,6 +3274,574 @@ function showOrganizationCustomerForm(customer) {
     };
 }
 
+
+/* =========================================
+   ADMIN GLOBAL SEARCH AND NOTIFICATIONS
+========================================= */
+
+function escapeAdminSearchTerm(value) {
+  const normalized = String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ");
+  const escaped = normalized
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/[%_*]/g, "\\$&");
+  return '"%' + escaped + '%"';
+}
+
+function setAdminSearchMessage(message, kind = "") {
+  const panel = document.getElementById("adminGlobalSearchResults");
+  if (!panel) return;
+  panel.replaceChildren();
+  const status = document.createElement("p");
+  status.className = "admin-search-message" + (kind ? " is-" + kind : "");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  status.textContent = message;
+  panel.appendChild(status);
+}
+
+function positionAdminPopovers() {
+  const topbar = document.querySelector(".topbar");
+  if (!topbar) return;
+  const bottom = Math.max(0, Math.ceil(topbar.getBoundingClientRect().bottom) + 6);
+  document.documentElement.style.setProperty("--admin-popover-top", bottom + "px");
+}
+
+function closeAdminSearch(returnFocus = false) {
+  const panel = document.getElementById("adminGlobalSearchResults");
+  const input = document.getElementById("adminGlobalSearchInput");
+  if (panel) panel.hidden = true;
+  if (input) {
+    input.setAttribute("aria-expanded", "false");
+    if (returnFocus) input.focus();
+  }
+}
+
+function closeAdminNotifications(returnFocus = false) {
+  const panel = document.getElementById("adminNotificationPanel");
+  const trigger = document.getElementById("adminNotificationTrigger");
+  if (panel) panel.hidden = true;
+  if (trigger) {
+    trigger.setAttribute("aria-expanded", "false");
+    if (returnFocus) trigger.focus();
+  }
+}
+
+function waitForAdminElement(check, attempts = 100) {
+  return new Promise(resolve => {
+    let count = 0;
+    const checkNow = () => {
+      let value = null;
+      try { value = check(); } catch {}
+      if (value || count >= attempts) {
+        resolve(value);
+        return;
+      }
+      count += 1;
+      window.setTimeout(checkNow, 50);
+    };
+    checkNow();
+  });
+}
+
+async function openAdminRecord(type, record) {
+  adminSearchRequestSequence += 1;
+  window.clearTimeout(adminSearchDebounceTimer);
+  const globalSearchInput = document.getElementById("adminGlobalSearchInput");
+  if (globalSearchInput) globalSearchInput.value = "";
+  closeAdminSearch();
+  closeAdminNotifications();
+  if (!record?.id) {
+    notify("This record is no longer available.");
+    return;
+  }
+
+  if (type === "product" || type === "stock") {
+    navigate("products");
+    const status = await waitForAdminElement(() => document.getElementById("productStatusFilter"));
+    if (!status) {
+      notify("Product Management could not be opened.");
+      return;
+    }
+    const search = document.getElementById("productSearch");
+    const category = document.getElementById("productCategoryFilter");
+    if (search) {
+      search.value = record.searchValue || "";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    if (category) category.value = "all";
+    status.value = "all";
+    status.dispatchEvent(new Event("change", { bubbles: true }));
+    const view = await waitForAdminElement(() =>
+      [...document.querySelectorAll("[data-product-view]")]
+        .find(button => button.dataset.productView === String(record.id))
+    );
+    if (!view) {
+      notify("This product no longer exists or is no longer accessible.");
+      return;
+    }
+    view.click();
+    return;
+  }
+
+  if (type === "customer") {
+    navigate("customers");
+    const customerPage = await waitForAdminElement(() => {
+      const body = document.getElementById("organizationCustomerRows");
+      const count = document.getElementById("organizationCustomerCount");
+      return body && count && !count.textContent.includes("Loading") ? body : null;
+    });
+    if (!customerPage) {
+      notify("Customer Management could not be opened.");
+      return;
+    }
+    // The rendered row ID is the authoritative selector; do not identify by a possibly duplicated name.
+    const findRow = () => [...document.querySelectorAll("#organizationCustomerRows tr[data-customer-id]")]
+      .find(row => row.dataset.customerId === String(record.id));
+    let row = findRow();
+    if (!row) {
+      const search = document.getElementById("organizationCustomerSearch");
+      const typeFilter = document.getElementById("organizationCustomerTypeFilter");
+      const statusFilter = document.getElementById("organizationCustomerStatusFilter");
+      if (search) search.value = "";
+      if (typeFilter) typeFilter.value = "all";
+      if (statusFilter) statusFilter.value = "all";
+      if (typeof organizationCustomers !== "undefined") {
+        const index = organizationCustomers.findIndex(item => item.id === record.id);
+        if (index >= 0) {
+          const size = Number(document.getElementById("organizationCustomerPageSize")?.value || organizationCustomerPageSize || 10);
+          organizationCustomerPageSize = size;
+          organizationCustomerPage = Math.floor(index / size) + 1;
+          renderOrganizationCustomerRows();
+          row = findRow();
+        }
+      }
+    }
+    if (!row) {
+      notify("This customer no longer exists or is no longer accessible.");
+      return;
+    }
+    row.click();
+    return;
+  }
+
+  if (type === "order") {
+    navigate("transactions");
+    const rows = await waitForAdminElement(() => {
+      const body = document.getElementById("orderRows");
+      return body && body.querySelector("tr[data-order-id]") ? body : null;
+    });
+    if (!rows) {
+      notify("Transactions could not be opened.");
+      return;
+    }
+    const row = [...rows.querySelectorAll("tr[data-order-id]")]
+      .find(item => item.dataset.orderId === String(record.id));
+    if (!row) {
+      notify("This order no longer exists or is no longer accessible.");
+      return;
+    }
+    row.click();
+  }
+}
+
+function renderAdminSearchResults(groups, term) {
+  const panel = document.getElementById("adminGlobalSearchResults");
+  const input = document.getElementById("adminGlobalSearchInput");
+  if (!panel || !input) return;
+
+  panel.replaceChildren();
+  let visibleGroupCount = 0;
+  const headings = { products: "Products", customers: "Customers", orders: "Orders" };
+
+  groups.forEach(group => {
+    if (!group.rows.length) return;
+    visibleGroupCount += 1;
+    const section = document.createElement("section");
+    section.className = "admin-search-group";
+    const heading = document.createElement("h3");
+    heading.textContent = headings[group.type];
+    section.appendChild(heading);
+
+    group.rows.slice(0, 5).forEach(row => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "admin-search-result";
+      button.dataset.searchType = group.type.slice(0, -1);
+      button.dataset.searchId = row.id;
+      const primary = document.createElement("strong");
+      primary.textContent = row.label;
+      const secondary = document.createElement("small");
+      secondary.textContent = row.detail;
+      button.append(primary, secondary);
+      button.addEventListener("click", () => openAdminRecord(group.type.slice(0, -1), row));
+      section.appendChild(button);
+    });
+
+    if (group.hasMore) {
+      const more = document.createElement("p");
+      more.className = "admin-search-more";
+      more.textContent = "Showing first 5 matches. Refine your search to see other records.";
+      section.appendChild(more);
+    }
+    panel.appendChild(section);
+  });
+
+  if (!visibleGroupCount) {
+    setAdminSearchMessage('No matches found for "' + term + '".', "empty");
+  }
+  panel.hidden = false;
+  input.setAttribute("aria-expanded", "true");
+}
+
+async function runAdminGlobalSearch(term, requestId) {
+  const panel = document.getElementById("adminGlobalSearchResults");
+  if (!panel || requestId !== adminSearchRequestSequence) return;
+  setAdminSearchMessage("Searching products, customers and orders...", "loading");
+  panel.hidden = false;
+  const pattern = escapeAdminSearchTerm(term);
+
+  try {
+    const [productResult, customerResult, orderResult] = await Promise.all([
+      supabase.from("products")
+        .select("id, product_code, product_name, category, is_active")
+        .eq("organization_id", ORG_ID)
+        .or("product_code.ilike." + pattern + ",product_name.ilike." + pattern + ",category.ilike." + pattern)
+        .order("product_name", { ascending: true }).limit(6),
+      supabase.from("organization_customers")
+        .select("id, customer_type, full_name, business_name, email, phone, status")
+        .eq("organization_id", ORG_ID)
+        .or("full_name.ilike." + pattern + ",business_name.ilike." + pattern + ",email.ilike." + pattern + ",phone.ilike." + pattern)
+        .order("full_name", { ascending: true }).limit(6),
+      supabase.from("customer_orders")
+        .select("id, order_number, order_status, created_at")
+        .eq("organization_id", ORG_ID)
+        .or("order_number.ilike." + pattern + ",order_status.ilike." + pattern)
+        .order("created_at", { ascending: false }).limit(6)
+    ]);
+
+    if (requestId !== adminSearchRequestSequence ||
+        document.getElementById("adminGlobalSearchInput")?.value.trim() !== term) return;
+    const failed = [productResult, customerResult, orderResult].find(result => result.error);
+    if (failed) throw failed.error;
+
+    const products = productResult.data || [];
+    const customers = customerResult.data || [];
+    const orders = orderResult.data || [];
+    const groups = [
+      {
+        type: "products",
+        hasMore: products.length > 5,
+        rows: products.slice(0, 5).map(row => ({
+          id: row.id,
+          label: (row.product_code || "Product") + " — " + (row.product_name || "Unnamed product"),
+          searchValue: row.product_code || row.product_name || "",
+          detail: (row.is_active ? "Active" : "Archived") + (row.category ? " · " + row.category : "")
+        }))
+      },
+      {
+        type: "customers",
+        hasMore: customers.length > 5,
+        rows: customers.slice(0, 5).map(row => ({
+          id: row.id,
+          label: row.customer_type === "business"
+            ? (row.business_name || row.full_name || "Customer")
+            : (row.full_name || row.business_name || "Customer"),
+          detail: (row.customer_type === "business" ? "Business" : "Individual") +
+            " · " + (row.status || "Status unavailable") +
+            " · ID " + String(row.id).slice(0, 8).toUpperCase()
+        }))
+      },
+      {
+        type: "orders",
+        hasMore: orders.length > 5,
+        rows: orders.slice(0, 5).map(row => ({
+          id: row.id,
+          label: row.order_number || "Order",
+          detail: String(row.order_status || "Status unavailable").replace(/_/g, " ")
+        }))
+      }
+    ];
+    renderAdminSearchResults(groups, term);
+  } catch (error) {
+    if (requestId !== adminSearchRequestSequence) return;
+    console.error("Admin global search failed:", error);
+    setAdminSearchMessage("Search failed. Please try again.", "error");
+  }
+}
+
+function bindAdminGlobalSearch() {
+  const input = document.getElementById("adminGlobalSearchInput");
+  const panel = document.getElementById("adminGlobalSearchResults");
+  if (!input || !panel || input.dataset.bound === "true") return;
+  input.dataset.bound = "true";
+
+  input.addEventListener("input", () => {
+    const term = input.value.trim();
+    const requestId = ++adminSearchRequestSequence;
+    window.clearTimeout(adminSearchDebounceTimer);
+    if (!term) {
+      closeAdminSearch();
+      panel.replaceChildren();
+      return;
+    }
+    adminSearchDebounceTimer = window.setTimeout(() => runAdminGlobalSearch(term, requestId), 250);
+  });
+
+  input.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeAdminSearch();
+      input.blur();
+      return;
+    }
+    const buttons = [...panel.querySelectorAll(".admin-search-result")];
+    const current = buttons.indexOf(document.activeElement);
+    if (event.key === "ArrowDown" && buttons.length) {
+      event.preventDefault();
+      buttons[Math.min(current + 1, buttons.length - 1)].focus();
+    } else if (event.key === "ArrowUp" && buttons.length) {
+      event.preventDefault();
+      if (current <= 0) input.focus();
+      else buttons[current - 1].focus();
+    } else if (event.key === "Enter" && buttons.length && document.activeElement === input) {
+      event.preventDefault();
+      buttons[0].click();
+    }
+  });
+
+  panel.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeAdminSearch(true);
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const buttons = [...panel.querySelectorAll(".admin-search-result")];
+      const current = buttons.indexOf(document.activeElement);
+      if (current < 0) return;
+      event.preventDefault();
+      const next = event.key === "ArrowDown"
+        ? Math.min(current + 1, buttons.length - 1)
+        : Math.max(current - 1, 0);
+      buttons[next]?.focus();
+    }
+  });
+
+  document.addEventListener("click", event => {
+    if (!event.target.closest("#adminGlobalSearch")) closeAdminSearch();
+  });
+}
+
+function adminNotificationStorageKey(userId) {
+  return "stpb-admin-notification-read:" + String(userId || "unknown");
+}
+
+function persistAdminNotificationReadIds() {
+  if (!adminNotificationUserId) return;
+  try {
+    localStorage.setItem(adminNotificationStorageKey(adminNotificationUserId),
+      JSON.stringify([...adminNotificationReadIds]));
+  } catch (error) {
+    console.warn("Notification read state could not be saved in this browser.", error);
+  }
+}
+
+function renderAdminNotifications(message = "") {
+  const badge = document.getElementById("adminNotificationBadge");
+  const list = document.getElementById("adminNotificationList");
+  const status = document.getElementById("adminNotificationMessage");
+  const markAll = document.getElementById("adminMarkAllRead");
+  if (!badge || !list || !status || !markAll) return;
+
+  const unread = adminNotificationRows.filter(row => !adminNotificationReadIds.has(row.id)).length;
+  badge.hidden = unread === 0;
+  badge.textContent = unread > 99 ? "99+" : String(unread);
+  badge.setAttribute("aria-label", unread + " unread notifications");
+  markAll.disabled = unread === 0;
+  list.replaceChildren();
+  status.textContent = message || (adminNotificationRows.length ? "" : "You are all caught up.");
+
+  if (!adminNotificationRows.length) {
+    const empty = document.createElement("p");
+    empty.className = "admin-notification-empty";
+    empty.textContent = "No current stock alerts or pending orders.";
+    list.appendChild(empty);
+    return;
+  }
+
+  adminNotificationRows.forEach(row => {
+    const wrapper = document.createElement("div");
+    wrapper.className = "admin-notification-row";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "admin-notification-item" +
+      (adminNotificationReadIds.has(row.id) ? " is-read" : " is-unread");
+    open.setAttribute("aria-label", (adminNotificationReadIds.has(row.id) ? "Read: " : "Unread: ") +
+      row.title + ". " + row.detail);
+    open.textContent = row.title + " — " + row.detail;
+    open.addEventListener("click", async () => {
+      adminNotificationReadIds.add(row.id);
+      persistAdminNotificationReadIds();
+      renderAdminNotifications();
+      await openAdminRecord(row.type, row.record);
+    });
+    wrapper.appendChild(open);
+
+    if (!adminNotificationReadIds.has(row.id)) {
+      const mark = document.createElement("button");
+      mark.type = "button";
+      mark.className = "admin-notification-mark-read";
+      mark.textContent = "Mark as read";
+      mark.setAttribute("aria-label", "Mark " + row.title + " as read");
+      mark.addEventListener("click", () => {
+        adminNotificationReadIds.add(row.id);
+        persistAdminNotificationReadIds();
+        renderAdminNotifications();
+      });
+      wrapper.appendChild(mark);
+    }
+    list.appendChild(wrapper);
+  });
+}
+
+async function refreshAdminNotifications() {
+  const requestId = ++adminNotificationRefreshSequence;
+  const status = document.getElementById("adminNotificationMessage");
+  if (status) status.textContent = "Refreshing notifications...";
+
+  try {
+    const { data: userResult, error: userError } = await supabase.auth.getUser();
+    if (userError) throw userError;
+    const userId = userResult.user?.id;
+    if (!userId) {
+      adminNotificationRows = [];
+      adminNotificationReadIds.clear();
+      renderAdminNotifications("Sign in to view administrator notifications.");
+      return;
+    }
+
+    if (adminNotificationUserId !== userId) {
+      adminNotificationUserId = userId;
+      adminNotificationReadIds = new Set();
+      try {
+        const saved = JSON.parse(localStorage.getItem(adminNotificationStorageKey(userId)) || "[]");
+        adminNotificationReadIds = new Set(Array.isArray(saved)
+          ? saved.filter(value => typeof value === "string") : []);
+      } catch {
+        adminNotificationReadIds = new Set();
+      }
+    }
+
+    const { data: settings, error: settingsError } = await supabase.from("organization_inventory_settings")
+      .select("low_stock_threshold").eq("organization_id", ORG_ID).maybeSingle();
+    if (settingsError) throw settingsError;
+    lowStockThreshold = Number(settings?.low_stock_threshold ?? 10);
+
+    const [products, pendingOrders] = await Promise.all([
+      fetchDashboardProducts(),
+      (async () => {
+        const rows = [];
+        for (let from = 0; ; from += 500) {
+          const result = await supabase.from("customer_orders")
+            .select("id, order_number, order_status, created_at")
+            .eq("organization_id", ORG_ID).eq("order_status", "pending")
+            .order("created_at", { ascending: false }).range(from, from + 499);
+          if (result.error) throw result.error;
+          rows.push(...(result.data || []));
+          if (!result.data || result.data.length < 500) break;
+        }
+        return rows;
+      })()
+    ]);
+
+    if (requestId !== adminNotificationRefreshSequence) return;
+    const rows = [];
+    (products || []).forEach(product => {
+      const stockStatus = dashboardStockStatus(product);
+      if (stockStatus !== "out" && stockStatus !== "low") return;
+      rows.push({
+        id: "stock:" + product.id + ":" + stockStatus,
+        type: "stock",
+        title: stockStatus === "out" ? "Out of Stock" : "Low Stock",
+        detail: (product.product_code || "Product") + " — " +
+          (product.product_name || "Unnamed product") + " · " +
+          dashboardStockQuantity(product) + " " + (product.unit || "units"),
+        record: { id: product.id, label: product.product_name || product.product_code, searchValue: product.product_code || product.product_name }
+      });
+    });
+    (pendingOrders || []).forEach(order => {
+      if (order.order_status !== "pending" || ["cancelled", "rejected"].includes(order.order_status)) return;
+      rows.push({
+        id: "order:" + order.id,
+        type: "order",
+        title: "New Pending Order",
+        detail: order.order_number || "Order awaiting review",
+        record: { id: order.id, label: order.order_number || "Order" },
+        createdAt: order.created_at
+      });
+    });
+    rows.sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
+
+    const validIds = new Set(rows.map(row => row.id));
+    adminNotificationReadIds = new Set([...adminNotificationReadIds].filter(id => validIds.has(id)));
+    persistAdminNotificationReadIds();
+    adminNotificationRows = rows;
+    renderAdminNotifications("Updated just now. Refreshes when opened, on page changes, and every 60 seconds.");
+  } catch (error) {
+    if (requestId !== adminNotificationRefreshSequence) return;
+    console.error("Admin notifications failed:", error);
+    if (status) status.textContent = "Notifications could not be loaded. Please try again.";
+  }
+}
+
+function bindAdminNotifications() {
+  const trigger = document.getElementById("adminNotificationTrigger");
+  const panel = document.getElementById("adminNotificationPanel");
+  const markAll = document.getElementById("adminMarkAllRead");
+  if (!trigger || !panel || trigger.dataset.bound === "true") return;
+  trigger.dataset.bound = "true";
+
+  trigger.addEventListener("click", async () => {
+    const opening = panel.hidden;
+    panel.hidden = !opening;
+    trigger.setAttribute("aria-expanded", String(opening));
+    if (opening) {
+      positionAdminPopovers();
+      await refreshAdminNotifications();
+    }
+  });
+  trigger.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !panel.hidden) {
+      event.preventDefault();
+      closeAdminNotifications(true);
+    }
+  });
+
+  markAll.addEventListener("click", () => {
+    adminNotificationRows.forEach(row => adminNotificationReadIds.add(row.id));
+    persistAdminNotificationReadIds();
+    renderAdminNotifications();
+  });
+
+  panel.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeAdminNotifications(true);
+    }
+  });
+
+  document.addEventListener("click", event => {
+    if (!event.target.closest("#adminNotifications")) closeAdminNotifications();
+  });
+
+  window.addEventListener("resize", positionAdminPopovers);
+  window.addEventListener("scroll", positionAdminPopovers, true);
+  if (!window.__stpbAdminNotificationTimer) {
+    window.__stpbAdminNotificationTimer = window.setInterval(refreshAdminNotifications, 60000);
+  }
+}
+
+bindAdminGlobalSearch();
+bindAdminNotifications();
 
 function syncAdminPageFromLocation(force = false) {
   const page = getAdminPageFromHash(location.hash);
