@@ -35,9 +35,24 @@ ALTER TABLE public.pos_sale_items ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.pos_sales,public.pos_sale_items FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON TABLE public.pos_sales,public.pos_sale_items TO authenticated;
 CREATE POLICY "Authorized admins can view POS sales" ON public.pos_sales FOR SELECT TO authenticated
-USING (private.is_super_admin() OR private.is_org_admin_of(organization_id));
+USING (
+ EXISTS (
+  SELECT 1 FROM public.profiles p
+  WHERE p.id=(SELECT auth.uid()) AND p.is_active=true
+    AND ((p.role='super_admin' AND private.is_super_admin())
+      OR (p.role='organization_admin' AND private.is_org_admin_of(organization_id)))
+ )
+);
 CREATE POLICY "Authorized admins can view POS sale items" ON public.pos_sale_items FOR SELECT TO authenticated
-USING (EXISTS (SELECT 1 FROM public.pos_sales s WHERE s.id=pos_sale_items.sale_id AND (private.is_super_admin() OR private.is_org_admin_of(s.organization_id))));
+USING (
+ EXISTS (
+  SELECT 1 FROM public.pos_sales s
+  JOIN public.profiles p ON p.id=(SELECT auth.uid())
+  WHERE s.id=pos_sale_items.sale_id AND p.is_active=true
+    AND ((p.role='super_admin' AND private.is_super_admin())
+      OR (p.role='organization_admin' AND private.is_org_admin_of(s.organization_id)))
+ )
+);
 CREATE OR REPLACE FUNCTION private.create_admin_pos_sale_internal(p_organization_id uuid, p_customer_id uuid, p_payment_method text, p_idempotency_key uuid, p_items jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -47,6 +62,7 @@ AS $function$
 declare
   v_user_id uuid := auth.uid();
   v_profile_active boolean;
+  v_profile_role text;
   v_org_active boolean;
   v_customer_name text := 'Walk-in Customer';
   v_item jsonb;
@@ -77,8 +93,8 @@ begin
     raise exception 'Sign in with an authorized Organization A account to create a sale.';
   end if;
 
-  select p.is_active
-    into v_profile_active
+  select p.is_active, p.role
+    into v_profile_active, v_profile_role
   from public.profiles p
   where p.id = v_user_id;
 
@@ -91,8 +107,8 @@ begin
   end if;
 
   if not (
-    private.is_super_admin()
-    or private.is_org_admin_of(p_organization_id)
+    (v_profile_role = 'super_admin' and private.is_super_admin())
+    or (v_profile_role = 'organization_admin' and private.is_org_admin_of(p_organization_id))
   ) then
     raise exception 'You are not authorized to make sales for this organization.';
   end if;
