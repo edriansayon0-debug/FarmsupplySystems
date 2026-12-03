@@ -2009,3 +2009,84 @@
 
 /* Sales reporting scope note for Admin Dashboard and Reports. */
 .sales-scope-note{margin:0 0 14px;color:#85877e;font-size:11px;line-height:1.5}
+
+
+/* Review pass — readable customer descriptions and resilient Admin layouts. */
+/* Customer descriptions are longer now; make the card copy comfortably readable. */
+.customer-portal .shop-product-description {
+  min-height: 45px;
+  margin: 6px 0;
+  color: #68776a;
+  font-size: 10px;
+  line-height: 1.5;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px) {
+  .customer-portal .shop-product-description {
+    min-height: 42px;
+    font-size: 9.5px;
+    line-height: 1.5;
+  }
+}
+
+/* Admin-only layout safeguards for long content and narrow screens. */
+.app .content,
+.app .content > *,
+.app .card,
+.app .panel,
+.app .orgbody {
+  min-width: 0;
+}
+
+.app .tablewrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app .orgtop,
+.app .sectiontitle,
+.app .settings-card-heading,
+.app .settings-inventory-card,
+.app .product-page-heading,
+.app .reports-heading,
+.app .inventory-bi-heading,
+.app .users-page-heading {
+  flex-wrap: wrap;
+}
+
+.app .product-row-actions {
+  flex-wrap: wrap;
+}
+
+.app .product-name,
+.app .organization-customer-details,
+.app #organizationCustomerDetails,
+.app .settings-card,
+.app .users-directory-table td {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .app .orgtop {
+    align-items: flex-start;
+  }
+
+  .app .sectiontitle {
+    align-items: flex-start;
+  }
+
+  .app .settings-card-heading {
+    align-items: flex-start;
+  }
+
+  .app .product-modal-footer {
+    gap: 10px !important;
+  }
+
+  .app .product-modal-footer button {
+    min-height: 40px;
+  }
+}
