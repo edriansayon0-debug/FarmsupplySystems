@@ -43,6 +43,13 @@ let adminNotificationRows = [];
 let adminNotificationReadIds = new Set();
 let adminNotificationUserId = null;
 let adminNotificationRefreshSequence = 0;
+let posProducts = [];
+let posCustomers = [];
+let posBasket = [];
+let posReferenceLoadPromise = null;
+let posSaleSubmissionInProgress = false;
+let posSaleIdempotencyKey = null;
+let posSales = [];
 
 
 function notify(message) {
@@ -2163,9 +2170,214 @@ async function loadTransactionsPage() {
     document.getElementById("retryTransactions").onclick = loadTransactionsPage;
     return;
   }
+  try { await loadPosSalesIntoOrders(); }
+  catch (error) {
+    content.innerHTML = `
+      <section class="card panel">
+        <h2>Unable to load POS sales</h2>
+        <p>${safeText(error.message || "Please try again.")}</p>
+        <button class="soft" id="retryTransactions">Try Again</button>
+      </section>`;
+    document.getElementById("retryTransactions").onclick = loadTransactionsPage;
+    return;
+  }
   selectedCustomerId = null;
   if (selectedOrderId && !orders.some(order => order.id === selectedOrderId)) selectedOrderId = null;
   renderOrderManagement({ source: "transactions" });
+}
+
+
+function createPosIdempotencyKey() {
+  if (globalThis.crypto && globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
+  if (globalThis.crypto && globalThis.crypto.getRandomValues) {
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes).map(function(v){return v.toString(16).padStart(2,"0");}).join("");
+    return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+  }
+  throw new Error("A secure browser context is required to create a sale.");
+}
+async function loadPosReferenceData(force) {
+  if (posReferenceLoadPromise && !force) return posReferenceLoadPromise;
+  if (!force && posProducts.length && posCustomers.length) return true;
+  posReferenceLoadPromise=(async function(){
+    const rows=await Promise.all([
+      fetchAllOrganizationRows("products","id, organization_id, product_code, product_name, category, price, stock_quantity, unit, is_active"),
+      fetchAllOrganizationRows("organization_customers","id, organization_id, customer_type, full_name, business_name, status")
+    ]);
+    posProducts=(rows[0]||[]).filter(function(p){return p.is_active===true;});
+    posCustomers=(rows[1]||[]).filter(function(c){return c.status==="active";});
+    return true;
+  })();
+  try{return await posReferenceLoadPromise;}finally{posReferenceLoadPromise=null;}
+}
+async function loadPosSalesIntoOrders() {
+  const rows=await fetchAllOrganizationRows("pos_sales","id, organization_id, sale_number, customer_id, customer_name, payment_method, total_amount, created_by, idempotency_key, created_at");
+  posSales=rows||[];
+  const online=(orders||[]).filter(function(o){return o.sales_channel!=="pos";});
+  const pos=posSales.map(function(s){return {
+    id:s.id,order_number:s.sale_number,customer_id:null,customer_name:s.customer_name||"Walk-in Customer",
+    total_amount:Number(s.total_amount||0),order_status:"completed",payment_status:"paid",
+    fulfillment_method:"in_store",payment_method:s.payment_method,created_at:s.created_at,
+    sales_channel:"pos",created_by:s.created_by
+  };});
+  orders=online.concat(pos).sort(function(a,b){return new Date(b.created_at).getTime()-new Date(a.created_at).getTime();});
+  return pos;
+}
+async function refreshOrderSourceData() {
+  const loaded=await fetchOrganizationCustomers();
+  if(!loaded)return false;
+  if(orderManagementSource==="transactions")await loadPosSalesIntoOrders();
+  return true;
+}
+function setTransactionPanelMode(mode) {
+  if(orderManagementSource!=="transactions")return;
+  const checkout=document.getElementById("posCheckoutPanel");
+  const details=document.getElementById("orderDetails");
+  const heading=document.getElementById("transactionPanelTitle");
+  const description=document.getElementById("transactionPanelDescription");
+  const showCheckout=mode!=="details";
+  if(checkout)checkout.hidden=!showCheckout;
+  if(details)details.hidden=showCheckout;
+  if(heading)heading.textContent=showCheckout?"Checkout Operations":"Order Details";
+  if(description)description.textContent=showCheckout?"Create a new in-store sale. Prices and stock are checked when saved.":"Selected invoice, receipt or order actions.";
+}
+function beginNewPosSale() {
+  if(posSaleSubmissionInProgress)return;
+  selectedOrderId=null;posBasket=[];posSaleIdempotencyKey=createPosIdempotencyKey();
+  setTransactionPanelMode("checkout");renderOrderRows();renderPosCheckoutPanel();
+}
+async function renderPosCheckoutPanel() {
+  const panel=document.getElementById("posCheckoutPanel");
+  if(!panel||orderManagementSource!=="transactions")return;
+  setTransactionPanelMode("checkout");
+  panel.innerHTML="<p class='pos-loading'>Loading active products and customers...</p>";
+  try {
+    await loadPosReferenceData(false);
+    if(!document.getElementById("posCheckoutPanel"))return;
+    if(!posSaleIdempotencyKey)posSaleIdempotencyKey=createPosIdempotencyKey();
+    const options=["<option value=''>Walk-in Customer</option>"].concat(posCustomers.map(function(c){
+      return "<option value='"+safeText(c.id)+"'>"+safeText(organizationCustomerDisplayName(c))+"</option>";
+    })).join("");
+    panel.innerHTML="<div class='pos-checkout-panel'>"+
+      "<div class='pos-checkout-field'><label for='posCustomerSelect'>Customer</label><select id='posCustomerSelect' class='pos-input'>"+options+"</select></div>"+
+      "<div class='pos-checkout-field'><label for='posProductSearch'>Search Product</label><input id='posProductSearch' class='pos-input' type='search' placeholder='Search products by name or code...' autocomplete='off'><div id='posProductResults' class='pos-product-results' aria-live='polite'><p class='pos-empty-hint'>Start typing to search active products.</p></div></div>"+
+      "<div class='pos-lines-heading'><strong>Active Lines</strong><span id='posLineCount'>0 products</span></div>"+
+      "<div id='posActiveLines' class='pos-active-lines'><p class='pos-empty-hint'>No products added yet.</p></div>"+
+      "<div class='pos-total-card'><div><span>Grand Total</span><strong id='posGrandTotal'>"+money(0)+"</strong></div><small>Preview only. The database re-reads prices and stock and calculates the saved total.</small></div>"+
+      "<div class='pos-checkout-field'><label for='posPaymentMethod'>Payment Method</label><select id='posPaymentMethod' class='pos-input'><option value='cash'>Cash</option><option value='gcash'>GCash</option><option value='bank_transfer'>Bank Transfer</option></select></div>"+
+      "<p id='posCheckoutMessage' class='pos-checkout-message' role='status'></p>"+
+      "<div class='pos-checkout-actions'><button class='outline' id='posCancelSale' type='button'>Cancel</button><button class='soft' id='posCompleteSale' type='button' disabled>Complete Sale</button></div>"+
+      "<p class='pos-receipt-disclaimer'>A simple sales record will be generated. It is not an official receipt.</p></div>";
+    document.getElementById("posProductSearch").addEventListener("input",function(e){renderPosProductResults(e.target.value);});
+    document.getElementById("posCancelSale").onclick=function(){beginNewPosSale();setPosCheckoutMessage("Checkout cleared. No sale was saved.","success");};
+    document.getElementById("posCompleteSale").onclick=completePosSale;
+    renderPosActiveLines();
+  } catch(error) {
+    panel.innerHTML="<div class='pos-load-error'><p>Products and customers could not be loaded.</p><p>"+safeText(error.message||"Please try again.")+"</p><button class='outline' id='retryPosReferences' type='button'>Try Again</button></div>";
+    document.getElementById("retryPosReferences").onclick=function(){posProducts=[];posCustomers=[];renderPosCheckoutPanel();};
+  }
+}
+function setPosCheckoutMessage(message,kind) {
+  const e=document.getElementById("posCheckoutMessage");if(!e)return;
+  e.textContent=message||"";e.className="pos-checkout-message"+(message?" is-"+(kind||"error"):"");
+}
+function renderPosProductResults(searchTerm) {
+  const results=document.getElementById("posProductResults");if(!results)return;
+  results.replaceChildren();
+  const term=String(searchTerm||"").trim().toLowerCase();
+  if(!term){const p=document.createElement("p");p.className="pos-empty-hint";p.textContent="Start typing to search active products.";results.appendChild(p);return;}
+  const matches=posProducts.filter(function(p){
+    return String(p.product_name||"").toLowerCase().includes(term)||String(p.product_code||"").toLowerCase().includes(term)||String(p.category||"").toLowerCase().includes(term);
+  }).slice(0,8);
+  if(!matches.length){const p=document.createElement("p");p.className="pos-empty-hint";p.textContent="No active products match that search.";results.appendChild(p);return;}
+  matches.forEach(function(product){
+    const b=document.createElement("button");b.type="button";b.className="pos-product-result";b.disabled=Number(product.stock_quantity)<=0;
+    const title=document.createElement("span");title.className="pos-product-result-title";title.textContent=product.product_name||"Unnamed product";
+    const meta=document.createElement("small");meta.textContent=(product.product_code||"No code")+" · "+money(product.price)+" · Stock: "+Number(product.stock_quantity||0)+" "+(product.unit||"");
+    b.append(title,meta);
+    b.addEventListener("click",function(){
+      const existing=posBasket.find(function(line){return line.productId===product.id;});
+      const next=(existing?existing.quantity:0)+1;
+      if(next>Number(product.stock_quantity||0)){setPosCheckoutMessage("Only "+Number(product.stock_quantity||0)+" "+(product.unit||"unit(s)")+" available for "+product.product_name+".");return;}
+      if(existing)existing.quantity=next;else posBasket.push({productId:product.id,quantity:1});
+      setPosCheckoutMessage("");renderPosActiveLines();
+    });
+    results.appendChild(b);
+  });
+}
+function renderPosActiveLines() {
+  const container=document.getElementById("posActiveLines"),totalElement=document.getElementById("posGrandTotal"),countElement=document.getElementById("posLineCount"),complete=document.getElementById("posCompleteSale");
+  if(!container||!totalElement||!countElement||!complete)return;
+  container.replaceChildren();
+  if(!posBasket.length){const p=document.createElement("p");p.className="pos-empty-hint";p.textContent="No products added yet.";container.appendChild(p);}
+  let total=0;
+  posBasket.forEach(function(line){
+    const product=posProducts.find(function(p){return p.id===line.productId;});if(!product)return;
+    const price=Number(product.price||0);total+=price*line.quantity;
+    const row=document.createElement("div");row.className="pos-active-line";
+    const desc=document.createElement("div");desc.className="pos-active-line-description";
+    const name=document.createElement("strong");name.textContent=product.product_name||"Product";
+    const detail=document.createElement("small");detail.textContent=money(price)+" each · "+Number(product.stock_quantity||0)+" available";desc.append(name,detail);
+    const controls=document.createElement("div");controls.className="pos-active-line-controls";
+    const input=document.createElement("input");input.type="number";input.min="1";input.max=String(Number(product.stock_quantity||0));input.step="1";input.value=String(line.quantity);input.setAttribute("aria-label","Quantity for "+(product.product_name||"product"));
+    input.addEventListener("change",function(){
+      const next=Number(input.value);
+      if(!Number.isInteger(next)||next<1||next>Number(product.stock_quantity||0)){input.value=String(line.quantity);setPosCheckoutMessage("Enter a whole quantity from 1 to "+Number(product.stock_quantity||0)+" for "+product.product_name+".");return;}
+      line.quantity=next;setPosCheckoutMessage("");renderPosActiveLines();
+    });
+    const remove=document.createElement("button");remove.type="button";remove.className="pos-remove-line";remove.textContent="Remove";
+    remove.addEventListener("click",function(){posBasket=posBasket.filter(function(item){return item.productId!==line.productId;});setPosCheckoutMessage("");renderPosActiveLines();});
+    controls.append(input,remove);row.append(desc,controls);container.appendChild(row);
+  });
+  totalElement.textContent=money(total);countElement.textContent=posBasket.length+" "+(posBasket.length===1?"product":"products");complete.disabled=posBasket.length===0||posSaleSubmissionInProgress;
+}
+async function completePosSale() {
+  if(posSaleSubmissionInProgress)return;
+  if(!posBasket.length){setPosCheckoutMessage("Add at least one product before completing the sale.");return;}
+  if(posBasket.some(function(line){return !Number.isInteger(Number(line.quantity))||Number(line.quantity)<=0;})){setPosCheckoutMessage("Every product quantity must be a positive whole number.");return;}
+  const button=document.getElementById("posCompleteSale"),cancel=document.getElementById("posCancelSale"),customer=document.getElementById("posCustomerSelect"),payment=document.getElementById("posPaymentMethod");
+  if(!button||!customer||!payment)return;
+  if(!posSaleIdempotencyKey)posSaleIdempotencyKey=createPosIdempotencyKey();
+  posSaleSubmissionInProgress=true;button.disabled=true;button.textContent="Saving Sale...";if(cancel)cancel.disabled=true;
+  setPosCheckoutMessage("Validating current prices and stock, then saving the sale...","loading");
+  try {
+    const result=await supabase.rpc("create_admin_pos_sale",{
+      p_organization_id:ORG_ID,p_customer_id:customer.value||null,p_payment_method:payment.value,
+      p_idempotency_key:posSaleIdempotencyKey,
+      p_items:posBasket.map(function(line){return {product_id:line.productId,quantity:Number(line.quantity)};})
+    });
+    if(result.error)throw result.error;
+    const data=result.data;
+    if(!data||!data.sale_id||!data.sale_number)throw new Error("The database did not return a saved sale number. Refresh Transactions before retrying.");
+    const saleId=data.sale_id;posBasket=[];posSaleIdempotencyKey=createPosIdempotencyKey();notify("Sale "+data.sale_number+" saved successfully.");
+    selectedOrderId=saleId;await loadTransactionsPage();
+    if(orders.some(function(o){return o.id===saleId;})){selectedOrderId=saleId;renderOrderRows();setTransactionPanelMode("details");await renderOrderDetails();}
+  } catch(error) {
+    console.error("POS sale error:",error);
+    setPosCheckoutMessage(error.message||"The sale could not be confirmed. Your basket is kept; retrying will reuse the same submission key.","error");
+  } finally {
+    posSaleSubmissionInProgress=false;
+    const current=document.getElementById("posCompleteSale"),cancelCurrent=document.getElementById("posCancelSale");
+    if(current){current.disabled=posBasket.length===0;current.textContent="Complete Sale";}if(cancelCurrent)cancelCurrent.disabled=false;
+  }
+}
+async function renderPosReceiptDetails(order,container) {
+  const result=await supabase.from("pos_sale_items").select("product_name,quantity,unit_price,line_total")
+    .eq("sale_id",order.id).order("created_at",{ascending:true}).order("id",{ascending:true});
+  if(result.error){container.textContent="Unable to load POS receipt: "+result.error.message;return;}
+  const labels={cash:"Cash",gcash:"GCash",bank_transfer:"Bank Transfer"};
+  const lines=(result.data||[]).map(function(item){return "<div class='pos-receipt-line'><span>"+safeText(item.product_name)+" × "+Number(item.quantity)+"</span><strong>"+money(item.line_total)+"</strong><small>"+money(item.unit_price)+" each</small></div>";}).join("");
+  container.innerHTML="<div class='pos-receipt-view'><div class='pos-receipt-notice'>NOT AN OFFICIAL RECEIPT</div>"+
+    "<h2>"+safeText(order.order_number||"POS Sale")+"</h2>"+
+    "<p>"+safeText(philippineDateLabel(order.created_at,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+"</p>"+
+    "<div class='pos-receipt-meta'><span>Customer</span><strong>"+safeText(order.customer_name||"Walk-in Customer")+"</strong></div>"+
+    "<div class='pos-receipt-meta'><span>Payment</span><strong>"+safeText(labels[order.payment_method]||order.payment_method||"Not recorded")+"</strong></div>"+
+    "<div class='pos-receipt-lines'>"+(lines||"<p>No sale items found.</p>")+"</div>"+
+    "<div class='pos-receipt-total'><span>Total</span><strong>"+money(order.total_amount)+"</strong></div>"+
+    "<p class='pos-receipt-footnote'>This is a simple sales record and is not an official receipt.</p></div>";
 }
 
 function isReportPaidSale(order) {
@@ -2198,7 +2410,7 @@ function getOrderManagementFilteredOrders() {
     const customer = getCustomer(order.customer_id);
     const matchesSearch = !term ||
       String(order.order_number || "").toLowerCase().includes(term) ||
-      String(customer?.full_name || "Customer").toLowerCase().includes(term);
+      String(order.customer_name || customer?.full_name || "Customer").toLowerCase().includes(term);
     const matchesStatus = orderManagementFilters.status === "all" || order.order_status === orderManagementFilters.status;
     const matchesPayment = orderManagementFilters.payment === "all" ||
       (orderManagementFilters.payment === "unpaid" && isUnpaidOrder(order)) ||
@@ -2224,6 +2436,10 @@ function renderOrderManagement(options = {}) {
       ? "Customer Order Management — " + organizationCustomerDisplayName(selectedCustomer)
       : "Customer Order Management";
 
+  const transactionActionPanel = orderManagementSource === "transactions"
+    ? "<article class='card panel pos-side-panel'><div class='panelhead'><div><h3 id='transactionPanelTitle'>Checkout Operations</h3><p id='transactionPanelDescription'>Create a new in-store sale.</p></div></div><div id='posCheckoutPanel' class='pos-checkout-mount'></div><div id='orderDetails' style='margin-top:16px;color:#85877e' hidden></div></article>"
+    : "<article class='card panel'><div class='panelhead'><div><h3>Order Details</h3><p>Selected order and actions</p></div></div><div id='orderDetails' style='margin-top:16px;color:#85877e'>Select an order to view its details.</div></article>";
+
   content.innerHTML = `
     <div class="sectiontitle">
       <div><h2>${safeText(heading)}</h2><p>${orderManagementSource === "transactions" ? "Review all Organization A orders and sales." : selectedCustomer ? "Review and manage orders placed by this customer." : "Review and manage customer orders separately from the Transactions & Sales overview."}</p></div>
@@ -2243,17 +2459,30 @@ function renderOrderManagement(options = {}) {
             <option value="all">All order statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="processing">Processing</option><option value="ready_for_pickup">Ready for Pickup</option><option value="out_for_delivery">Out for Delivery</option><option value="completed">Completed</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option>
           </select>
           <select id="orderPaymentFilter" aria-label="Filter payment status"><option value="all">All payment statuses</option><option value="unpaid">Unpaid (excluding cancelled/rejected)</option><option value="paid">Paid</option></select>
-          <select id="orderFulfillmentFilter" aria-label="Filter fulfillment"><option value="all">All fulfillment methods</option><option value="delivery">Delivery</option><option value="pickup">Pickup</option></select>
+          <select id="orderFulfillmentFilter" aria-label="Filter fulfillment"><option value="all">All fulfillment methods</option><option value="delivery">Delivery</option><option value="pickup">Pickup</option><option value="in_store">In-store</option></select>
           <label style="font-size:10px;color:#66758a">From (Philippine date)<input id="orderDateFrom" type="date" aria-label="Start date" style="display:block;width:100%;margin-top:4px"></label>
           <label style="font-size:10px;color:#66758a">To (Philippine date)<input id="orderDateTo" type="date" aria-label="End date" style="display:block;width:100%;margin-top:4px"></label>
           <button class="outline" id="clearOrderFilters" type="button" style="grid-column:1/-1">Clear Filters</button>
         </div>
         <div class="tablewrap"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>DATE</th><th>TOTAL</th><th>STATUS</th><th>PAYMENT</th></tr></thead><tbody id="orderRows"><tr><td colspan="6">Loading orders...</td></tr></tbody></table></div>
       </article>
-      <article class="card panel"><div class="panelhead"><div><h3>Order Details</h3><p>Selected order and actions</p></div></div><div id="orderDetails" style="margin-top:16px;color:#85877e">Select an order to view its details.</div></article>
+      ${transactionActionPanel}
     </section>`;
 
   renderOrderManagementSummary();
+
+  if (orderManagementSource === "transactions") {
+    const actionButtons = document.getElementById("refreshOrders")?.parentElement;
+    const newSaleButton = document.createElement("button");
+    newSaleButton.className = "pos-new-sale-button";
+    newSaleButton.id = "newPosSale";
+    newSaleButton.type = "button";
+    newSaleButton.textContent = "+ New Sale";
+    newSaleButton.onclick = beginNewPosSale;
+    if (actionButtons) actionButtons.insertBefore(newSaleButton, document.getElementById("refreshOrders"));
+    setTransactionPanelMode("checkout");
+    renderPosCheckoutPanel();
+  }
 
   document.getElementById("backToCustomers").onclick = () => {
     if (orderManagementSource === "transactions") navigate("dashboard");
@@ -2298,7 +2527,7 @@ function renderOrderManagement(options = {}) {
     button.disabled = true;
     button.textContent = "Refreshing...";
     try {
-      const refreshed = await fetchOrganizationCustomers();
+      const refreshed = await refreshOrderSourceData();
       if (!refreshed) throw new Error("Orders could not be refreshed. Please try again.");
       if (selectedOrderId && !orders.some(order => order.id === selectedOrderId)) selectedOrderId = null;
       renderOrderManagementSummary();
@@ -2328,16 +2557,18 @@ function renderOrderManagementSummary() {
   const isCustomerView = orderManagementSource === "customers";
   const scopeLabel = isCustomerView && selectedCustomerId
     ? "Selected customer only"
-    : "All authorized Organization A customers";
+    : orderManagementSource === "transactions"
+      ? "All authorized Organization A orders and POS sales"
+      : "All authorized Organization A customers";
   const totalCount = scopedOrders.length;
   const pendingCount = scopedOrders.filter(order => order.order_status === "pending").length;
   const unpaidCount = scopedOrders.filter(isUnpaidOrder).length;
   const paidSales = scopedOrders.filter(isReportPaidSale).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
   container.innerHTML = `
-    <article class="card stat"><div>Total Orders <span class="ico blue">▤</span></div><strong>${totalCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
+    <article class="card stat"><div>${orderManagementSource === "transactions" ? "Total Orders & Sales" : "Total Orders"} <span class="ico blue">▤</span></div><strong>${totalCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
     <article class="card stat"><div>Pending Orders <span class="ico gold">◷</span></div><strong>${pendingCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
     <article class="card stat"><div class="order-summary-label">Unpaid (excluding cancelled/rejected) <span class="ico red">₱</span></div><strong>${unpaidCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
-    <article class="card stat"><div>Paid Sales <span class="ico green">↗</span></div><strong>${money(paidSales)}</strong><small>Paid, non-cancelled/rejected orders · ${isCustomerView ? "customer view" : "all orders"}</small></article>
+    <article class="card stat"><div>Paid Sales <span class="ico green">↗</span></div><strong>${money(paidSales)}</strong><small>${orderManagementSource === "transactions" ? "Paid online orders and completed POS sales" : "Paid, non-cancelled/rejected orders · customer view"}</small></article>
   `;
 }
 
@@ -2369,13 +2600,14 @@ function renderOrderRows() {
   }
   orderList.forEach(order => {
     const customer = getCustomer(order.customer_id);
+    const customerName = order.sales_channel === "pos" ? (order.customer_name || "Walk-in Customer") : (customer?.full_name || "Customer");
     const row = document.createElement("tr");
     row.dataset.orderId = order.id;
     row.style.cursor = "pointer";
     if (order.id === selectedOrderId) row.style.background = "#e8f5eb";
     row.innerHTML = `
       <td class="ref">${safeText(order.order_number || order.id || "No Order ID")}</td>
-      <td>${safeText(customer?.full_name || "Customer")}</td>
+      <td>${safeText(customerName)}</td>
       <td>${safeText(philippineDateLabel(order.created_at))}</td>
       <td>${money(order.total_amount)}</td>
       <td><span class="${statusClass(order.order_status)}">${statusText(order.order_status)}</span></td>
@@ -2383,6 +2615,7 @@ function renderOrderRows() {
     row.addEventListener("click", async () => {
       selectedOrderId = order.id;
       renderOrderRows();
+      if (orderManagementSource === "transactions") setTransactionPanelMode("details");
       await renderOrderDetails();
     });
     tbody.appendChild(row);
@@ -2444,6 +2677,13 @@ async function renderOrderDetails() {
   }
 
   const customer = getCustomer(order.customer_id);
+
+  if (orderManagementSource === "transactions") setTransactionPanelMode("details");
+  if (order.sales_channel === "pos") {
+    container.textContent = "Loading POS receipt...";
+    await renderPosReceiptDetails(order, container);
+    return;
+  }
 
   container.textContent = "Loading order items...";
 
@@ -2682,7 +2922,7 @@ async function updateOrder(order, newStatus, newPaymentStatus) {
     });
     if (error) throw error;
     updateSaved = true;
-    const refreshed = await fetchOrganizationCustomers();
+    const refreshed = await refreshOrderSourceData();
     if (!refreshed) throw new Error("The update was saved, but the latest order list could not be reloaded. Refresh orders to verify.");
     renderOrderManagementSummary();
     renderOrderRows();
