@@ -1170,7 +1170,7 @@ document.getElementById("menu").onclick = () => {
 
 async function renderReportsPage() {
   content.innerHTML =
-    "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Business Intelligence &amp; Product Sales</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
+    "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Business Intelligence &amp; Product Sales</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p><p class='sales-scope-note' role='note'>Sales figures on this page cover online orders only. POS sales are excluded in this version.</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
     "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Insights</button></nav>" +
     "<section class='grid reports-kpis' style='grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px'>" +
       "<article class='card stat'><div>Paid Sales <span class='ico green'>₱</span></div><strong id='reportPaidSales'>Loading...</strong><small>Paid, non-cancelled orders</small></article>" +

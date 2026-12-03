@@ -2005,3 +2005,7 @@
 .pos-receipt-footnote{margin:0!important;text-align:center;color:#92988f!important;font-size:9px!important}
 @media(max-width:720px){.pos-checkout-panel{gap:11px}.pos-active-line{grid-template-columns:minmax(0,1fr)}.pos-active-line-controls{justify-content:flex-end}.pos-checkout-actions{grid-template-columns:1fr 1.2fr}}
 @media(max-width:420px){.pos-new-sale-button{width:100%}.pos-active-line-controls input{width:64px}}
+
+
+/* Sales reporting scope note for Admin Dashboard and Reports. */
+.sales-scope-note{margin:0 0 14px;color:#85877e;font-size:11px;line-height:1.5}
