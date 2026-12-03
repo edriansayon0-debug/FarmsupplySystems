@@ -1,6 +1,10 @@
 // Return only the publishable key for the one project allowed in this Vercel environment.
 const TEST_PROJECT_URL = "https://oikteknabksrnzlqvcsj.supabase.co";
 const PRODUCTION_PROJECT_URL = "https://honvalvhndzulxsdhrmq.supabase.co";
+const TEST_PREVIEW_BRANCHES = new Set([
+  "feature/simple-pos",
+  "review/customer-admin-ux-fixes"
+]);
 
 function isPublishableKey(value) {
   return typeof value === "string" &&
@@ -29,7 +33,10 @@ module.exports = function handler(req, res) {
     expectedUrl = PRODUCTION_PROJECT_URL;
     url = process.env.STPB_PRODUCTION_SUPABASE_URL;
     publishableKey = process.env.STPB_PRODUCTION_SUPABASE_PUBLISHABLE_KEY;
-  } else if (vercelEnvironment === "preview" && branch === "feature/simple-pos") {
+  } else if (
+    vercelEnvironment === "preview" &&
+    TEST_PREVIEW_BRANCHES.has(branch)
+  ) {
     environment = "preview";
     expectedUrl = TEST_PROJECT_URL;
     url = process.env.STPB_POS_SUPABASE_URL;
