@@ -2,12 +2,12 @@ import { supabase } from "./supabase-config.js";
 
 const labels = {
   dashboard: "Organization Profile & Overall Health",
-  products: "Product Management",
-  customers: "Customer Management",
+  products: "Product Master Database",
+  customers: "Customer Accounts & Orders",
   transactions: "Transactions & Sales",
-  inventory: "Inventory Management",
-  reports: "Reports & Analytics",
-  users: "User Management",
+  inventory: "Warehouse & Stock Operations",
+  reports: "Business Intelligence & Product Sales",
+  users: "Personnel Directory",
   settings: "Preferences & System Settings",
 };
 
@@ -233,7 +233,7 @@ async function renderOrgAUsersPage() {
   location.hash = "users";
   document.getElementById("sidebar").classList.remove("open");
   content.innerHTML = [
-    '<div class="users-page-heading"><div><span class="reports-kicker">ORGANIZATION A</span><h2>Admin Users</h2><p>View accounts and membership status for Farm Supplies &amp; Equipment</p></div></div>',
+    '<div class="users-page-heading"><div><span class="reports-kicker">ORGANIZATION A</span><h2>Personnel Directory</h2><p>View accounts and membership status for Farm Supplies &amp; Equipment</p></div></div>',
     '<p class="users-page-message" id="usersPageMessage" role="status" aria-live="polite">Loading Organization A users...</p>',
     '<section class="card users-directory-card"><div class="users-directory-toolbar">',
     '<label class="users-search-label" for="usersSearch">Search users<input id="usersSearch" type="search" placeholder="Search by name or email" autocomplete="off"></label>',
@@ -758,7 +758,7 @@ async function renderProductsPage() {
 
 async function renderInventoryPage() {
   content.innerHTML =
-    "<div class='inventory-bi-heading'><div><span class='reports-kicker'>WAREHOUSE &amp; STOCK OPERATIONS</span><h2>Inventory Management</h2><p>Monitor product quantities and stock availability</p></div><button class='reports-refresh' id='inventoryRefresh'>↻ Refresh Stock</button></div>" +
+    "<div class='inventory-bi-heading'><div><span class='reports-kicker'>WAREHOUSE &amp; STOCK OPERATIONS</span><h2>Warehouse &amp; Stock Operations</h2><p>Monitor product quantities and stock availability</p></div><button class='reports-refresh' id='inventoryRefresh'>↻ Refresh Stock</button></div>" +
     "<section class='grid inventory-bi-kpis'>" +
       "<article class='card stat'><div>Total Items</div><strong id='inventoryTotalItems'>—</strong><small>Total quantity across active products</small></article>" +
       "<article class='card stat'><div>In Stock</div><strong id='inventoryAvailableItems'>—</strong><small>Quantity available</small></article>" +
@@ -1163,7 +1163,7 @@ document.getElementById("menu").onclick = () => {
 
 async function renderReportsPage() {
   content.innerHTML =
-    "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Reports &amp; Analytics</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
+    "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Business Intelligence &amp; Product Sales</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
     "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Insights</button></nav>" +
     "<section class='grid reports-kpis' style='grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px'>" +
       "<article class='card stat'><div>Paid Sales <span class='ico green'>₱</span></div><strong id='reportPaidSales'>Loading...</strong><small>Paid, non-cancelled orders</small></article>" +
@@ -1864,7 +1864,7 @@ function getCustomerPaidTotal(customerId) {
 ========================================= */
 
 function renderCustomerManagement() {
-  title.textContent = "Customer Management";
+  title.textContent = "Customer Accounts & Orders";
 
   content.innerHTML = `
     <div class="sectiontitle">
