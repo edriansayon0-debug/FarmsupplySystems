@@ -2,12 +2,12 @@ import { supabase } from "./supabase-config.js";
 
 const labels = {
   dashboard: "Organization Profile & Overall Health",
-  products: "Product Management",
-  customers: "Customer Management",
+  products: "Product Master Database",
+  customers: "Customer Accounts & Orders",
   transactions: "Transactions & Sales",
-  inventory: "Inventory Management",
-  reports: "Reports & Analytics",
-  users: "User Management",
+  inventory: "Warehouse & Stock Operations",
+  reports: "Business Intelligence & Product Sales",
+  users: "Personnel Directory",
   settings: "Preferences & System Settings",
 };
 
@@ -233,7 +233,7 @@ async function renderOrgAUsersPage() {
   location.hash = "users";
   document.getElementById("sidebar").classList.remove("open");
   content.innerHTML = [
-    '<div class="users-page-heading"><div><span class="reports-kicker">ORGANIZATION A</span><h2>Admin Users</h2><p>View accounts and membership status for Farm Supplies &amp; Equipment</p></div></div>',
+    '<div class="users-page-heading"><div><span class="reports-kicker">ORGANIZATION A</span><h2>Personnel Directory</h2><p>View accounts and membership status for Farm Supplies &amp; Equipment</p></div></div>',
     '<p class="users-page-message" id="usersPageMessage" role="status" aria-live="polite">Loading Organization A users...</p>',
     '<section class="card users-directory-card"><div class="users-directory-toolbar">',
     '<label class="users-search-label" for="usersSearch">Search users<input id="usersSearch" type="search" placeholder="Search by name or email" autocomplete="off"></label>',
@@ -758,7 +758,7 @@ async function renderProductsPage() {
 
 async function renderInventoryPage() {
   content.innerHTML =
-    "<div class='inventory-bi-heading'><div><span class='reports-kicker'>WAREHOUSE &amp; STOCK OPERATIONS</span><h2>Inventory Management</h2><p>Monitor product quantities and stock availability</p></div><button class='reports-refresh' id='inventoryRefresh'>↻ Refresh Stock</button></div>" +
+    "<div class='inventory-bi-heading'><div><span class='reports-kicker'>WAREHOUSE &amp; STOCK OPERATIONS</span><h2>Warehouse &amp; Stock Operations</h2><p>Monitor product quantities and stock availability</p></div><button class='reports-refresh' id='inventoryRefresh'>↻ Refresh Stock</button></div>" +
     "<section class='grid inventory-bi-kpis'>" +
       "<article class='card stat'><div>Total Items</div><strong id='inventoryTotalItems'>—</strong><small>Total quantity across active products</small></article>" +
       "<article class='card stat'><div>In Stock</div><strong id='inventoryAvailableItems'>—</strong><small>Quantity available</small></article>" +
@@ -1163,7 +1163,7 @@ document.getElementById("menu").onclick = () => {
 
 async function renderReportsPage() {
   content.innerHTML =
-    "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Reports &amp; Analytics</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
+    "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Business Intelligence &amp; Product Sales</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
     "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Insights</button></nav>" +
     "<section class='grid reports-kpis' style='grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px'>" +
       "<article class='card stat'><div>Paid Sales <span class='ico green'>₱</span></div><strong id='reportPaidSales'>Loading...</strong><small>Paid, non-cancelled orders</small></article>" +
@@ -1374,7 +1374,7 @@ async function fetchDashboardProducts() {
   let rows = [];
   for (let from = 0; ; from += size) {
     const { data, error } = await supabase.from("products")
-      .select("id, product_code, product_name, category, price, stock_quantity, unit")
+      .select("id, product_code, product_name, category, price, stock_quantity, unit, image_url")
       .eq("organization_id", ORG_ID).eq("is_active", true)
       .order("stock_quantity", { ascending: true })
       .range(from, from + size - 1);
@@ -1685,12 +1685,24 @@ function renderDashboardLowStock() {
     const isOutOfStock = status === "out";
     const cls = isOutOfStock ? "danger" : "warn";
     const statusLabel = isOutOfStock ? "Out of Stock" : quantity.toLocaleString("en-PH");
-    return "<div class='alert'><span>🌾</span><div><b>" +
+    const image = p.image_url
+      ? "<img class='alert-product-image' src='" + safeText(p.image_url) + "' alt='' loading='lazy'>"
+      : "<span class='alert-image-fallback' aria-hidden='true'>🌾</span>";
+    return "<div class='alert'>" + image + "<div><b>" +
       safeText(p.product_name || "Product") + "</b><small>SKU: " +
       safeText(p.product_code || "—") + " · " + quantity.toLocaleString("en-PH") + " " +
       safeText(unit) + " left</small></div><strong class='" + cls +
       "'>" + statusLabel + "</strong></div>";
   }).join("");
+  container.querySelectorAll("img.alert-product-image").forEach(image => {
+    image.addEventListener("error", () => {
+      const fallback = document.createElement("span");
+      fallback.className = "alert-image-fallback";
+      fallback.setAttribute("aria-hidden", "true");
+      fallback.textContent = "🌾";
+      image.replaceWith(fallback);
+    }, { once: true });
+  });
 }
 
 function isDashboardRequestCurrent(requestId) {
@@ -1864,7 +1876,7 @@ function getCustomerPaidTotal(customerId) {
 ========================================= */
 
 function renderCustomerManagement() {
-  title.textContent = "Customer Management";
+  title.textContent = "Customer Accounts & Orders";
 
   content.innerHTML = `
     <div class="sectiontitle">
@@ -2182,7 +2194,7 @@ function getOrderManagementFilteredOrders() {
   const startMs = orderManagementFilters.from ? Date.parse(orderManagementFilters.from + "T00:00:00+08:00") : null;
   const endExclusiveMs = orderManagementFilters.to ? Date.parse(addPhilippineCalendarDay(orderManagementFilters.to) + "T00:00:00+08:00") : null;
   return orders.filter(order => {
-    if (selectedCustomerId && order.customer_id !== selectedCustomerId) return false;
+    if (orderManagementSource === "customers" && selectedCustomerId && order.customer_id !== selectedCustomerId) return false;
     const customer = getCustomer(order.customer_id);
     const matchesSearch = !term ||
       String(order.order_number || "").toLowerCase().includes(term) ||
@@ -2205,18 +2217,23 @@ function renderOrderManagement(options = {}) {
   orderManagementFilters = { search: "", status: "all", payment: "all", fulfillment: "all", from: "", to: "" };
   orderManagementPage = 1;
 
-  const heading = orderManagementSource === "transactions" ? "Transactions & Sales" : "Order Management";
+  const selectedCustomer = orderManagementSource === "customers" && selectedCustomerId ? getCustomer(selectedCustomerId) : null;
+  const heading = orderManagementSource === "transactions"
+    ? "Transactions & Sales"
+    : selectedCustomer
+      ? "Customer Order Management — " + organizationCustomerDisplayName(selectedCustomer)
+      : "Customer Order Management";
 
   content.innerHTML = `
     <div class="sectiontitle">
-      <div><h2>${heading}</h2><p>Review and manage customer orders for Farm Supplies &amp; Equipment.</p></div>
+      <div><h2>${safeText(heading)}</h2><p>${orderManagementSource === "transactions" ? "Review all Organization A orders and sales." : selectedCustomer ? "Review and manage orders placed by this customer." : "Review and manage customer orders separately from the Transactions & Sales overview."}</p></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="outline" id="backToCustomers">${orderManagementSource === "transactions" ? "← Back to Dashboard" : "← Back to Customers"}</button>
         <button class="soft" id="refreshOrders">↻ Refresh Orders</button>
       </div>
     </div>
     <section class="stats" id="orderSummaryCards" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px"></section>
-    <p style="font-size:11px;color:#85877e;margin:-5px 0 14px">Summary cards show all authorized Organization A orders and are not changed by the filters below.</p>
+    <p style="font-size:11px;color:#85877e;margin:-5px 0 14px">${orderManagementSource === "transactions" ? "Summary cards show all authorized Organization A orders and are not changed by the filters below." : selectedCustomer ? "Summary cards and order list are limited to the selected customer." : "Summary cards show all authorized customer orders; select a customer first to narrow this view."}</p>
     <section class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:stretch">
       <article class="card panel">
         <div class="panelhead"><div><h3 id="orderListTitle">Customer Orders</h3><p>Search and filter the complete order list.</p></div><span class="count" id="orderCount"></span></div>
@@ -2305,15 +2322,22 @@ function renderOrderManagement(options = {}) {
 function renderOrderManagementSummary() {
   const container = document.getElementById("orderSummaryCards");
   if (!container) return;
-  const totalCount = orders.length;
-  const pendingCount = orders.filter(order => order.order_status === "pending").length;
-  const unpaidCount = orders.filter(isUnpaidOrder).length;
-  const paidSales = orders.filter(isReportPaidSale).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+  const scopedOrders = orderManagementSource === "customers" && selectedCustomerId
+    ? orders.filter(order => order.customer_id === selectedCustomerId)
+    : orders;
+  const isCustomerView = orderManagementSource === "customers";
+  const scopeLabel = isCustomerView && selectedCustomerId
+    ? "Selected customer only"
+    : "All authorized Organization A customers";
+  const totalCount = scopedOrders.length;
+  const pendingCount = scopedOrders.filter(order => order.order_status === "pending").length;
+  const unpaidCount = scopedOrders.filter(isUnpaidOrder).length;
+  const paidSales = scopedOrders.filter(isReportPaidSale).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
   container.innerHTML = `
-    <article class="card stat"><div>Total Orders <span class="ico blue">▤</span></div><strong>${totalCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
-    <article class="card stat"><div>Pending Orders <span class="ico gold">◷</span></div><strong>${pendingCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
-    <article class="card stat"><div class="order-summary-label">Unpaid (excluding cancelled/rejected) <span class="ico red">₱</span></div><strong>${unpaidCount.toLocaleString("en-PH")}</strong><small>All organization orders</small></article>
-    <article class="card stat"><div>Paid Sales <span class="ico green">↗</span></div><strong>${money(paidSales)}</strong><small>Paid, non-cancelled/rejected orders · all orders</small></article>
+    <article class="card stat"><div>Total Orders <span class="ico blue">▤</span></div><strong>${totalCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
+    <article class="card stat"><div>Pending Orders <span class="ico gold">◷</span></div><strong>${pendingCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
+    <article class="card stat"><div class="order-summary-label">Unpaid (excluding cancelled/rejected) <span class="ico red">₱</span></div><strong>${unpaidCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
+    <article class="card stat"><div>Paid Sales <span class="ico green">↗</span></div><strong>${money(paidSales)}</strong><small>Paid, non-cancelled/rejected orders · ${isCustomerView ? "customer view" : "all orders"}</small></article>
   `;
 }
 
@@ -2322,7 +2346,10 @@ function renderOrderRows() {
   const count = document.getElementById("orderCount");
   if (!tbody || !count) return;
   const orderList = getOrderManagementFilteredOrders();
-  count.textContent = `${orderList.length.toLocaleString("en-PH")} of ${orders.length.toLocaleString("en-PH")} orders`;
+  const scopedTotal = orderManagementSource === "customers" && selectedCustomerId
+    ? orders.filter(order => order.customer_id === selectedCustomerId).length
+    : orders.length;
+  count.textContent = `${orderList.length.toLocaleString("en-PH")} of ${scopedTotal.toLocaleString("en-PH")} orders`;
   const listTitle = document.getElementById("orderListTitle");
   if (listTitle && selectedCustomerId) {
     const customer = getCustomer(selectedCustomerId);
@@ -2737,12 +2764,12 @@ let organizationCustomerPage = 1;
 let organizationCustomerPageSize = 10;
 
 async function loadOrganizationCustomerManagement() {
-  title.textContent = "Customer Management";
+  title.textContent = "Customer Accounts & Orders";
 
   content.innerHTML = `
     <div class="sectiontitle">
       <div>
-        <h2>Customer Accounts & Ledgers</h2>
+        <h2>Customer Accounts &amp; Orders</h2>
         <p>Manage individual and business customers.</p>
       </div>
 
