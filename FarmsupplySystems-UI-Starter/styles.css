@@ -1624,3 +1624,215 @@
  .admin-notification-row{align-items:flex-start}
  .admin-notification-mark-read{max-width:84px;white-space:normal}
 }
+
+
+/* =========================================
+   FIGMA ADMIN VISUAL ALIGNMENT — REVIEW BRANCH
+   Scoped to the Admin application only.
+   Customer Portal styles and typography remain unchanged.
+========================================= */
+.app {
+  --admin-font: "Geist", sans-serif;
+  --admin-ink: #1a1b16;
+  --admin-muted: #85877e;
+  --admin-border: #e1ddd5;
+  --admin-green: #2d6a4f;
+  --admin-deep-green: #1b4332;
+  font-family: var(--admin-font);
+  color: var(--admin-ink);
+}
+.app button,
+.app input,
+.app select,
+.app textarea {
+  font-family: var(--admin-font);
+}
+.app .sidebar {
+  width: 244px;
+  padding: 24px 15px;
+  background: #1b4332;
+}
+.app .brand { gap: 10px; margin-bottom: 31px; }
+.app .logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #2d6a4f;
+  color: #fff;
+}
+.app .logo svg,
+.app .orglogo svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app .orglogo svg { width: 42px; height: 42px; }
+.app .nav {
+  min-height: 38px;
+  padding: 10px 12px;
+  gap: 12px;
+  border-radius: 8px;
+  font-family: var(--admin-font);
+  font-size: 13px;
+  font-weight: 500;
+}
+.app .nav span { font-size: 13px; }
+.app .nav-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app .topbar {
+  min-height: 78px;
+  height: auto;
+  padding: 13px 26px;
+  border-bottom-color: #e1ddd5;
+}
+.app .heading h1 {
+  font-family: Outfit, sans-serif;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -.35px;
+}
+.app .heading small { font-family: var(--admin-font); font-size: 9px; }
+.app .profile .avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  overflow: hidden;
+}
+.app .profile .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.app .user .avatar { width: 30px; height: 30px; flex: 0 0 30px; }
+.app .notification-icon {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app .content { padding: 24px 23px 30px; }
+.app .card {
+  border-color: #e1ddd5;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.app .sectiontitle h2,
+.app .panelhead h3,
+.app .settings-card h3,
+.app .inventory-section-heading h3 {
+  font-family: Outfit, sans-serif;
+}
+.app .sectiontitle h2 { font-size: 19px; letter-spacing: -.2px; }
+.app .panelhead h3 { font-size: 14px; }
+.app .stat { border-radius: 10px; }
+.app table th {
+  background: #f5f3eb;
+  color: #62665e;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .15px;
+}
+.app table td { font-size: 11px; }
+.app input:not([type="checkbox"]):not([type="radio"]),
+.app select,
+.app textarea {
+  border-color: #e1ddd5;
+  border-radius: 7px;
+  color: #1a1b16;
+}
+.app input:focus-visible,
+.app select:focus-visible,
+.app textarea:focus-visible,
+.app button:focus-visible,
+.app a:focus-visible {
+  outline: 3px solid rgba(45,106,79,.25);
+  outline-offset: 2px;
+}
+.app button:not(:disabled) { cursor: pointer; }
+.app button:disabled { cursor: not-allowed; opacity: .58; }
+.app .tag,
+.app .pending,
+.app .count,
+.app .inventory-status,
+.app .users-membership-status {
+  border-radius: 6px;
+  font-weight: 600;
+}
+.app .org { padding: 22px 23px; }
+.app .orglogo { border-radius: 10px; }
+.app .meta { gap: 24px; }
+.app .reports-heading h2,
+.app .inventory-bi-heading h2,
+.app .users-page-heading h2,
+.app .settings-page-heading h2 {
+  font-family: Outfit, sans-serif;
+  font-size: 22px;
+  letter-spacing: -.35px;
+}
+.app .reports-heading p,
+.app .inventory-bi-heading p,
+.app .users-page-heading p,
+.app .settings-page-heading p { font-size: 12px; }
+.app .reports-tabs { gap: 8px; border-bottom-color: #e1ddd5; }
+.app .reports-tab { padding: 11px 16px; font-size: 12px; }
+.app .reports-tab.active { background: #2d6a4f; }
+.app .inventory-bi-layout { grid-template-columns: minmax(0,1.65fr) minmax(285px,.95fr); gap: 14px; }
+.app .inventory-ledger,
+.app .inventory-adjust-card,
+.app .inventory-stock-link { border-color: #e1ddd5; border-radius: 10px; }
+.app .inventory-ledger { padding: 17px; }
+.app .inventory-adjust-card { padding: 17px; }
+.app .inventory-ledger th,
+.app .inventory-history-card th { font-size: 9px; }
+.app .inventory-ledger td,
+.app .inventory-history-card td { font-size: 10px; }
+.app .users-directory-card,
+.app .settings-card,
+.app .reports-panel { border-color: #e1ddd5; border-radius: 10px; box-shadow: none; }
+.app .users-directory-table th,
+.app .users-directory-table td { padding: 12px 10px; }
+.app .settings-grid { gap: 16px; }
+.app .settings-card { padding: 20px; }
+.app .settings-card input { min-height: 40px; }
+.app .settings-avatar-preview { width: 54px; height: 54px; }
+.app .organization-customer-pagination button,
+.app .organization-customer-page-size-label select { border-radius: 6px; }
+.app .organization-customer-details,
+.app #organizationCustomerDetails { line-height: 1.5; }
+.app .order-management-filters input,
+.app .order-management-filters select { min-height: 38px; }
+.app .toast { font-family: var(--admin-font); }
+
+@media (max-width: 1100px) {
+  .app .sidebar { width: 220px; }
+  .app .inventory-bi-layout { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 720px) {
+  .app .sidebar { width: 260px; }
+  .app .topbar { min-height: 70px; padding: 10px 14px; }
+  .app .heading h1 { font-size: 16px; }
+  .app .content { padding: 15px; }
+  .app .profile .avatar { width: 38px; height: 38px; flex-basis: 38px; }
+  .app .org { padding: 16px; }
+  .app .meta { gap: 14px 18px; }
+  .app .inventory-bi-kpis,
+  .app .reports-kpis { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .app .inventory-bi-layout { grid-template-columns: minmax(0,1fr); }
+  .app .reports-heading { align-items: flex-start; }
+}
+@media (max-width: 420px) {
+  .app .inventory-bi-kpis,
+  .app .reports-kpis { grid-template-columns: minmax(0,1fr) !important; }
+  .app .reports-heading { flex-direction: column; }
+}
