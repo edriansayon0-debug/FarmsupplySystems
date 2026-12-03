@@ -1858,6 +1858,7 @@
 
 /* Dashboard low-stock product thumbnails */
 .app .alerts .alert {
+  display: grid;
   grid-template-columns: 34px minmax(0,1fr) auto;
   align-items: center;
   gap: 10px;
@@ -1961,5 +1962,13 @@
   box-sizing: border-box;
   background-position: center;
   background-size: cover;
+  object-fit: cover;
+}
+
+.app .user .avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
   object-fit: cover;
 }
