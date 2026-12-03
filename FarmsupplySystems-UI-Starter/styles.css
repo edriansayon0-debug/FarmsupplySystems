@@ -1836,3 +1836,130 @@
   .app .reports-kpis { grid-template-columns: minmax(0,1fr) !important; }
   .app .reports-heading { flex-direction: column; }
 }
+
+/* REVIEW FOLLOW-UP — Admin-only spacing, contrast and responsive fixes */
+.app .product-form .product-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 16px !important;
+  padding-top: 10px;
+}
+.app .product-modal-footer .product-secondary-btn,
+.app .product-modal-footer .product-primary-btn { min-width: 88px; }
+.app .product-row-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 9px;
+  min-width: 205px;
+}
+.app .product-action-btn { min-height: 30px; padding: 7px 10px; }
+
+/* Dashboard low-stock product thumbnails */
+.app .alerts .alert {
+  grid-template-columns: 34px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.app .alerts .alert-product-image,
+.app .alerts .alert-image-fallback {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 8px;
+  background: #f2f5ee;
+  object-fit: contain;
+  overflow: hidden;
+}
+.app .alerts .alert-image-fallback { color: #71866e; font-size: 17px; }
+
+/* Transactions filters wrap instead of clipping words */
+.app .order-management-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.app .order-management-filters > * { min-width: 0; }
+.app .order-management-filters > input[type="search"] { grid-column: 1 / -1; }
+.app .order-management-filters input,
+.app .order-management-filters select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font-size: 11px;
+}
+.app .order-management-filters label {
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.app .order-management-filters label input { margin-top: 5px; }
+@media (max-width: 420px) {
+  .app .order-management-filters { grid-template-columns: minmax(0,1fr); }
+  .app .order-management-filters > input[type="search"] { grid-column: auto; }
+}
+
+/* Inventory ledger row and text contrast */
+.app .inventory-ledger tbody tr,
+.app .inventory-ledger .inventory-ledger-row.in {
+  background: #fff;
+  color: #435247;
+}
+.app .inventory-ledger tbody tr:nth-child(even) { background: #fbfcf9; }
+.app .inventory-ledger tbody tr:hover {
+  background: #eef5ef !important;
+  color: #26382c !important;
+}
+.app .inventory-ledger td,
+.app .inventory-ledger td strong { color: #435247; }
+.app .inventory-ledger .inventory-status.in {
+  background: #e3f1e7;
+  color: #245d3d;
+}
+
+/* Reports typography and contrast */
+.app .reports-heading h2,
+.app .reports-panel .panelhead h3 { color: #1b3326; }
+.app .reports-heading p,
+.app .reports-panel .panelhead p { color: #58685c; }
+.app .reports-kicker { color: #476b53; }
+.app .reports-tab {
+  color: #46584a;
+  font-family: var(--admin-font);
+  font-weight: 600;
+}
+.app .reports-tab.active { color: #fff; background: #245b40; }
+.app .reports-panel th {
+  color: #45594a;
+  font-family: var(--admin-font);
+  font-size: 9px;
+}
+.app .reports-panel td {
+  color: #34483a;
+  font-family: var(--admin-font);
+  font-size: 11px;
+}
+.app .reports-kpis .stat > div { color: #4d5e51; }
+.app .reports-kpis .stat small { color: #59685d; }
+.app .reports-chart-column small,
+.app .reports-chart-column b { color: #43574a; }
+
+/* Keep sidebar admin avatar circular without flex distortion */
+.app .user .avatar {
+  display: block;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  flex: 0 0 38px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  overflow: hidden;
+  box-sizing: border-box;
+  background-position: center;
+  background-size: cover;
+  object-fit: cover;
+}
