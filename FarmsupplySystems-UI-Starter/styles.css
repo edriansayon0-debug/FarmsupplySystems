@@ -392,6 +392,10 @@
 .product-form input[readonly]{background:#f5f3eb;color:#85877e}
 .product-form textarea{resize:vertical;min-height:74px}
 .product-form small{color:#85877e;font-size:10px;font-weight:400;line-height:1.45}
+.app .product-image-editor{display:grid;gap:8px}
+.app .product-image-preview{display:grid;min-height:110px;max-height:190px;place-items:center;overflow:hidden;border:1px dashed #d8ded2;border-radius:9px;background:#f7f8f3;color:#85877e;font-size:11px}
+.app .product-image-preview img{display:block;width:100%;max-height:190px;object-fit:contain}
+.app .product-image-editor input[type=file]{padding:8px;background:#fbfaf6}
 .product-form-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .product-modal-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px}
 .product-secondary-btn{border:1px solid #e1ddd5;border-radius:8px;background:#fff;padding:10px 16px;color:#52544a;font:600 12px "DM Sans",sans-serif;cursor:pointer}

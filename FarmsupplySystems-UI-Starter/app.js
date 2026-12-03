@@ -93,6 +93,46 @@ async function changeAdminPasswordWithReauth(auth,user,currentPassword,newPasswo
 function setAdminAvatar(element,name,url){if(!element)return;const initials=getAdminInitials(name);element.replaceChildren();let safe=null;try{safe=validateAdminAvatarUrl(url);}catch{}if(!safe){element.textContent=initials;return;}const img=document.createElement("img");img.alt="";img.decoding="async";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>element.replaceChildren(document.createTextNode(initials)),{once:true});img.src=safe;element.appendChild(img);}
 
 const ADMIN_AVATAR_BUCKET="admin-avatars";
+const PRODUCT_IMAGE_BUCKET="product-images";
+const PRODUCT_IMAGE_MAX_BYTES=5*1024*1024;
+const PRODUCT_IMAGE_MIME_EXTENSIONS=Object.freeze({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"});
+function validateProductImageFile(file){
+ if(!file||typeof file.size!=="number"||file.size<=0)throw new Error("Choose a non-empty image file.");
+ if(file.size>PRODUCT_IMAGE_MAX_BYTES)throw new Error("Product image must be 5 MB or smaller.");
+ const extension=PRODUCT_IMAGE_MIME_EXTENSIONS[file.type];
+ if(!extension)throw new Error("Choose a JPG, PNG, or WebP image.");
+ return{extension,contentType:file.type};
+}
+async function verifyProductImageFile(file){
+ validateProductImageFile(file);
+ if(typeof createImageBitmap==="function"){
+  let bitmap=null;
+  try{bitmap=await createImageBitmap(file);if(!bitmap?.width||!bitmap?.height)throw new Error();return true;}
+  catch{throw new Error("The selected file could not be opened as an image.");}
+  finally{if(bitmap&&typeof bitmap.close==="function")bitmap.close();}
+ }
+ if(typeof Image!=="function"||typeof URL?.createObjectURL!=="function")throw new Error("This browser cannot verify the selected image. Please use a supported browser.");
+ const objectUrl=URL.createObjectURL(file);
+ try{const image=new Image();image.src=objectUrl;if(typeof image.decode==="function")await image.decode();else await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;});if(!image.naturalWidth||!image.naturalHeight)throw new Error();return true;}
+ catch{throw new Error("The selected file could not be opened as an image.");}
+ finally{URL.revokeObjectURL(objectUrl);}
+}
+function createProductImageStoragePath(file){
+ const{extension}=validateProductImageFile(file),id=globalThis.crypto?.randomUUID?.();
+ if(!id)throw new Error("Secure file-name generation is unavailable in this browser.");
+ return ORG_ID+"/"+id+"."+extension;
+}
+async function uploadProductImage(file,onUploaded){
+ const path=createProductImageStoragePath(file),bucket=supabase.storage.from(PRODUCT_IMAGE_BUCKET);
+ const{error:uploadError}=await bucket.upload(path,file,{cacheControl:"3600",contentType:file.type,upsert:false});
+ if(uploadError)throw uploadError;
+ if(typeof onUploaded==="function")onUploaded(path);
+ const publicUrl=String(bucket.getPublicUrl(path)?.data?.publicUrl||"");let parsed;
+ try{parsed=new URL(publicUrl);}catch{throw new Error("The uploaded image URL could not be verified.");}
+ if(parsed.protocol!=="https:"||!parsed.hostname)throw new Error("The uploaded image URL is not a valid HTTPS URL.");
+ return{path,publicUrl};
+}
+
 const ADMIN_AVATAR_MAX_BYTES=2*1024*1024;
 const ADMIN_AVATAR_MIME_EXTENSIONS=Object.freeze({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"});
 let settingsAvatarPreviewObjectUrl=null;
@@ -585,7 +625,10 @@ async function renderProductsPage() {
   }
 
   function closeProductModal(modal = document.querySelector(".product-modal")) {
-    if (modal && modal.classList.contains("product-modal")) modal.remove();
+    if (modal && modal.classList.contains("product-modal")) {
+      if (modal._productImagePreviewUrl) URL.revokeObjectURL(modal._productImagePreviewUrl);
+      modal.remove();
+    }
   }
 
   function bindProductModalClose(modal) {
@@ -654,10 +697,32 @@ async function renderProductsPage() {
       (editing
         ? "<label>Current Stock<input type='number' value='" + Number(product.stock_quantity || 0) + "' readonly><small>Use Inventory Management to record stock-in or stock-out.</small></label>"
         : "<label>Opening Stock<input name='stock_quantity' type='number' min='0' step='1' required value='0'><small>Initial stock for this new product.</small></label>") +
+      (editing
+        ? "<div class='product-image-editor'><label>Choose Image (optional)<input name='image_file' type='file' accept='image/jpeg,image/png,image/webp'><small>JPG, PNG, or WebP. Maximum file size: 5 MB. A selected file takes priority over the Image URL below.</small></label><div class='product-image-preview' id='productImagePreview' aria-live='polite'>" +
+          (product.image_url ? "<img src='" + safeText(product.image_url) + "' alt='Current product image preview'>" : "<span>No product image selected</span>") +
+          "</div></div>"
+        : "") +
       "<label>Image URL (optional)<input name='image_url' type='url' maxlength='2000' value='" + safeText(product?.image_url || "") + "' placeholder='https://...'></label>" +
       "<div class='product-modal-footer'><button type='button' class='product-secondary-btn product-modal-close'>Cancel</button><button type='submit' class='product-primary-btn' id='productSaveBtn'>" + (editing ? "Save Changes" : "Add Product") + "</button></div></form></section>";
     content.appendChild(modal);
     bindProductModalClose(modal);
+    if (editing) {
+      const imageInput = modal.querySelector("input[name='image_file']"), imagePreview = modal.querySelector("#productImagePreview");
+      imageInput.addEventListener("change", async () => {
+        const file = imageInput.files?.[0]; if (!file) return;
+        try {
+          await verifyProductImageFile(file);
+          if (modal._productImagePreviewUrl) URL.revokeObjectURL(modal._productImagePreviewUrl);
+          modal._productImagePreviewUrl = URL.createObjectURL(file);
+          const previewImage = document.createElement("img"); previewImage.alt = "Selected product image preview"; previewImage.src = modal._productImagePreviewUrl;
+          imagePreview.replaceChildren(previewImage);
+        } catch (error) {
+          imageInput.value = "";
+          imagePreview.textContent = product.image_url ? "Current image remains selected." : "No product image selected.";
+          notify(error.message || "The selected image is invalid.");
+        }
+      });
+    }
     modal.querySelector("#productForm").addEventListener("submit", async event => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -681,6 +746,7 @@ async function renderProductsPage() {
       const saveButton = document.getElementById("productSaveBtn");
       saveButton.disabled = true;
       saveButton.textContent = "Saving...";
+      let uploadedProductImagePath = null;
       const payload = {
         organization_id: ORG_ID,
         product_code: code,
@@ -694,6 +760,14 @@ async function renderProductsPage() {
       };
       if (!editing) payload.stock_quantity = stock;
       try {
+        if (editing) {
+          const selectedImage = form.querySelector("input[name='image_file']")?.files?.[0];
+          if (selectedImage) {
+            await verifyProductImageFile(selectedImage);
+            const uploadedImage = await uploadProductImage(selectedImage, path => { uploadedProductImagePath = path; });
+            payload.image_url = uploadedImage.publicUrl;
+          }
+        }
         let result;
         if (editing) {
           result = await supabase.from("products").update(payload)
@@ -702,10 +776,19 @@ async function renderProductsPage() {
           result = await supabase.from("products").insert(payload).select("id").single();
         }
         if (result.error) throw result.error;
+        uploadedProductImagePath = null;
         closeProductModal();
         notify(editing ? "Product updated successfully." : "Product added successfully.");
         await loadProducts();
       } catch (error) {
+        if (uploadedProductImagePath) {
+          try {
+            const { error: cleanupError } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).remove([uploadedProductImagePath]);
+            if (cleanupError) console.error("New product image cleanup failed. Uploaded Storage path:", uploadedProductImagePath, cleanupError);
+          } catch (cleanupError) {
+            console.error("New product image cleanup failed. Uploaded Storage path:", uploadedProductImagePath, cleanupError);
+          }
+        }
         console.error("Product save failed:", error);
         notify("Unable to save product: " + (error.message || "Check your permissions and try again."));
       } finally {
