@@ -2737,12 +2737,12 @@ let organizationCustomerPage = 1;
 let organizationCustomerPageSize = 10;
 
 async function loadOrganizationCustomerManagement() {
-  title.textContent = "Customer Management";
+  title.textContent = "Customer Accounts & Orders";
 
   content.innerHTML = `
     <div class="sectiontitle">
       <div>
-        <h2>Customer Accounts & Ledgers</h2>
+        <h2>Customer Accounts &amp; Orders</h2>
         <p>Manage individual and business customers.</p>
       </div>
 
