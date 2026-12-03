@@ -37,6 +37,68 @@ const ORGANIZATION_ID = "4e762e56-2d6c-468d-a50b-6c009e700064";
 let currentCustomer = null;
 let availableProducts = [];
 let customerCart = new Map();
+
+function getCustomerCartStorageKey() {
+  return currentCustomer?.id
+    ? `stpb_customer_cart_${currentCustomer.id}`
+    : null;
+}
+
+function saveCustomerCart() {
+  const storageKey = getCustomerCartStorageKey();
+  if (!storageKey) return;
+
+  const savedItems = Array.from(customerCart.entries()).map(([productId, item]) => ({
+    product_id: String(productId),
+    quantity: Number(item.quantity)
+  }));
+
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(savedItems));
+  } catch (error) {
+    console.warn("Customer cart could not be saved in this browser:", error);
+  }
+}
+
+function restoreCustomerCart() {
+  customerCart = new Map();
+
+  const storageKey = getCustomerCartStorageKey();
+  if (!storageKey) return;
+
+  try {
+    const savedItems = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    if (!Array.isArray(savedItems)) return;
+
+    savedItems.forEach((savedItem) => {
+      const product = availableProducts.find(
+        item => String(item.id) === String(savedItem?.product_id)
+      );
+      const requestedQuantity = Number(savedItem?.quantity);
+
+      if (!product || !Number.isInteger(requestedQuantity) || requestedQuantity <= 0) {
+        return;
+      }
+
+      const availableStock = Number(product.stock_quantity);
+      if (!Number.isFinite(availableStock) || availableStock <= 0) return;
+
+      customerCart.set(product.id, {
+        product,
+        quantity: Math.min(requestedQuantity, Math.floor(availableStock))
+      });
+    });
+
+    saveCustomerCart();
+  } catch (error) {
+    console.warn("Saved customer cart could not be restored:", error);
+    try {
+      localStorage.removeItem(storageKey);
+    } catch (storageError) {
+      console.warn("Invalid saved customer cart could not be cleared:", storageError);
+    }
+  }
+}
 let favoriteProductIds = new Set();
 let showFavoritesOnly = false;
 let recentlyViewedProductIds = [];
@@ -440,6 +502,7 @@ async function loadCustomerProducts() {
   }
 
   availableProducts = products || [];
+  restoreCustomerCart();
   try {
     const savedRecent = localStorage.getItem("stpb_recent_products_" + currentCustomer.id);
     recentlyViewedProductIds = savedRecent ? JSON.parse(savedRecent) : [];
@@ -1826,6 +1889,7 @@ function addToCart(productId) {
     quantity: quantity + 1
   });
 
+  saveCustomerCart();
   renderCart();
 }
 
@@ -1844,11 +1908,13 @@ function changeCartQuantity(productId, change) {
     item.quantity = newQuantity;
   }
 
+  saveCustomerCart();
   renderCart();
 }
 
 function removeFromCart(productId) {
   customerCart.delete(productId);
+  saveCustomerCart();
   renderCart();
 }
 
@@ -2129,6 +2195,7 @@ async function submitCustomerOrder() {
     if (error) throw error;
 
     customerCart.clear();
+    saveCustomerCart();
     renderCart();
     closeCheckout();
 
