@@ -455,7 +455,7 @@ begin
     'receipt_notice','NOT AN OFFICIAL RECEIPT'
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.create_admin_pos_sale(p_organization_id uuid, p_customer_id uuid, p_payment_method text, p_idempotency_key uuid, p_items jsonb)
  RETURNS jsonb
@@ -465,7 +465,7 @@ AS $function$
   select private.create_admin_pos_sale_internal(
     p_organization_id,p_customer_id,p_payment_method,p_idempotency_key,p_items
   );
-$function$
+$function$;
 
 REVOKE ALL ON FUNCTION private.create_admin_pos_sale_internal(uuid,uuid,text,uuid,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION private.create_admin_pos_sale_internal(uuid,uuid,text,uuid,jsonb) TO authenticated;
