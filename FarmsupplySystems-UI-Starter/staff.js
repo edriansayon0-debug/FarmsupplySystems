@@ -298,7 +298,9 @@ function staffNextStatuses(order) {
   if (order.order_status === "pending") return ["approved"];
   if (order.order_status === "approved") return ["processing"];
   if (order.order_status === "processing") return [order.fulfillment_method === "pickup" ? "ready_for_pickup" : "out_for_delivery"];
-  if (order.order_status === "ready_for_pickup" || order.order_status === "out_for_delivery") return ["completed"];
+  if (order.order_status === "ready_for_pickup" || order.order_status === "out_for_delivery") {
+    return order.payment_status === "paid" ? ["completed"] : [];
+  }
   return [];
 }
 async function showStaffOrderDetails(orderId) {
@@ -320,7 +322,7 @@ async function showStaffOrderDetails(orderId) {
     "<div class='staff-table-wrap'><table class='staff-table'><thead><tr><th>Product</th><th>Quantity</th><th>Unit Price</th><th>Subtotal</th></tr></thead><tbody>" +
     items.map(function (item) { return "<tr><td>" + staffEscape(item.product_name) + "</td><td>" + item.quantity + "</td><td>" + staffEscape(staffMoney(item.unit_price)) + "</td><td>" + staffEscape(staffMoney(item.subtotal)) + "</td></tr>"; }).join("") +
     "</tbody></table></div>" +
-    (next.length ? "<div class='staff-order-action'><label class='staff-field'><span>Next status</span><select id='staffNextOrderStatus'>" + next.map(function (status) { return "<option value='" + status + "'>" + staffEscape(staffStatusLabel(status)) + "</option>"; }).join("") + "</select></label><button type='button' class='staff-button' data-staff-action='save-order-status' data-order-id='" + staffEscape(order.id) + "'>Update Order Status</button></div>" : "<p class='staff-small-note'>This order is closed. No further status changes are available to staff.</p>");
+    (next.length ? "<div class='staff-order-action'><label class='staff-field'><span>Next status</span><select id='staffNextOrderStatus'>" + next.map(function (status) { return "<option value='" + status + "'>" + staffEscape(staffStatusLabel(status)) + "</option>"; }).join("") + "</select></label><button type='button' class='staff-button' data-staff-action='save-order-status' data-order-id='" + staffEscape(order.id) + "'>Update Order Status</button></div>" : ((order.order_status === "ready_for_pickup" || order.order_status === "out_for_delivery") && order.payment_status !== "paid" ? "<p class='staff-error-text'>Payment is still unpaid. Please ask an Admin to confirm payment before completing this order.</p>" : "<p class='staff-small-note'>This order is closed. No further status changes are available to staff.</p>"));
 }
 async function saveStaffOrderStatus(orderId) {
   const select = document.getElementById("staffNextOrderStatus");
