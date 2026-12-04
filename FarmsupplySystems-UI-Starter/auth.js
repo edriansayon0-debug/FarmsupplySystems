@@ -283,6 +283,21 @@ async function loadAdminProfile(user) {
     );
   }
 
+  if (profile.role === "staff") {
+    const { data: membership, error: membershipError } = await supabase
+      .from("organization_memberships")
+      .select("id")
+      .eq("organization_id", ORGANIZATION_ID)
+      .eq("user_id", user.id)
+      .eq("role", "staff")
+      .eq("status", "active")
+      .maybeSingle();
+    if (membershipError) throw membershipError;
+    if (!membership) {
+      throw new Error("Your Staff invitation is not active yet. Confirm your invitation email and finish setting up your password, or contact your administrator.");
+    }
+  }
+
   return profile;
 }
 
