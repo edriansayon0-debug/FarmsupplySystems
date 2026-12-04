@@ -2387,3 +2387,9 @@
 .users-invite-trigger:hover,.staff-invite-actions .primary-btn:hover{background:#24583f}
 .staff-invite-actions .secondary-btn{border:1px solid #dfe5dc;border-radius:7px;background:#fff;color:#526257;padding:9px 15px;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
 .users-invite-trigger:disabled,.staff-invite-actions button:disabled{opacity:.55;cursor:wait}
+
+/* Staff Inventory search and stock-status filters */
+.staff-inventory-tools{display:grid;grid-template-columns:minmax(220px,2fr) minmax(190px,1fr);gap:14px;align-items:end;margin-bottom:16px}
+.staff-inventory-tools .staff-field{margin:0;min-width:0}
+.staff-inventory-result{margin:10px 0 0;color:#778076;font-size:12px}
+@media(max-width:560px){.staff-inventory-tools{grid-template-columns:1fr;gap:10px}}
