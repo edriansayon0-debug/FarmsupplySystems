@@ -163,6 +163,7 @@ function showDashboard(user, profile) {
   });
   setAdminAvatar(document.getElementById("sidebarAvatar"), name, profile.avatar_url);
   setAdminAvatar(document.getElementById("headerAvatar"), name, profile.avatar_url);
+  window.dispatchEvent(new Event("stpb:admin-ready"));
 }
 
 function showStaff(user, profile) {
