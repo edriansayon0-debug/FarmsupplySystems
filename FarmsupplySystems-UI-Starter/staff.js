@@ -327,15 +327,40 @@ async function renderStaffInventory() {
   staffContent.innerHTML = "<div class='staff-loading'>Loading current stock...</div>";
   try {
     await Promise.all([loadStaffProducts(), loadStaffThreshold()]);
-    const rows = staffProducts.map(function (product) {
-      const status = staffStockStatus(product);
-      const label = status === "out" ? "Out of Stock" : status === "low" ? "Low Stock" : "In Stock";
-      return "<tr><td>" + staffEscape(product.product_code) + "</td><td>" + staffEscape(product.product_name) + "</td><td>" + staffEscape(product.category || "—") + "</td><td>" + Number(product.stock_quantity || 0).toLocaleString("en-PH") + " " + staffEscape(product.unit || "unit") + "</td><td><span class='staff-status " + status + "'>" + label + "</span></td></tr>";
-    }).join("");
+    const counts = {
+      all: staffProducts.length,
+      in: staffProducts.filter(function (p) { return staffStockStatus(p) === "in"; }).length,
+      low: staffProducts.filter(function (p) { return staffStockStatus(p) === "low"; }).length,
+      out: staffProducts.filter(function (p) { return staffStockStatus(p) === "out"; }).length
+    };
     staffContent.innerHTML =
       "<div class='staff-page-intro'><div><span class='staff-kicker'>STOCK VISIBILITY</span><h2>Inventory</h2><p>View active product quantities and low-stock alerts. Stock adjustments are handled by an administrator.</p></div><button type='button' class='staff-button secondary' data-staff-action='refresh-inventory'>↻ Refresh</button></div>" +
-      "<section class='staff-stat-grid compact'><article class='staff-stat-card'><span>Active Products</span><strong>" + staffProducts.length + "</strong></article><article class='staff-stat-card'><span>Low Stock</span><strong>" + staffProducts.filter(function (p) { return staffStockStatus(p) === "low"; }).length + "</strong><small>Threshold: " + staffThreshold + "</small></article><article class='staff-stat-card'><span>Out of Stock</span><strong>" + staffProducts.filter(function (p) { return staffStockStatus(p) === "out"; }).length + "</strong></article></section>" +
-      "<section class='staff-panel'><div class='staff-table-wrap'><table class='staff-table'><thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>Available Stock</th><th>Status</th></tr></thead><tbody>" + (rows || "<tr><td colspan='5'>No active products found.</td></tr>") + "</tbody></table></div></section>";
+      "<section class='staff-stat-grid compact'><article class='staff-stat-card'><span>Active Products</span><strong>" + counts.all + "</strong></article><article class='staff-stat-card'><span>Low Stock</span><strong>" + counts.low + "</strong><small>Threshold: " + staffThreshold + "</small></article><article class='staff-stat-card'><span>Out of Stock</span><strong>" + counts.out + "</strong></article></section>" +
+      "<section class='staff-panel staff-inventory-panel'><div class='staff-inventory-tools'><label class='staff-field'><span>Search inventory</span><input id='staffInventorySearch' type='search' placeholder='Search product name or SKU...' autocomplete='off'></label><label class='staff-field'><span>Stock status</span><select id='staffInventoryStatus'><option value='all'>All statuses (" + counts.all + ")</option><option value='in'>In Stock (" + counts.in + ")</option><option value='low'>Low Stock (" + counts.low + ")</option><option value='out'>Out of Stock (" + counts.out + ")</option></select></label></div>" +
+      "<div class='staff-table-wrap'><table class='staff-table'><thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>Available Stock</th><th>Status</th></tr></thead><tbody id='staffInventoryRows'></tbody></table></div><p class='staff-inventory-result' id='staffInventoryResult' aria-live='polite'></p></section>";
+    const search = document.getElementById("staffInventorySearch");
+    const statusFilter = document.getElementById("staffInventoryStatus");
+    const tbody = document.getElementById("staffInventoryRows");
+    const resultLabel = document.getElementById("staffInventoryResult");
+    function updateInventoryRows() {
+      const term = search.value.trim().toLocaleLowerCase();
+      const status = statusFilter.value;
+      const filtered = staffProducts.filter(function (product) {
+        const matchesSearch = [product.product_name, product.product_code].some(function (value) {
+          return String(value || "").toLocaleLowerCase().includes(term);
+        });
+        return matchesSearch && (status === "all" || staffStockStatus(product) === status);
+      });
+      tbody.innerHTML = filtered.map(function (product) {
+        const stockStatus = staffStockStatus(product);
+        const label = stockStatus === "out" ? "Out of Stock" : stockStatus === "low" ? "Low Stock" : "In Stock";
+        return "<tr><td>" + staffEscape(product.product_code) + "</td><td>" + staffEscape(product.product_name) + "</td><td>" + staffEscape(product.category || "—") + "</td><td>" + Number(product.stock_quantity || 0).toLocaleString("en-PH") + " " + staffEscape(product.unit || "unit") + "</td><td><span class='staff-status " + stockStatus + "'>" + label + "</span></td></tr>";
+      }).join("") || "<tr><td colspan='5'>No inventory products match your search and status filter.</td></tr>";
+      resultLabel.textContent = "Showing " + filtered.length + " of " + staffProducts.length + " active products.";
+    }
+    search.addEventListener("input", updateInventoryRows);
+    statusFilter.addEventListener("change", updateInventoryRows);
+    updateInventoryRows();
   } catch (error) {
     staffContent.innerHTML = "<div class='staff-error'><h2>Unable to load Inventory</h2><p>" + staffEscape(error.message || "Please try again.") + "</p><button type='button' class='staff-button' data-staff-action='refresh-inventory'>Try Again</button></div>";
   }
