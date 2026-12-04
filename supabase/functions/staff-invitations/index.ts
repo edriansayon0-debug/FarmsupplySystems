@@ -151,8 +151,8 @@ Deno.serve(async (req: Request) => {
         throw new Error("This invitation is no longer pending. Create a new invitation instead.");
       }
       const redirectTo = allowedRedirect(body?.redirect_to);
-      const { error: resendError } = await admin.auth.resend("signup", {
-        email: invitation.email, options: { emailRedirectTo: redirectTo },
+      const { error: resendError } = await admin.auth.resend({
+        type: "signup", email: invitation.email, options: { emailRedirectTo: redirectTo },
       });
       if (resendError) throw resendError;
       await admin.from("staff_invitations").update({ sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", invitation.id);
