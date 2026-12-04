@@ -174,6 +174,8 @@ async function renderStaffPOS() {
       "<div class='staff-pos-total'><span>Sale Total</span><strong id='staffPosTotal'>" + staffEscape(staffMoney(staffBasketTotal())) + "</strong></div>" +
       "<button type='button' class='staff-button' id='staffCompleteSale' data-staff-action='complete-pos' " + (staffBasket.size ? "" : "disabled") + ">Complete Sale</button>" +
       "<p class='staff-small-note'>Prices and stock are rechecked by the database during checkout. POS records are not official receipts.</p></section></div>";
+    document.getElementById("staffPosCustomer").addEventListener("change", function () { staffSaleKey = newSaleKey(); });
+    document.getElementById("staffPosPayment").addEventListener("change", function () { staffSaleKey = newSaleKey(); });
   } catch (error) {
     staffContent.innerHTML = "<div class='staff-error'><h2>Unable to open POS</h2><p>" + staffEscape(error.message || "Please try again.") + "</p><button type='button' class='staff-button' data-staff-page='pos'>Try Again</button></div>";
   }
