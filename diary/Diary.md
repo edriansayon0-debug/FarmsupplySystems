@@ -134,3 +134,13 @@
 
 2026-12-05 — Added a Staff-only “My Sales History” section beneath Sales / POS, listing up to 50 recent transactions with sale number, date/time, customer, payment method, and total; both the history query and Staff Dashboard POS summary explicitly filter by the signed-in Staff user’s `created_by` ID. Updated `FarmsupplySystems-UI-Starter/staff.js`; commit `455420ceb0d83a56f095ab7c393be45cfe2c1a30`. Review branch only; no database, Customer Portal, main, or Production changes. Browser/Preview verification pending.
 2026-12-05 — Added Staff Inventory search by product name/SKU and a combined stock-status filter (All, In Stock, Low Stock, Out of Stock), with live result counts and responsive controls; retained read-only inventory access and existing threshold classification. Updated `FarmsupplySystems-UI-Starter/staff.js`, `FarmsupplySystems-UI-Starter/styles.css`, and this diary on `review/customer-admin-ux-fixes`; no database, Customer Portal, main, or Production changes. Preview/browser verification pending.
+
+## 2026-12-05 — Staff POS Sales History Product Details
+- Updated `FarmsupplySystems-UI-Starter/staff.js` on `review/customer-admin-ux-fixes` to show a new Product(s) column in Staff → Sales / POS → My Sales History.
+- History continues to show only the signed-in Staff member's latest 50 Organization A POS sales.
+- Product names and quantities are read from the verified `public.pos_sale_items` child table using its `sale_id` relationship to `public.pos_sales.id`; no database schema or permissions were changed.
+- Multiple products display on separate lines with their quantities. Sales with no readable item rows display an em dash.
+- Verified TEST sale `POS-20261205-C5E40FB2`: Josh Seva, GCash, ₱600.00, Seed Drills × 3.
+- Customer Orders remain separate Customer Portal orders; POS sales are not duplicated into `customer_orders`.
+- No Admin UI, Customer Portal, Production database, main branch, or Production deployment changes.
+- Preview/browser verification is pending.
