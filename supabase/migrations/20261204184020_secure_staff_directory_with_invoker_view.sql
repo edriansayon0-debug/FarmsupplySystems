@@ -1,0 +1,52 @@
+-- Keep the existing Staff directory API view, but make it SECURITY INVOKER and non-updatable.
+-- A private SECURITY DEFINER function returns only the approved active-customer fields
+-- after verifying the caller is an active Staff member of the row's organization.
+
+CREATE OR REPLACE FUNCTION private.staff_customer_directory_rows()
+RETURNS TABLE (
+  id uuid,
+  organization_id uuid,
+  customer_type text,
+  full_name text,
+  business_name text,
+  status text,
+  auth_user_id uuid
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT
+    c.id,
+    c.organization_id,
+    c.customer_type,
+    c.full_name,
+    c.business_name,
+    c.status,
+    c.auth_user_id
+  FROM public.organization_customers AS c
+  WHERE (SELECT auth.uid()) IS NOT NULL
+    AND c.status = 'active'
+    AND private.is_org_staff_of(c.organization_id);
+$function$;
+
+REVOKE ALL PRIVILEGES ON FUNCTION private.staff_customer_directory_rows() FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA private TO authenticated;
+GRANT EXECUTE ON FUNCTION private.staff_customer_directory_rows() TO authenticated;
+
+CREATE OR REPLACE VIEW public.staff_customer_directory
+WITH (security_invoker = true, security_barrier = true)
+AS
+SELECT
+  id,
+  organization_id,
+  customer_type,
+  full_name,
+  business_name,
+  status,
+  auth_user_id
+FROM private.staff_customer_directory_rows();
+
+REVOKE ALL PRIVILEGES ON TABLE public.staff_customer_directory FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.staff_customer_directory TO authenticated;
