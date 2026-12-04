@@ -1244,6 +1244,8 @@ async function renderReportsPage() {
       document.getElementById("reportOrderCount").textContent =
         relevantOrders.length.toLocaleString("en-PH");
 
+      drawProductPerformance();
+
       if (!paidInPeriod.length) {
         topName.textContent = "No sales yet";
         topName.removeAttribute("title");
@@ -1308,32 +1310,34 @@ async function renderReportsPage() {
         }).join("")
       : "<tr><td colspan='5'>No products need restocking.</td></tr>";
 
-    const selectedReportPeriod = summarizeReportPeriod(orders, Number(period.value || 6), new Date());
-    const selectedPaidOrderIds = new Set(selectedReportPeriod.paidOrders.map(order => order.id));
-    const productCodeById = new Map(products.map(product => [String(product.id), product.product_code || "—"]));
-    const reportProductSales = {};
-    soldItems.filter(item => selectedPaidOrderIds.has(item.order_id)).forEach(item => {
-      const key = String(item.product_id || item.product_name || "unknown");
-      if (!reportProductSales[key]) {
-        reportProductSales[key] = {
-          name: item.product_name || "Unnamed product",
-          sku: productCodeById.get(String(item.product_id)) || "—",
-          quantity: 0,
-          revenue: 0
-        };
-      }
-      reportProductSales[key].quantity += Number(item.quantity || 0);
-      reportProductSales[key].revenue += Number(item.subtotal || 0);
-    });
-    const topProducts = Object.values(reportProductSales)
-      .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 15);
-    document.getElementById("reportProductRows").innerHTML = topProducts.length
-      ? topProducts.map(product =>
-          "<tr><td>" + safeText(product.name) + "</td><td>" +
-          safeText(product.sku) + "</td><td>" + product.quantity.toLocaleString("en-PH") +
-          "</td><td>" + safeText(money(product.revenue)) + "</td></tr>").join("")
-      : "<tr><td colspan='4'>No paid product sales in the selected period.</td></tr>";
+    function drawProductPerformance() {
+  const selectedReportPeriod = summarizeReportPeriod(orders, Number(period.value || 6), new Date());
+  const selectedPaidOrderIds = new Set(selectedReportPeriod.paidOrders.map(order => order.id));
+  const productCodeById = new Map(products.map(product => [String(product.id), product.product_code || "—"]));
+  const reportProductSales = {};
+  soldItems.filter(item => selectedPaidOrderIds.has(item.order_id)).forEach(item => {
+    const key = String(item.product_id || item.product_name || "unknown");
+    if (!reportProductSales[key]) {
+      reportProductSales[key] = {
+        name: item.product_name || "Unnamed product",
+        sku: productCodeById.get(String(item.product_id)) || "—",
+        quantity: 0,
+        revenue: 0
+      };
+    }
+    reportProductSales[key].quantity += Number(item.quantity || 0);
+    reportProductSales[key].revenue += Number(item.subtotal || 0);
+  });
+  const topProducts = Object.values(reportProductSales)
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 15);
+  document.getElementById("reportProductRows").innerHTML = topProducts.length
+    ? topProducts.map(product =>
+        "<tr><td>" + safeText(product.name) + "</td><td>" +
+        safeText(product.sku) + "</td><td>" + product.quantity.toLocaleString("en-PH") +
+        "</td><td>" + safeText(money(product.revenue)) + "</td></tr>").join("")
+    : "<tr><td colspan='4'>No paid product sales in the selected period.</td></tr>";
+    }
     const customerSummary = {};
     orders.forEach(order => {
       const id = order.customer_id || "Unknown";
