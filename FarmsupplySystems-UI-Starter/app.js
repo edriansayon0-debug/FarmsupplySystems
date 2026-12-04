@@ -1187,7 +1187,7 @@ async function renderReportsPage() {
       "<div class='panelhead'><div><h3>Inventory &amp; Reorder Report</h3><p>Active products at or below the low-stock threshold</p></div><span class='count' id='reportStockCount'>—</span></div>" +
       "<div class='tablewrap'><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>STOCK</th><th>UNIT</th><th>STOCK VALUE</th></tr></thead><tbody id='reportStockRows'><tr><td colspan='5'>Loading inventory...</td></tr></tbody></table></div>" +
     "</section>" +
-    "<section class='card panel reports-panel' data-report-panel='products' hidden><div class='panelhead'><div><h3>Product Performance</h3><p>Top products by current stock value</p></div></div><div class='tablewrap'><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>PRICE</th><th>STOCK</th><th>STOCK VALUE</th></tr></thead><tbody id='reportProductRows'></tbody></table></div></section>" +
+    "<section class='card panel reports-panel' data-report-panel='products' hidden><div class='panelhead'><div><h3>Product Performance</h3><p>Top products by paid sales revenue in the selected period</p></div></div><div class='tablewrap'><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>UNITS SOLD</th><th>SALES REVENUE</th></tr></thead><tbody id='reportProductRows'></tbody></table></div></section>" +
     "<section class='card panel reports-panel' data-report-panel='customers' hidden><div class='panelhead'><div><h3>Customer Insights</h3><p>Order activity in the selected period (customer IDs masked)</p></div></div><div class='tablewrap'><table><thead><tr><th>CUSTOMER</th><th>ORDERS</th><th>ORDER TOTAL</th><th>PAID SALES</th></tr></thead><tbody id='reportCustomerRows'></tbody></table></div></section>" +
     "<button class='soft' id='reportRefresh' style='margin-top:14px'>↻ Refresh Reports</button>";
 
@@ -1217,7 +1217,7 @@ async function renderReportsPage() {
     if (paid.length) {
       const { data, error: soldItemsError } = await supabase
         .from("customer_order_items")
-        .select("order_id, product_name, quantity, subtotal")
+        .select("order_id, product_id, product_name, quantity, subtotal")
         .in("order_id", paid.map(order => order.id))
         .limit(10000);
       if (soldItemsError) {
@@ -1308,15 +1308,32 @@ async function renderReportsPage() {
         }).join("")
       : "<tr><td colspan='5'>No products need restocking.</td></tr>";
 
-    const topProducts = products.slice().sort((x, y) =>
-      Number(y.price || 0) * Number(y.stock_quantity || 0) -
-      Number(x.price || 0) * Number(x.stock_quantity || 0)).slice(0, 15);
-    document.getElementById("reportProductRows").innerHTML = topProducts.map(product =>
-      "<tr><td>" + safeText(product.product_name || "Product") + "</td><td>" +
-      safeText(product.product_code || "—") + "</td><td>" + safeText(money(product.price)) +
-      "</td><td>" + Number(product.stock_quantity || 0) + " " + safeText(product.unit || "") +
-      "</td><td>" + safeText(money(Number(product.price || 0) * Number(product.stock_quantity || 0))) +
-      "</td></tr>").join("");
+    const selectedReportPeriod = summarizeReportPeriod(orders, Number(period.value || 6), new Date());
+    const selectedPaidOrderIds = new Set(selectedReportPeriod.paidOrders.map(order => order.id));
+    const productCodeById = new Map(products.map(product => [String(product.id), product.product_code || "—"]));
+    const reportProductSales = {};
+    soldItems.filter(item => selectedPaidOrderIds.has(item.order_id)).forEach(item => {
+      const key = String(item.product_id || item.product_name || "unknown");
+      if (!reportProductSales[key]) {
+        reportProductSales[key] = {
+          name: item.product_name || "Unnamed product",
+          sku: productCodeById.get(String(item.product_id)) || "—",
+          quantity: 0,
+          revenue: 0
+        };
+      }
+      reportProductSales[key].quantity += Number(item.quantity || 0);
+      reportProductSales[key].revenue += Number(item.subtotal || 0);
+    });
+    const topProducts = Object.values(reportProductSales)
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 15);
+    document.getElementById("reportProductRows").innerHTML = topProducts.length
+      ? topProducts.map(product =>
+          "<tr><td>" + safeText(product.name) + "</td><td>" +
+          safeText(product.sku) + "</td><td>" + product.quantity.toLocaleString("en-PH") +
+          "</td><td>" + safeText(money(product.revenue)) + "</td></tr>").join("")
+      : "<tr><td colspan='4'>No paid product sales in the selected period.</td></tr>";
     const customerSummary = {};
     orders.forEach(order => {
       const id = order.customer_id || "Unknown";
