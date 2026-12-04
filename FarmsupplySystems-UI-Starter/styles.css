@@ -416,7 +416,7 @@
 .customer-portal[style*="display: none"]{display:none!important}
 .shop-sidebar{position:fixed;inset:0 auto 0 0;width:208px;padding:25px 16px 17px;background:#1c4636;color:#f7f8f2;display:flex;flex-direction:column;z-index:20;overflow-y:auto;overscroll-behavior:contain}
 .shop-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;margin-bottom:36px}
-.shop-brand-mark{width:37px;height:37px;border-radius:12px;background:#326c51;display:grid;place-items:center;font-size:25px}
+.shop-brand-mark{width:37px;height:37px;flex:0 0 37px;border-radius:50%;background:#2d6a4f;color:#fff;display:grid;place-items:center}.shop-brand-mark svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .shop-brand strong{display:block;font:700 13px Outfit,sans-serif;line-height:1.25}
 .shop-brand small{display:block;margin-top:4px;color:#b9cbbb;font-size:8px;letter-spacing:1px}
 .shop-nav-label{margin:0 0 10px 8px;color:#9eb8a5;font-size:9px;font-weight:700;letter-spacing:1.3px}
