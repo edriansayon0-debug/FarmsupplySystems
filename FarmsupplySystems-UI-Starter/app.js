@@ -4172,7 +4172,8 @@ window.addEventListener("popstate", () => syncAdminPageFromLocation());
 syncAdminPageFromLocation(true);
 
 supabase.auth.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_IN" && session && activeAdminPage === "dashboard") {
+  if (event === "SIGNED_IN" && session && activeAdminPage === "dashboard" &&
+      !window.__stpbAuthRouting && !window.__stpbStaffMode) {
     initializeDashboard();
   }
 });
