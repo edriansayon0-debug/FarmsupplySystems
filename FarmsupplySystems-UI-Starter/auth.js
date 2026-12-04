@@ -8,6 +8,9 @@ import { supabase } from "./supabase-config.js";
 const authScreen = document.getElementById("authScreen");
 const app = document.querySelector(".app");
 const customerScreen = document.getElementById("customerScreen");
+const staffScreen = document.getElementById("staffScreen");
+window.__stpbAuthRouting = false;
+window.__stpbStaffMode = false;
 
 const loginForm = document.getElementById("loginForm");
 const loginEmail = document.getElementById("loginEmail");
@@ -115,21 +118,21 @@ function clearAdminAvatars(){setAdminAvatar(document.getElementById("sidebarAvat
 
 function showLogin() {
   clearAdminAvatars();
+  window.__stpbStaffMode = false;
+  window.__stpbAuthRouting = false;
   authScreen.style.display = "grid";
   app.style.display = "none";
-
-  if (customerScreen) {
-    customerScreen.style.display = "none";
-  }
+  if (customerScreen) customerScreen.style.display = "none";
+  if (staffScreen) staffScreen.style.display = "none";
 }
 
 function showDashboard(user, profile) {
+  window.__stpbStaffMode = false;
+  window.__stpbAuthRouting = false;
+  if (staffScreen) staffScreen.style.display = "none";
   authScreen.style.display = "none";
   app.style.display = "flex";
-
-  if (customerScreen) {
-    customerScreen.style.display = "none";
-  }
+  if (customerScreen) customerScreen.style.display = "none";
 
   const name =
     profile.full_name ||
@@ -162,8 +165,30 @@ function showDashboard(user, profile) {
   setAdminAvatar(document.getElementById("headerAvatar"), name, profile.avatar_url);
 }
 
+function showStaff(user, profile) {
+  clearAdminAvatars();
+  window.__stpbStaffMode = true;
+  window.__stpbAuthRouting = false;
+  authScreen.style.display = "none";
+  app.style.display = "none";
+  if (customerScreen) customerScreen.style.display = "none";
+  if (staffScreen) {
+    staffScreen.style.display = "flex";
+    if (window.__stpbAdminNotificationTimer) {
+      clearInterval(window.__stpbAdminNotificationTimer);
+      window.__stpbAdminNotificationTimer = null;
+    }
+    if (typeof window.openStaffWorkspace === "function") {
+      window.openStaffWorkspace(user, profile);
+    }
+  }
+}
+
 function showCustomer(profile) {
   clearAdminAvatars();
+  window.__stpbStaffMode = false;
+  window.__stpbAuthRouting = false;
+  if (staffScreen) staffScreen.style.display = "none";
   currentCustomer = profile;
 
   authScreen.style.display = "none";
@@ -302,14 +327,16 @@ async function loadUserAndOpenScreen(user, preferredMode = null) {
         throw new Error("No administrator profile was found for this account.");
       }
 
-      showDashboard(user, adminProfile);
+      if (adminProfile.role === "staff") showStaff(user, adminProfile);
+      else showDashboard(user, adminProfile);
       return true;
     }
 
     const adminProfile = await loadAdminProfile(user);
 
     if (adminProfile) {
-      showDashboard(user, adminProfile);
+      if (adminProfile.role === "staff") showStaff(user, adminProfile);
+      else showDashboard(user, adminProfile);
       return true;
     }
 
@@ -359,6 +386,7 @@ loginForm.addEventListener("submit", async (event) => {
   loginSubmit.disabled = true;
   loginSubmit.textContent = isSignup ? "Creating account..." : "Signing in...";
   showMessage("");
+  window.__stpbAuthRouting = true;
 
   try {
     if (isSignup) {
@@ -401,6 +429,7 @@ loginForm.addEventListener("submit", async (event) => {
   } catch (error) {
     showMessage(error.message || "Unable to complete your request. Please try again.");
   } finally {
+    window.__stpbAuthRouting = false;
     loginSubmit.disabled = false;
     loginSubmit.textContent = authMode === "signup" ? "Create account" : "Sign in";
   }
