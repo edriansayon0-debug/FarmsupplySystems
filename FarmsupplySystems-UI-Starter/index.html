@@ -221,6 +221,38 @@
 </section>
 
 
+
+<!-- ORGANIZATION A STAFF WORKSPACE -->
+<section id="staffScreen" class="staff-shell" style="display:none">
+  <aside class="staff-sidebar" id="staffSidebar">
+    <a class="staff-brand" href="#" aria-label="S.T.P.B Farm Supplies and Equipment staff workspace">
+      <span class="staff-brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 15h12.5l2.2-3.5H14l-1.5-3H7v6.5M3 15v2h2m10-2v2h2m-10-2v2h2m7-2v2h2m1-5h2l1.5 2v3h-2"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg></span>
+      <span><b>S.T.P.B Farm Supplies<br>&amp; Equipment</b><small>STAFF WORKSPACE</small></span>
+    </a>
+    <p class="staff-nav-label">DAILY OPERATIONS</p>
+    <nav class="staff-nav" aria-label="Staff navigation">
+      <button type="button" class="staff-nav-item active" data-staff-page="dashboard"><span>▦</span>Dashboard</button>
+      <button type="button" class="staff-nav-item" data-staff-page="pos"><span>▣</span>Sales / POS</button>
+      <button type="button" class="staff-nav-item" data-staff-page="orders"><span>☷</span>Customer Orders</button>
+      <button type="button" class="staff-nav-item" data-staff-page="inventory"><span>▤</span>Inventory</button>
+      <button type="button" class="staff-nav-item" data-staff-page="customers"><span>♙</span>Customers</button>
+    </nav>
+    <div class="staff-user">
+      <span class="staff-avatar" id="staffAvatar">ST</span>
+      <span><b id="staffUserName">Staff</b><small>Organization A · Staff</small></span>
+    </div>
+    <button type="button" class="staff-signout" id="staffSignOut">Sign Out</button>
+    <small class="staff-footer">S.T.P.B INTEGRATED FARMS CO.</small>
+  </aside>
+  <main class="staff-main">
+    <header class="staff-topbar">
+      <div class="staff-heading"><button type="button" id="staffMenu" aria-label="Open staff navigation">☰</button><div><small>FARM SUPPLIES &amp; EQUIPMENT · ORGANIZATION A</small><h1 id="staffPageTitle">Staff Dashboard</h1></div></div>
+      <span class="staff-role-chip">Staff</span>
+    </header>
+    <section class="staff-content" id="staffContent"><div class="staff-loading">Loading your workspace...</div></section>
+  </main>
+</section>
+
 <!-- CUSTOMER SHOPPING PORTAL -->
 <section id="customerScreen" class="customer-portal" style="display:none">
   <aside class="shop-sidebar">
@@ -316,6 +348,7 @@
 </section>
 
 <script type="module" src="app.js"></script>
+<script type="module" src="staff.js"></script>
 <script type="module" src="auth.js"></script>
 </body>
 </html>
