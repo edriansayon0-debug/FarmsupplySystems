@@ -3414,7 +3414,7 @@ function showOrganizationCustomerForm(customer) {
     "Enter customer information.";
 
   container.innerHTML = `
-    <form id="organizationCustomerForm">
+    <form id="organizationCustomerForm" novalidate>
       <label class="auth-label">Customer Type</label>
       <select class="auth-input" id="orgCustomerType" required>
         <option value="individual">Individual</option>
@@ -3438,7 +3438,7 @@ function showOrganizationCustomerForm(customer) {
         value="${safeText(customer?.phone || "")}">
 
       <label class="auth-label">Address</label>
-      <textarea class="auth-input" id="orgCustomerAddress" rows="2">${safeText(customer?.address || "")}</textarea>
+      <textarea class="auth-input organization-customer-address-input" id="orgCustomerAddress" rows="2">${safeText(customer?.address || "")}</textarea>
 
       <label class="auth-label">Status</label>
       <select class="auth-input" id="orgCustomerStatus">
@@ -3490,7 +3490,18 @@ function showOrganizationCustomerForm(customer) {
 
       const message = document.getElementById("orgCustomerFormMessage");
       const submit = event.target.querySelector('[type="submit"]');
+      const emailInput = document.getElementById("orgCustomerEmail");
+      const emailValue = emailInput.value.trim();
+      const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailValue);
 
+      if (emailValue && !validEmail) {
+        message.textContent = "Please enter a valid email address (example: name@example.com).";
+        emailInput.setAttribute("aria-invalid", "true");
+        emailInput.focus();
+        return;
+      }
+
+      emailInput.removeAttribute("aria-invalid");
       submit.disabled = true;
       message.textContent = "Saving customer...";
 
