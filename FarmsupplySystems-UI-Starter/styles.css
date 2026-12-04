@@ -2144,3 +2144,94 @@
     min-height: 38px;
   }
 }
+
+
+/* Approved mobile fix — Admin Organization A Customers list. */
+@media (max-width: 720px) {
+  .app .organization-customer-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .app .organization-customer-layout > article {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .app .organization-customer-layout .tablewrap {
+    overflow: visible;
+  }
+
+  .app .organization-customer-layout table {
+    display: block;
+    width: 100%;
+    white-space: normal;
+  }
+
+  .app .organization-customer-layout thead {
+    display: none;
+  }
+
+  .app .organization-customer-layout tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .app .organization-customer-layout tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #e5e1d8;
+    border-radius: 9px;
+    background: #fff;
+  }
+
+  .app .organization-customer-layout tbody td {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 10px;
+    border-bottom: 1px solid #f0eee8;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 11px;
+  }
+
+  .app .organization-customer-layout tbody td::before {
+    content: attr(data-label);
+    color: #85877e;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: .45px;
+    text-transform: uppercase;
+  }
+
+  .app .organization-customer-layout tbody td[data-label="Customer Name"],
+  .app .organization-customer-layout tbody td.organization-customer-actions {
+    grid-column: 1 / -1;
+  }
+
+  .app .organization-customer-layout tbody td.organization-customer-actions {
+    align-items: flex-start;
+    border-bottom: 0;
+  }
+
+  .app .organization-customer-layout .organization-customer-actions .link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 92px;
+    min-height: 38px;
+    padding: 8px 16px;
+    border: 1px solid #cbdccf;
+    border-radius: 7px;
+    background: #edf5ef;
+    color: #1b4332;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+}
