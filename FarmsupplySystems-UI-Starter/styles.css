@@ -2125,3 +2125,22 @@
     line-height: 1.45;
   }
 }
+
+
+/* Priority 2 — keep Admin mobile navigation reachable on short screens. */
+@media (max-width: 720px) {
+  .app .sidebar {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .app .sidebar nav,
+  .app .sidebar .user,
+  .app .sidebar .foot {
+    flex-shrink: 0;
+  }
+
+  .app .product-row-actions .product-action-btn {
+    min-height: 38px;
+  }
+}
