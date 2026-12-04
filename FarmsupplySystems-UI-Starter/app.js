@@ -3279,7 +3279,7 @@ function renderOrganizationCustomerRows() {
       row.dataset.customerId = customer.id;
       if (customer.id === selectedOrganizationCustomerId) row.style.background = "#e8f5eb";
       row.innerHTML =
-        '<td class="ref">' + safeText(customer.id.slice(0, 8).toUpperCase()) + '</td>' +
+        '<td class="ref" title="' + safeText(customer.id) + '">' + safeText(customer.id.slice(-8).toUpperCase()) + '</td>' +
         '<td>' + safeText(organizationCustomerDisplayName(customer)) + '</td>' +
         '<td>' + safeText(customer.customer_type) + '</td>' +
         '<td>' + money(getOrganizationCustomerPaidTotal(customer)) + '</td>' +
