@@ -42,7 +42,7 @@ function allowedRedirect(value: unknown) {
   return url.toString();
 }
 
-async function getCaller(req: Request, admin: ReturnType<typeof createClient>) {
+async function getAuthenticatedUser(req: Request) {
   const authorization = req.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) throw new Error("Authentication required.");
   const token = authorization.slice(7);
@@ -52,8 +52,10 @@ async function getCaller(req: Request, admin: ReturnType<typeof createClient>) {
   });
   const { data, error } = await callerClient.auth.getUser(token);
   if (error || !data.user) throw new Error("Your administrator session is invalid or expired.");
-  const userId = data.user.id;
+  return data.user;
+}
 
+async function assertAdmin(userId: string, admin: ReturnType<typeof createClient>) {
   const [{ data: profile, error: profileError }, { data: membership, error: membershipError }, { data: superRole, error: roleError }] =
     await Promise.all([
       admin.from("profiles").select("role,is_active").eq("id", userId).maybeSingle(),
@@ -64,7 +66,6 @@ async function getCaller(req: Request, admin: ReturnType<typeof createClient>) {
   const isSuperAdmin = profile?.role === "super_admin" && profile.is_active === true && Boolean(superRole);
   const isOrgAdmin = profile?.role === "organization_admin" && profile.is_active === true && Boolean(membership);
   if (!isSuperAdmin && !isOrgAdmin) throw new Error("Only an active Organization A Administrator can manage Staff invitations.");
-  return data.user;
 }
 
 Deno.serve(async (req: Request) => {
@@ -77,9 +78,10 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const caller = await getCaller(req, admin);
+    const caller = await getAuthenticatedUser(req);
     const body = await req.json();
     const action = cleanText(body?.action, 24);
+    if (action !== "accept") await assertAdmin(caller.id, admin);
 
     if (action === "list") {
       await admin.from("staff_invitations")
