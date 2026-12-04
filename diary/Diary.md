@@ -144,3 +144,4 @@
 - Customer Orders remain separate Customer Portal orders; POS sales are not duplicated into `customer_orders`.
 - No Admin UI, Customer Portal, Production database, main branch, or Production deployment changes.
 - Preview/browser verification is pending.
+2026-12-05 — Hardened TEST database access for `organizations`, `profiles`, and the Staff customer directory; added active-org read-only RLS, profile column-level updates, and a non-updatable SECURITY INVOKER directory view backed by a narrowly scoped private function. Applied TEST migrations `20261204183943_harden_test_organization_profile_staff_directory_access` and `20261204184020_secure_staff_directory_with_invoker_view`; migration file commits `b8affe2558780868881e444de723b5dc64782561` and `de4e1b90de1e35d5c258e4655d85a9d0912ad6c9`. Verified Staff directory access and permissions; no Production or Customer Portal changes.
