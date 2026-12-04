@@ -5,7 +5,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ORG_ID = "4e762e56-2d6c-468d-a50b-6c009e700064";
-const INVITE_DAYS = 7;
+const INVITE_HOURS = 1;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -107,7 +107,7 @@ Deno.serve(async (req: Request) => {
       if (existingPending) throw new Error("A pending Staff invitation already exists for this email. Use Resend or Cancel.");
       const { data: invitation, error: insertError } = await admin.from("staff_invitations").insert({
         organization_id: ORG_ID, email, full_name: fullName, invited_by: caller.id,
-        status: "pending", expires_at: new Date(Date.now() + INVITE_DAYS * 86400000).toISOString(),
+        status: "pending", expires_at: new Date(Date.now() + INVITE_HOURS * 3600000).toISOString(),
       }).select("id").single();
       if (insertError) throw insertError;
 
@@ -155,7 +155,7 @@ Deno.serve(async (req: Request) => {
         type: "signup", email: invitation.email, options: { emailRedirectTo: redirectTo },
       });
       if (resendError) throw resendError;
-      await admin.from("staff_invitations").update({ sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", invitation.id);
+      await admin.from("staff_invitations").update({ sent_at: new Date().toISOString(), expires_at: new Date(Date.now() + INVITE_HOURS * 3600000).toISOString(), updated_at: new Date().toISOString() }).eq("id", invitation.id);
       return response({ success: true, message: "Confirmation email resent." });
     }
 
