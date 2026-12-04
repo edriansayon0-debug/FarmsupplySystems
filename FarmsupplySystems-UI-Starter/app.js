@@ -3026,7 +3026,7 @@ async function loadOrganizationCustomerManagement() {
       </div>
     </div>
 
-    <section class="grid"
+    <section class="grid organization-customer-layout"
       style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:stretch">
 
       <article class="card panel">
@@ -3082,7 +3082,10 @@ async function loadOrganizationCustomerManagement() {
         <div class="organization-customer-pagination" id="organizationCustomerPagination" aria-label="Customer list pages"></div>
       </article>
 
-      <article class="card panel">
+      <article class="card panel organization-customer-details-panel">
+        <button class="outline organization-customer-back" id="backToOrganizationCustomers" type="button">
+          ← Back to Customers
+        </button>
         <div class="panelhead">
           <div>
             <h3 id="organizationCustomerDetailsTitle">Customer Details</h3>
@@ -3132,8 +3135,14 @@ async function loadOrganizationCustomerManagement() {
   document.getElementById("refreshOrganizationCustomers").onclick =
     loadOrganizationCustomerManagement;
 
-  document.getElementById("addOrganizationCustomer").onclick =
-    () => showOrganizationCustomerForm(null);
+  document.getElementById("addOrganizationCustomer").onclick = () => {
+    document.querySelector(".organization-customer-layout")?.classList.add("is-detail-open");
+    showOrganizationCustomerForm(null);
+  };
+
+  document.getElementById("backToOrganizationCustomers").onclick = () => {
+    document.querySelector(".organization-customer-layout")?.classList.remove("is-detail-open");
+  };
 
   const resetCustomerListPage = () => {
     organizationCustomerPage = 1;
@@ -3289,6 +3298,7 @@ function renderOrganizationCustomerRows() {
       row.addEventListener("click", event => {
         if (event.target.closest("[data-customer-edit]")) return;
         selectedOrganizationCustomerId = customer.id;
+        document.querySelector(".organization-customer-layout")?.classList.add("is-detail-open");
         renderOrganizationCustomerRows();
         renderOrganizationCustomerDetails();
       });
@@ -3318,7 +3328,10 @@ function renderOrganizationCustomerRows() {
     button.onclick = event => {
       event.stopPropagation();
       const customer = organizationCustomers.find(item => item.id === button.dataset.customerEdit);
-      if (customer) showOrganizationCustomerForm(customer);
+      if (customer) {
+        document.querySelector(".organization-customer-layout")?.classList.add("is-detail-open");
+        showOrganizationCustomerForm(customer);
+      }
     };
   });
 }
