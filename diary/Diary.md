@@ -150,3 +150,4 @@
 
 2026-12-05 — Reconciled the Staff unpaid-completion safeguard migration filename with the version recorded by the TEST Supabase migration runner (`20261204185754_prevent_unpaid_order_completion.sql`); the earlier mismatched filename was removed. No database behavior changed in this filename correction.
 2026-12-05 — Restored Saved Favorites in TEST by recreating `public.customer_favorites` with customer-owned SELECT/INSERT/DELETE RLS and an Organization A active-product check; added migration `20261205190000_customer_favorites.sql` and verified save/remove under an authenticated test identity in a rollback-only transaction. No Customer Portal UI, Production, or main changes.
+2026-12-05 — Reconciled the Saved Favorites migration filename with the version recorded by the TEST Supabase migration runner (`20261204191545_customer_favorites.sql`); removed the initially mismatched filename. No database behavior changed in this filename correction.
