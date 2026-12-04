@@ -58,7 +58,7 @@ function staffNotice(message, type) {
 }
 function setStaffPage(page) {
   staffPage = page;
-  const titles = { dashboard: "Staff Dashboard", pos: "Sales / POS", orders: "Customer Orders", inventory: "Inventory", customers: "Customers" };
+  const titles = { dashboard: "Staff Dashboard", pos: "Sales / POS", orders: "Customer Orders", inventory: "Inventory", customers: "Customers", settings: "Preferences & System Settings" };
   staffTitle.textContent = titles[page] || "Staff Dashboard";
   staffRoot.querySelectorAll("[data-staff-page]").forEach(function (button) {
     button.classList.toggle("active", button.dataset.staffPage === page);
@@ -69,6 +69,7 @@ function setStaffPage(page) {
   else if (page === "orders") renderStaffOrders();
   else if (page === "inventory") renderStaffInventory();
   else if (page === "customers") renderStaffCustomers();
+  else if (page === "settings") renderStaffSettings();
 }
 async function loadStaffProducts() {
   const result = await supabase.from("products")
@@ -337,6 +338,77 @@ async function renderStaffCustomers() {
     staffContent.innerHTML = "<div class='staff-error'><h2>Unable to load Customers</h2><p>" + staffEscape(error.message || "Please try again.") + "</p><button type='button' class='staff-button' data-staff-page='customers'>Try Again</button></div>";
   }
 }
+
+function staffAvatarInitials(name){return staffInitials(name||"Staff");}
+async function renderStaffSettings(){
+ staffContent.innerHTML="<div class='staff-loading'>Loading your Staff settings...</div>";
+ try{
+  const{data:authResult,error:authError}=await supabase.auth.getUser();if(authError)throw authError;
+  const user=authResult?.user;if(!user||user.id!==staffUser?.id)throw new Error("Your Staff session could not be verified. Please sign in again.");
+  const[pr,mr,orgResult]=await Promise.all([
+   supabase.from("profiles").select("full_name,phone,avatar_url,role,is_active").eq("id",user.id).maybeSingle(),
+   supabase.from("organization_memberships").select("role,status").eq("organization_id",STAFF_ORG_ID).eq("user_id",user.id).eq("status","active").maybeSingle(),
+   supabase.from("organizations").select("name,organization_code,description,is_active").eq("id",STAFF_ORG_ID).maybeSingle()
+  ]);
+  if(pr.error)throw pr.error;if(mr.error)throw mr.error;if(orgResult.error)throw orgResult.error;
+  const profile=pr.data,org=orgResult.data;
+  if(!profile||profile.role!=="staff"||!profile.is_active||mr.data?.role!=="staff"||!org)throw new Error("An active Organization A Staff profile is required to use Settings.");
+  staffProfile=profile;
+  staffContent.innerHTML=
+   "<div class='staff-settings-heading'><div><span class='staff-kicker'>ACCOUNT &amp; ORGANIZATION</span><h2>Preferences &amp; System Settings</h2><p>Manage your own Staff profile and account security</p></div></div>"+
+   "<p class='staff-settings-status success' role='status'>Settings loaded.</p><div class='staff-settings-grid'>"+
+   "<section class='staff-panel staff-settings-card'><div class='staff-panel-heading'><div><h3>Staff Profile</h3><p>Only your own profile can be edited</p></div></div>"+
+   "<form id='staffProfileForm' novalidate><label class='staff-field'><span>Full name</span><input id='staffSettingsFullName' type='text' maxlength='80' autocomplete='name' required value='"+staffEscape(profile.full_name||"")+"'></label>"+
+   "<label class='staff-field'><span>Phone number</span><input id='staffSettingsPhone' type='tel' maxlength='20' autocomplete='tel' placeholder='+63 9XX XXX XXXX' value='"+staffEscape(profile.phone||"")+"'></label>"+
+   "<div class='staff-settings-avatar-row'><span class='staff-settings-avatar' id='staffSettingsAvatar'>"+staffEscape(staffAvatarInitials(profile.full_name||user.email))+"</span><div><b>Profile photo</b><small>Photo uploads are not enabled for Staff accounts yet. Your initials are shown instead.</small></div></div>"+
+   "<p class='staff-settings-message' id='staffProfileMessage' role='status' aria-live='polite'></p><button class='staff-button' id='staffProfileSave' type='submit'>Save Profile</button></form></section>"+
+   "<section class='staff-panel staff-settings-card'><div class='staff-panel-heading'><div><h3>Account Security</h3><p>Verify your current password before changing it</p></div></div>"+
+   "<form id='staffPasswordForm' novalidate><label class='staff-field'><span>Current password</span><input id='staffCurrentPassword' type='password' autocomplete='current-password' required></label>"+
+   "<label class='staff-field'><span>New password</span><input id='staffNewPassword' type='password' autocomplete='new-password' required></label>"+
+   "<label class='staff-field'><span>Confirm new password</span><input id='staffConfirmPassword' type='password' autocomplete='new-password' required></label>"+
+   "<small class='staff-settings-help'>Use at least 8 characters. Supabase Auth enforces the project's configured password policy.</small>"+
+   "<p class='staff-settings-message' id='staffPasswordMessage' role='status' aria-live='polite'></p><button class='staff-button' id='staffPasswordSave' type='submit'>Change Password</button></form></section>"+
+   "<section class='staff-panel staff-settings-card staff-settings-organization'><div class='staff-panel-heading'><div><h3>Organization Information</h3><p>Read-only details for your authorized organization</p></div><span class='staff-readonly-label'>READ ONLY</span></div>"+
+   "<div class='staff-settings-org-grid'><div><small>Organization</small><b>"+staffEscape(org.name||"—")+"</b></div><div><small>Organization Code</small><b>"+staffEscape(org.organization_code||"—")+"</b></div><div><small>Status</small><b>"+(org.is_active?"Active":"Inactive")+"</b></div><div class='wide'><small>Description</small><p>"+staffEscape(org.description||"—")+"</p></div></div></section></div>";
+  const pf=document.getElementById("staffProfileForm"),pw=document.getElementById("staffPasswordForm"),pm=document.getElementById("staffProfileMessage"),wm=document.getElementById("staffPasswordMessage");
+  pf.addEventListener("submit",async ev=>{
+   ev.preventDefault();if(pf.dataset.busy==="true")return;
+   const fullName=document.getElementById("staffSettingsFullName").value.trim(),phone=document.getElementById("staffSettingsPhone").value.trim();
+   if(fullName.length<2||fullName.length>80){pm.textContent="Enter a name between 2 and 80 characters.";pm.className="staff-settings-message error";return;}
+   if(phone.length>20||(phone&&!/^[+0-9() .-]{7,20}$/.test(phone))){pm.textContent="Enter a valid phone number.";pm.className="staff-settings-message error";return;}
+   pf.dataset.busy="true";const save=document.getElementById("staffProfileSave");save.disabled=true;save.textContent="Saving...";
+   try{
+    const result=await supabase.from("profiles").update({full_name:fullName,phone:phone||null}).eq("id",user.id).select("full_name,phone,avatar_url,role,is_active").maybeSingle();
+    if(result.error)throw result.error;if(!result.data)throw new Error("Your profile was not updated. Check your account permissions.");
+    staffProfile=result.data;document.getElementById("staffUserName").textContent=result.data.full_name||user.email||"Staff";
+    document.getElementById("staffAvatar").textContent=staffAvatarInitials(result.data.full_name||user.email);
+    document.getElementById("staffSettingsAvatar").textContent=staffAvatarInitials(result.data.full_name||user.email);
+    const headerName=document.querySelector(".staff-profile-name");if(headerName)headerName.textContent=result.data.full_name||user.email||"Staff";
+    pm.textContent="Profile saved successfully.";pm.className="staff-settings-message success";
+   }catch(error){pm.textContent=error.message||"Unable to save your profile.";pm.className="staff-settings-message error";}
+   finally{pf.dataset.busy="false";save.disabled=false;save.textContent="Save Profile";}
+  });
+  pw.addEventListener("submit",async ev=>{
+   ev.preventDefault();if(pw.dataset.busy==="true")return;
+   const current=document.getElementById("staffCurrentPassword").value,next=document.getElementById("staffNewPassword").value,confirm=document.getElementById("staffConfirmPassword").value;
+   if(!current||!next||!confirm){wm.textContent="Complete all password fields.";wm.className="staff-settings-message error";return;}
+   if(next.length<8){wm.textContent="New password must contain at least 8 characters.";wm.className="staff-settings-message error";return;}
+   if(next!==confirm){wm.textContent="The new passwords do not match.";wm.className="staff-settings-message error";return;}
+   if(next===current){wm.textContent="Choose a new password different from your current password.";wm.className="staff-settings-message error";return;}
+   pw.dataset.busy="true";const save=document.getElementById("staffPasswordSave");save.disabled=true;save.textContent="Verifying...";
+   try{
+    const{data:verified,error:verifyError}=await supabase.auth.signInWithPassword({email:user.email,password:current});
+    if(verifyError)throw new Error("Current password is incorrect. No changes were made.");
+    if(verified?.user?.id!==user.id)throw new Error("The Staff session changed during verification. No password change was made.");
+    const{error:updateError}=await supabase.auth.updateUser({password:next});if(updateError)throw updateError;
+    pw.reset();wm.textContent="Password changed successfully. Your password fields have been cleared.";wm.className="staff-settings-message success";
+   }catch(error){wm.textContent=error.message||"Unable to change your password.";wm.className="staff-settings-message error";}
+   finally{pw.dataset.busy="false";save.disabled=false;save.textContent="Change Password";}
+  });
+ }catch(error){staffContent.innerHTML="<div class='staff-error'><h2>Unable to load Staff Settings</h2><p>"+staffEscape(error.message||"Please try again.")+"</p><button type='button' class='staff-button secondary' data-staff-page='settings'>Try Again</button></div>";}
+}
+function toggleStaffProfileMenu(open){const menu=document.getElementById("staffProfileDropdown"),trigger=document.getElementById("staffProfileTrigger");if(!menu||!trigger)return;menu.hidden=!open;trigger.setAttribute("aria-expanded",String(open));}
+
 staffRoot.addEventListener("click", function (event) {
   const pageButton = event.target.closest("[data-staff-page]");
   if (pageButton) { setStaffPage(pageButton.dataset.staffPage); return; }
@@ -358,6 +430,10 @@ staffRoot.addEventListener("click", function (event) {
   else if (action.dataset.staffAction === "complete-pos") completeStaffPOS();
   else if (action.dataset.staffAction === "save-order-status") saveStaffOrderStatus(action.dataset.orderId);
 });
+document.getElementById("staffProfileTrigger")?.addEventListener("click",function(){const menu=document.getElementById("staffProfileDropdown");toggleStaffProfileMenu(Boolean(menu?.hidden));});
+document.addEventListener("pointerdown",function(event){const menu=document.getElementById("staffProfileMenu");if(menu&&!menu.contains(event.target))toggleStaffProfileMenu(false);});
+document.getElementById("staffProfileSettings")?.addEventListener("click",function(){toggleStaffProfileMenu(false);setStaffPage("settings");});
+document.getElementById("staffProfileSignOut")?.addEventListener("click",function(){toggleStaffProfileMenu(false);document.getElementById("staffSignOut")?.click();});
 document.getElementById("staffMenu").addEventListener("click", function () {
   staffSidebar.classList.toggle("open");
 });
@@ -373,6 +449,8 @@ window.openStaffWorkspace = function (user, profile) {
   staffProfile = profile;
   staffRoot.style.display = "flex";
   document.getElementById("staffUserName").textContent = profile.full_name || user.email || "Staff";
+  const headerName=document.querySelector(".staff-profile-name");if(headerName)headerName.textContent=profile.full_name||user.email||"Staff";
+  const headerAvatar=document.getElementById("staffProfileAvatar");if(headerAvatar)headerAvatar.textContent=staffAvatarInitials(profile.full_name||user.email);
   document.getElementById("staffAvatar").textContent = staffInitials(profile.full_name || user.email);
   staffBasket.clear();
   staffSaleKey = newSaleKey();
