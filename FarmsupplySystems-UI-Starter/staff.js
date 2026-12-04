@@ -121,7 +121,7 @@ async function renderStaffDashboard() {
     const results = await Promise.all([
       loadStaffProducts(), loadStaffOrders(), loadStaffCustomers(), loadStaffThreshold(),
       supabase.from("pos_sales").select("id,sale_number,total_amount,created_at")
-        .eq("organization_id", STAFF_ORG_ID).order("created_at", { ascending: false }).limit(100)
+        .eq("organization_id", STAFF_ORG_ID).eq("created_by", staffUser.id).order("created_at", { ascending: false }).limit(100)
     ]);
     if (results[4].error) throw results[4].error;
     const sales = results[4].data || [];
@@ -174,12 +174,28 @@ async function renderStaffPOS() {
       "<label class='staff-field'><span>Payment Method</span><select id='staffPosPayment'><option value='cash'>Cash</option><option value='gcash'>GCash</option><option value='bank_transfer'>Bank Transfer</option></select></label>" +
       "<div class='staff-pos-total'><span>Sale Total</span><strong id='staffPosTotal'>" + staffEscape(staffMoney(staffBasketTotal())) + "</strong></div>" +
       "<button type='button' class='staff-button' id='staffCompleteSale' data-staff-action='complete-pos' " + (staffBasket.size ? "" : "disabled") + ">Complete Sale</button>" +
-      "<p class='staff-small-note'>Prices and stock are rechecked by the database during checkout. POS records are not official receipts.</p></section></div>";
+      "<p class='staff-small-note'>Prices and stock are rechecked by the database during checkout. POS records are not official receipts.</p></section></div>" + await renderStaffSalesHistory();
     document.getElementById("staffPosCustomer").addEventListener("change", function () { staffSaleKey = newSaleKey(); });
     document.getElementById("staffPosPayment").addEventListener("change", function () { staffSaleKey = newSaleKey(); });
   } catch (error) {
     staffContent.innerHTML = "<div class='staff-error'><h2>Unable to open POS</h2><p>" + staffEscape(error.message || "Please try again.") + "</p><button type='button' class='staff-button' data-staff-page='pos'>Try Again</button></div>";
   }
+}
+async function renderStaffSalesHistory() {
+  const result = await supabase.from("pos_sales")
+    .select("id,sale_number,customer_name,payment_method,total_amount,created_at")
+    .eq("organization_id", STAFF_ORG_ID)
+    .eq("created_by", staffUser.id)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (result.error) throw result.error;
+  const sales = result.data || [];
+  const rows = sales.map(function (sale) {
+    return "<tr><td><b>" + staffEscape(sale.sale_number || "—") + "</b></td><td>" + staffEscape(staffDate(sale.created_at)) + "</td><td>" + staffEscape(sale.customer_name || "Walk-in Customer") + "</td><td>" + staffEscape(String(sale.payment_method || "—").replace(/_/g, " ").toUpperCase()) + "</td><td>" + staffEscape(staffMoney(sale.total_amount)) + "</td></tr>";
+  }).join("");
+  return "<section class='staff-panel staff-sales-history'><div class='staff-panel-heading'><div><h3>My Sales History</h3><p>Your 50 most recent POS transactions</p></div><span class='staff-readonly-label'>YOUR SALES ONLY</span></div>" +
+    "<div class='staff-table-wrap'><table class='staff-table'><thead><tr><th>Sale Number</th><th>Date &amp; Time</th><th>Customer</th><th>Payment</th><th>Total</th></tr></thead><tbody>" +
+    (rows || "<tr><td colspan='5'>You have no completed POS sales yet.</td></tr>") + "</tbody></table></div></section>";
 }
 function staffBasketTotal() {
   return Array.from(staffBasket.values()).reduce(function (sum, line) { return sum + Number(line.product.price || 0) * Number(line.quantity || 0); }, 0);
