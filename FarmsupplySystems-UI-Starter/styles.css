@@ -2146,7 +2146,11 @@
 }
 
 
-/* Approved mobile fix — Admin Organization A Customers list. */
+/* Admin Organization A Customers — mobile list-first navigation. */
+.app .organization-customer-back {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .app .organization-customer-layout {
     grid-template-columns: minmax(0, 1fr) !important;
@@ -2155,77 +2159,80 @@
   .app .organization-customer-layout > article {
     min-width: 0;
   }
-}
 
-@media (max-width: 560px) {
-  .app .organization-customer-layout .tablewrap {
-    overflow: visible;
-  }
-
-  .app .organization-customer-layout table {
-    display: block;
-    width: 100%;
-    white-space: normal;
-  }
-
-  .app .organization-customer-layout thead {
+  .app .organization-customer-layout .organization-customer-details-panel {
     display: none;
   }
 
+  .app .organization-customer-layout.is-detail-open > article:first-child {
+    display: none;
+  }
+
+  .app .organization-customer-layout.is-detail-open > .organization-customer-details-panel {
+    display: block;
+  }
+
+  .app .organization-customer-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    margin: 0 0 14px;
+  }
+
+  .app .organization-customer-layout .tablewrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app .organization-customer-layout table {
+    display: table;
+    width: 100%;
+    min-width: 620px;
+    table-layout: auto;
+    white-space: nowrap;
+  }
+
+  .app .organization-customer-layout thead {
+    display: table-header-group;
+  }
+
   .app .organization-customer-layout tbody {
-    display: grid;
-    gap: 10px;
+    display: table-row-group;
   }
 
   .app .organization-customer-layout tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: table-row;
     min-width: 0;
-    overflow: hidden;
-    border: 1px solid #e5e1d8;
-    border-radius: 9px;
-    background: #fff;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
 
   .app .organization-customer-layout tbody td {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 5px;
+    display: table-cell;
     min-width: 0;
-    padding: 10px;
-    border-bottom: 1px solid #f0eee8;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    padding: 10px 9px;
+    white-space: nowrap;
+    overflow-wrap: normal;
     font-size: 11px;
   }
 
   .app .organization-customer-layout tbody td::before {
-    content: attr(data-label);
-    color: #85877e;
-    font-size: 8px;
-    font-weight: 700;
-    letter-spacing: .45px;
-    text-transform: uppercase;
-  }
-
-  .app .organization-customer-layout tbody td[data-label="Customer Name"],
-  .app .organization-customer-layout tbody td.organization-customer-actions {
-    grid-column: 1 / -1;
-  }
-
-  .app .organization-customer-layout tbody td.organization-customer-actions {
-    align-items: flex-start;
-    border-bottom: 0;
+    content: none;
   }
 
   .app .organization-customer-layout .organization-customer-actions .link {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 92px;
+    min-width: 72px;
     min-height: 38px;
-    padding: 8px 16px;
+    padding: 8px 12px;
     border: 1px solid #cbdccf;
     border-radius: 7px;
     background: #edf5ef;
