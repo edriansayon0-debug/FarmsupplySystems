@@ -1905,7 +1905,7 @@ function renderCustomerManagement() {
       </div>
     </div>
 
-    <section class="grid"
+    <section class="grid organization-customer-layout"
       style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:stretch">
 
       <article class="card panel">
@@ -3279,12 +3279,12 @@ function renderOrganizationCustomerRows() {
       row.dataset.customerId = customer.id;
       if (customer.id === selectedOrganizationCustomerId) row.style.background = "#e8f5eb";
       row.innerHTML =
-        '<td class="ref" title="' + safeText(customer.id) + '">' + safeText(customer.id.slice(-8).toUpperCase()) + '</td>' +
-        '<td>' + safeText(organizationCustomerDisplayName(customer)) + '</td>' +
-        '<td>' + safeText(customer.customer_type) + '</td>' +
-        '<td>' + money(getOrganizationCustomerPaidTotal(customer)) + '</td>' +
-        '<td><span class="' + (customer.status === "active" ? "tag" : "pending") + '">' + safeText(customer.status) + '</span></td>' +
-        '<td><button class="link" data-customer-edit="' + safeText(customer.id) + '">Edit</button></td>';
+        '<td class="ref" data-label="Customer ID" title="' + safeText(customer.id) + '">' + safeText(customer.id.slice(-8).toUpperCase()) + '</td>' +
+        '<td data-label="Customer Name">' + safeText(organizationCustomerDisplayName(customer)) + '</td>' +
+        '<td data-label="Type">' + safeText(customer.customer_type) + '</td>' +
+        '<td data-label="Total Spent">' + money(getOrganizationCustomerPaidTotal(customer)) + '</td>' +
+        '<td data-label="Status"><span class="' + (customer.status === "active" ? "tag" : "pending") + '">' + safeText(customer.status) + '</span></td>' +
+        '<td class="organization-customer-actions" data-label="Actions"><button class="link" type="button" aria-label="Edit customer" data-customer-edit="' + safeText(customer.id) + '">Edit</button></td>';
       row.style.cursor = "pointer";
       row.addEventListener("click", event => {
         if (event.target.closest("[data-customer-edit]")) return;
