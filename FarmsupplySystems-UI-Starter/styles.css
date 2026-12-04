@@ -2381,3 +2381,9 @@
 .staff-invite-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:4px}
 .staff-invite-actions button{min-height:38px}
 @media(max-width:700px){.users-page-heading{align-items:flex-start;flex-direction:column}.users-invite-trigger{width:100%}.users-invitations-heading{align-items:flex-start;flex-direction:column}.staff-invite-dialog{padding:18px}.staff-invite-actions{flex-direction:column-reverse}.staff-invite-actions button{width:100%}}
+
+
+.users-invite-trigger,.staff-invite-actions .primary-btn{border:0;border-radius:7px;background:#2d6a4f;color:#fff;padding:10px 15px;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+.users-invite-trigger:hover,.staff-invite-actions .primary-btn:hover{background:#24583f}
+.staff-invite-actions .secondary-btn{border:1px solid #dfe5dc;border-radius:7px;background:#fff;color:#526257;padding:9px 15px;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+.users-invite-trigger:disabled,.staff-invite-actions button:disabled{opacity:.55;cursor:wait}
