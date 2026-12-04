@@ -147,16 +147,32 @@ Deno.serve(async (req: Request) => {
       const { data: invitation, error } = await admin.from("staff_invitations").select("id,email,auth_user_id,expires_at,status")
         .eq("id", invitationId).eq("organization_id", ORG_ID).maybeSingle();
       if (error) throw error;
-      if (!invitation || invitation.status !== "pending" || new Date(invitation.expires_at).getTime() <= Date.now()) {
-        throw new Error("This invitation is no longer pending. Create a new invitation instead.");
+      if (!invitation || !["pending", "expired", "cancelled"].includes(invitation.status) || !invitation.auth_user_id) {
+        throw new Error("This invitation cannot be resent. Create a new Staff invitation or contact the system administrator.");
       }
       const redirectTo = allowedRedirect(body?.redirect_to);
-      const { error: resendError } = await admin.auth.resend({
-        type: "signup", email: invitation.email, options: { emailRedirectTo: redirectTo },
-      });
+      const { data: invitedAuth, error: invitedAuthError } = await admin.auth.admin.getUserById(invitation.auth_user_id);
+      if (invitedAuthError || !invitedAuth.user) throw new Error("The invited Auth account could not be found.");
+      let resendError = null;
+      if (invitedAuth.user.email_confirmed_at) {
+        const result = await admin.auth.resetPasswordForEmail(invitation.email, { redirectTo });
+        resendError = result.error;
+      } else {
+        const result = await admin.auth.resend({
+          type: "signup", email: invitation.email, options: { emailRedirectTo: redirectTo },
+        });
+        resendError = result.error;
+      }
       if (resendError) throw resendError;
-      await admin.from("staff_invitations").update({ sent_at: new Date().toISOString(), expires_at: new Date(Date.now() + INVITE_HOURS * 3600000).toISOString(), updated_at: new Date().toISOString() }).eq("id", invitation.id);
-      return response({ success: true, message: "Confirmation email resent." });
+      await admin.from("profiles").update({ is_active: false }).eq("id", invitation.auth_user_id);
+      await admin.from("organization_memberships").update({ status: "pending", updated_at: new Date().toISOString() })
+        .eq("organization_id", ORG_ID).eq("user_id", invitation.auth_user_id).eq("role", "staff");
+      await admin.from("staff_invitations").update({
+        status: "pending", sent_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + INVITE_HOURS * 3600000).toISOString(),
+        cancelled_at: null, updated_at: new Date().toISOString(),
+      }).eq("id", invitation.id);
+      return response({ success: true, message: "Staff setup email resent." });
     }
 
     if (action === "cancel") {
