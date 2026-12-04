@@ -2090,3 +2090,38 @@
     min-height: 40px;
   }
 }
+
+
+/* Priority 1 — improve Customer product-card readability and long-name wrapping. */
+.customer-portal .shop-product-name {
+  min-width: 0;
+  max-width: 100%;
+  color: #263f30;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.customer-portal .shop-product-description {
+  min-width: 0;
+  min-height: 70px;
+  margin: 7px 0;
+  color: #526357;
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-line-clamp: 4;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px) {
+  .customer-portal .shop-product-name {
+    font-size: 11px;
+  }
+
+  .customer-portal .shop-product-description {
+    min-height: 64px;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+}
