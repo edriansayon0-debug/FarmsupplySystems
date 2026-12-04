@@ -722,6 +722,7 @@ function openCustomerProductQuickView(product) {
       return;
     }
     customerCart.set(product.id, { product, quantity: inCart + quantity });
+    saveCustomerCart();
     renderCart();
     closeCustomerProductQuickView();
   };
