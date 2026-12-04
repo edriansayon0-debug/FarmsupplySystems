@@ -1245,6 +1245,7 @@ async function renderReportsPage() {
         relevantOrders.length.toLocaleString("en-PH");
 
       drawProductPerformance();
+      drawCustomerInsights(relevantOrders);
 
       if (!paidInPeriod.length) {
         topName.textContent = "No sales yet";
@@ -1340,21 +1341,23 @@ async function renderReportsPage() {
           "</td><td>" + safeText(money(product.revenue)) + "</td></tr>").join("")
       : "<tr><td colspan='4'>No paid product sales in the selected period.</td></tr>";
     }
-    const customerSummary = {};
-    orders.forEach(order => {
-      const id = order.customer_id || "Unknown";
-      if (!customerSummary[id]) customerSummary[id] = { count: 0, total: 0, paid: 0 };
-      customerSummary[id].count++;
-      customerSummary[id].total += Number(order.total_amount || 0);
-      if (order.payment_status === "paid" && !["cancelled", "rejected"].includes(order.order_status))
-        customerSummary[id].paid += Number(order.total_amount || 0);
-    });
-    document.getElementById("reportCustomerRows").innerHTML =
-      Object.entries(customerSummary).sort((x, y) => y[1].total - x[1].total).slice(0, 20).map(([id, row]) =>
-        "<tr><td>" + safeText(id === "Unknown" ? id : id.slice(0, 8) + "…") +
-        "</td><td>" + row.count + "</td><td>" + safeText(money(row.total)) +
-        "</td><td>" + safeText(money(row.paid)) + "</td></tr>").join("") ||
-      "<tr><td colspan='4'>No customer orders found.</td></tr>";
+    function drawCustomerInsights(periodOrders) {
+      const customerSummary = {};
+      periodOrders.forEach(order => {
+        const id = order.customer_id || "Unknown";
+        if (!customerSummary[id]) customerSummary[id] = { count: 0, total: 0, paid: 0 };
+        customerSummary[id].count++;
+        customerSummary[id].total += Number(order.total_amount || 0);
+        if (order.payment_status === "paid" && !["cancelled", "rejected"].includes(order.order_status))
+          customerSummary[id].paid += Number(order.total_amount || 0);
+      });
+      document.getElementById("reportCustomerRows").innerHTML =
+        Object.entries(customerSummary).sort((x, y) => y[1].total - x[1].total).slice(0, 20).map(([id, row]) =>
+          "<tr><td>" + safeText(id === "Unknown" ? id : id.slice(0, 8) + "…") +
+          "</td><td>" + row.count + "</td><td>" + safeText(money(row.total)) +
+          "</td><td>" + safeText(money(row.paid)) + "</td></tr>").join("") ||
+        "<tr><td colspan='4'>No customer orders found in the selected period.</td></tr>";
+    }
     document.querySelectorAll("[data-report-tab]").forEach(tab => {
       tab.onclick = () => {
         document.querySelectorAll("[data-report-tab]").forEach(item => item.classList.toggle("active", item === tab));
