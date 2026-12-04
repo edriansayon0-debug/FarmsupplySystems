@@ -265,7 +265,7 @@ async function loadAdminProfile(user) {
     return null;
   }
 
-  if (!profile.is_active) {
+  if (!profile.is_active && profile.role !== "staff") {
     throw new Error(
       "Your administrator account is inactive. Please contact the system administrator."
     );
