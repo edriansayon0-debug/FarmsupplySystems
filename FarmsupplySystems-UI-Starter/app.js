@@ -339,10 +339,13 @@ async function renderOrgAUsersPage() {
         statusCell.appendChild(badge); row.appendChild(statusCell);
         [formatInviteDate(invite.sent_at), formatInviteDate(invite.expires_at)].forEach(value => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
         const actionCell = document.createElement("td");
-        if (invite.status === "pending") {
-          const resend = document.createElement("button"); resend.type = "button"; resend.className = "users-row-action"; resend.textContent = "Resend"; resend.dataset.inviteAction = "resend"; resend.dataset.inviteId = invite.id;
-          const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "users-row-action danger"; cancel.textContent = "Cancel"; cancel.dataset.inviteAction = "cancel"; cancel.dataset.inviteId = invite.id;
-          actionCell.append(resend, cancel);
+        if (["pending", "expired", "cancelled"].includes(invite.status)) {
+          const resend = document.createElement("button"); resend.type = "button"; resend.className = "users-row-action"; resend.textContent = invite.status === "pending" ? "Resend" : "Reinvite"; resend.dataset.inviteAction = "resend"; resend.dataset.inviteId = invite.id;
+          actionCell.appendChild(resend);
+          if (invite.status === "pending") {
+            const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "users-row-action danger"; cancel.textContent = "Cancel"; cancel.dataset.inviteAction = "cancel"; cancel.dataset.inviteId = invite.id;
+            actionCell.appendChild(cancel);
+          }
         } else actionCell.textContent = "—";
         row.appendChild(actionCell); invitationRows.appendChild(row);
       });
