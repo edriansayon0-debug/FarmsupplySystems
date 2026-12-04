@@ -240,13 +240,15 @@ async function renderOrgAUsersPage() {
   location.hash = "users";
   document.getElementById("sidebar").classList.remove("open");
   content.innerHTML = [
-    '<div class="users-page-heading"><div><span class="reports-kicker">ORGANIZATION A</span><h2>Personnel Directory</h2><p>View accounts and membership status for Farm Supplies &amp; Equipment</p></div></div>',
+    '<div class="users-page-heading"><div><span class="reports-kicker">ORGANIZATION A</span><h2>Personnel Directory</h2><p>Manage Organization A accounts and Staff invitations</p></div><button class="primary-btn users-invite-trigger" id="openStaffInvite" type="button">＋ Invite Staff Member</button></div>',
     '<p class="users-page-message" id="usersPageMessage" role="status" aria-live="polite">Loading Organization A users...</p>',
     '<section class="card users-directory-card"><div class="users-directory-toolbar">',
     '<label class="users-search-label" for="usersSearch">Search users<input id="usersSearch" type="search" placeholder="Search by name or email" autocomplete="off"></label>',
     '<label for="usersRoleFilter">Role<select id="usersRoleFilter"><option value="all">All roles</option><option value="org_admin">Organization Admin</option><option value="staff">Staff</option></select></label>',
     '<label for="usersStatusFilter">Membership status<select id="usersStatusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>',
-    '</div><div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Membership status</th></tr></thead><tbody id="usersDirectoryRows"></tbody></table></div><p class="users-directory-count" id="usersDirectoryCount"></p></section>'
+    '</div><div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Membership status</th></tr></thead><tbody id="usersDirectoryRows"></tbody></table></div><p class="users-directory-count" id="usersDirectoryCount"></p></section>',
+    '<section class="card users-invitations-card"><div class="users-invitations-heading"><div><h3>Staff Invitations</h3><p>Track pending, accepted, expired, and cancelled Staff invitations.</p></div><span class="users-invitations-count" id="staffInvitationCount">Loading...</span></div><div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Staff member</th><th>Email</th><th>Status</th><th>Sent</th><th>Expires</th><th>Actions</th></tr></thead><tbody id="staffInvitationRows"><tr><td colspan="6">Loading invitations...</td></tr></tbody></table></div></section>',
+    '<div class="staff-invite-modal" id="staffInviteModal" hidden><div class="staff-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="staffInviteTitle"><div class="staff-invite-dialog-heading"><div><h3 id="staffInviteTitle">Invite Staff Member</h3><p>Send a secure invitation to join Organization A.</p></div><button type="button" class="staff-invite-close" id="closeStaffInvite" aria-label="Close">×</button></div><form id="staffInviteForm"><label>Full name<input id="staffInviteName" type="text" maxlength="80" autocomplete="name" required></label><label>Email address<input id="staffInviteEmail" type="email" maxlength="254" autocomplete="email" required></label><label>Assigned role<input type="text" value="Staff" readonly></label><p class="staff-invite-note">The invited person confirms their email and creates their own password. Invitations expire after 7 days.</p><p id="staffInviteMessage" class="staff-invite-message" role="status" aria-live="polite"></p><div class="staff-invite-actions"><button type="button" class="secondary-btn" id="cancelStaffInvite">Cancel</button><button type="submit" class="primary-btn" id="sendStaffInvite">Send Invitation</button></div></form></div></div>'
   ].join("");
 
   const message = document.getElementById("usersPageMessage");
@@ -308,6 +310,93 @@ async function renderOrgAUsersPage() {
     count.textContent = filtered.length + " of " + directoryRows.length + " users";
   };
 
+  const inviteModal = document.getElementById("staffInviteModal");
+  const inviteForm = document.getElementById("staffInviteForm");
+  const inviteMessage = document.getElementById("staffInviteMessage");
+  const invitationRows = document.getElementById("staffInvitationRows");
+  const invitationCount = document.getElementById("staffInvitationCount");
+  let invitationData = [];
+
+  const closeInviteModal = () => { inviteModal.hidden = true; inviteForm.reset(); inviteMessage.textContent = ""; };
+  document.getElementById("openStaffInvite").addEventListener("click", () => { inviteModal.hidden = false; document.getElementById("staffInviteName").focus(); });
+  document.getElementById("closeStaffInvite").addEventListener("click", closeInviteModal);
+  document.getElementById("cancelStaffInvite").addEventListener("click", closeInviteModal);
+  inviteModal.addEventListener("click", event => { if (event.target === inviteModal) closeInviteModal(); });
+
+  const formatInviteDate = value => value ? new Date(value).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" }) : "—";
+  const renderInvitations = () => {
+    invitationRows.replaceChildren();
+    if (!invitationData.length) {
+      const row = document.createElement("tr"), cell = document.createElement("td");
+      cell.colSpan = 6; cell.className = "users-table-empty"; cell.textContent = "No Staff invitations have been sent yet.";
+      row.appendChild(cell); invitationRows.appendChild(row);
+    } else {
+      invitationData.forEach(invite => {
+        const row = document.createElement("tr");
+        [invite.full_name, invite.email].forEach(value => { const cell = document.createElement("td"); cell.textContent = value || "—"; row.appendChild(cell); });
+        const statusCell = document.createElement("td"), badge = document.createElement("span");
+        badge.className = "staff-invite-status is-" + invite.status; badge.textContent = invite.status.charAt(0).toUpperCase() + invite.status.slice(1);
+        statusCell.appendChild(badge); row.appendChild(statusCell);
+        [formatInviteDate(invite.sent_at), formatInviteDate(invite.expires_at)].forEach(value => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
+        const actionCell = document.createElement("td");
+        if (invite.status === "pending") {
+          const resend = document.createElement("button"); resend.type = "button"; resend.className = "users-row-action"; resend.textContent = "Resend"; resend.dataset.inviteAction = "resend"; resend.dataset.inviteId = invite.id;
+          const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "users-row-action danger"; cancel.textContent = "Cancel"; cancel.dataset.inviteAction = "cancel"; cancel.dataset.inviteId = invite.id;
+          actionCell.append(resend, cancel);
+        } else actionCell.textContent = "—";
+        row.appendChild(actionCell); invitationRows.appendChild(row);
+      });
+    }
+    const pending = invitationData.filter(row => row.status === "pending").length;
+    invitationCount.textContent = pending + " pending · " + invitationData.length + " total";
+  };
+
+  const loadInvitations = async () => {
+    invitationRows.innerHTML = '<tr><td colspan="6">Loading invitations...</td></tr>';
+    const { data, error } = await supabase.functions.invoke("staff-invitations", { body: { action: "list" } });
+    if (error) throw error;
+    invitationData = Array.isArray(data?.invitations) ? data.invitations : [];
+    renderInvitations();
+  };
+
+  inviteForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const name = document.getElementById("staffInviteName").value.trim();
+    const email = document.getElementById("staffInviteEmail").value.trim().toLowerCase();
+    const send = document.getElementById("sendStaffInvite");
+    if (name.length < 2 || !email) { inviteMessage.textContent = "Enter the Staff member's name and email address."; return; }
+    send.disabled = true; send.textContent = "Sending...";
+    inviteMessage.textContent = "Creating the Staff invitation and sending the email...";
+    try {
+      const { data, error } = await supabase.functions.invoke("staff-invitations", {
+        body: { action: "invite", full_name: name, email, redirect_to: window.location.origin + "/staff-setup.html" }
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "The invitation could not be sent.");
+      closeInviteModal();
+      notify("Staff invitation sent to " + email + ".");
+      await loadInvitations();
+    } catch (error) {
+      inviteMessage.textContent = error.message || "Unable to send the Staff invitation.";
+    } finally { send.disabled = false; send.textContent = "Send Invitation"; }
+  });
+
+  invitationRows.addEventListener("click", async event => {
+    const button = event.target.closest("[data-invite-action]");
+    if (!button || button.disabled) return;
+    const action = button.dataset.inviteAction;
+    button.disabled = true; button.textContent = action === "resend" ? "Sending..." : "Cancelling...";
+    try {
+      const { data, error } = await supabase.functions.invoke("staff-invitations", {
+        body: { action, invitation_id: button.dataset.inviteId, redirect_to: window.location.origin + "/staff-setup.html" }
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "The invitation action failed.");
+      notify(data.message || "Invitation updated.");
+      await loadInvitations();
+    } catch (error) { notify(error.message || "Unable to update invitation."); button.disabled = false; button.textContent = action === "resend" ? "Resend" : "Cancel"; }
+  });
+
   searchInput.addEventListener("input", renderRows);
   roleFilter.addEventListener("change", renderRows);
   statusFilter.addEventListener("change", renderRows);
@@ -330,6 +419,11 @@ async function renderOrgAUsersPage() {
     setMessage(directoryRows.length ? "Organization A user directory loaded." : "No Organization A users were found.",
       directoryRows.length ? "success" : "empty");
     renderRows();
+    try { await loadInvitations(); }
+    catch (inviteError) {
+      invitationRows.innerHTML = '<tr><td colspan="6">Unable to load Staff invitations: ' + safeText(inviteError.message || "Please try again.") + '</td></tr>';
+      invitationCount.textContent = "Unavailable";
+    }
   } catch (error) {
     const denied = error?.code === "42501" ||
       /permission denied|not authorized|authentication required|active administrator access/i.test(String(error?.message || ""));
