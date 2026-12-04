@@ -7,7 +7,7 @@ create table if not exists public.staff_invitations (
   invited_by uuid not null references auth.users(id) on delete restrict,
   status text not null default 'pending' check (status in ('pending','accepted','cancelled','expired')),
   sent_at timestamptz,
-  expires_at timestamptz not null default (now() + interval '7 days'),
+  expires_at timestamptz not null default (now() + interval '1 hour'),
   accepted_at timestamptz,
   cancelled_at timestamptz,
   created_at timestamptz not null default now(),
