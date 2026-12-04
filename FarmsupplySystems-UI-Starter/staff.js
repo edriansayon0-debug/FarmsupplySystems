@@ -190,12 +190,30 @@ async function renderStaffSalesHistory() {
     .limit(50);
   if (result.error) throw result.error;
   const sales = result.data || [];
+  let itemsBySale = new Map();
+  if (sales.length) {
+    const itemResult = await supabase.from("pos_sale_items")
+      .select("sale_id,product_name,quantity")
+      .in("sale_id", sales.map(function (sale) { return sale.id; }));
+    if (itemResult.error) throw itemResult.error;
+    itemsBySale = (itemResult.data || []).reduce(function (map, item) {
+      if (!map.has(item.sale_id)) map.set(item.sale_id, []);
+      map.get(item.sale_id).push(item);
+      return map;
+    }, new Map());
+  }
   const rows = sales.map(function (sale) {
-    return "<tr><td><b>" + staffEscape(sale.sale_number || "—") + "</b></td><td>" + staffEscape(staffDate(sale.created_at)) + "</td><td>" + staffEscape(sale.customer_name || "Walk-in Customer") + "</td><td>" + staffEscape(String(sale.payment_method || "—").replace(/_/g, " ").toUpperCase()) + "</td><td>" + staffEscape(staffMoney(sale.total_amount)) + "</td></tr>";
+    const productItems = itemsBySale.get(sale.id) || [];
+    const products = productItems.length
+      ? productItems.map(function (item) {
+          return staffEscape(item.product_name || "Unnamed product") + " × " + Number(item.quantity || 0).toLocaleString("en-PH");
+        }).join("<br>")
+      : "—";
+    return "<tr><td><b>" + staffEscape(sale.sale_number || "—") + "</b></td><td>" + staffEscape(staffDate(sale.created_at)) + "</td><td>" + staffEscape(sale.customer_name || "Walk-in Customer") + "</td><td>" + products + "</td><td>" + staffEscape(String(sale.payment_method || "—").replace(/_/g, " ").toUpperCase()) + "</td><td>" + staffEscape(staffMoney(sale.total_amount)) + "</td></tr>";
   }).join("");
   return "<section class='staff-panel staff-sales-history'><div class='staff-panel-heading'><div><h3>My Sales History</h3><p>Your 50 most recent POS transactions</p></div><span class='staff-readonly-label'>YOUR SALES ONLY</span></div>" +
-    "<div class='staff-table-wrap'><table class='staff-table'><thead><tr><th>Sale Number</th><th>Date &amp; Time</th><th>Customer</th><th>Payment</th><th>Total</th></tr></thead><tbody>" +
-    (rows || "<tr><td colspan='5'>You have no completed POS sales yet.</td></tr>") + "</tbody></table></div></section>";
+    "<div class='staff-table-wrap'><table class='staff-table'><thead><tr><th>Sale Number</th><th>Date &amp; Time</th><th>Customer</th><th>Product(s)</th><th>Payment</th><th>Total</th></tr></thead><tbody>" +
+    (rows || "<tr><td colspan='6'>You have no completed POS sales yet.</td></tr>") + "</tbody></table></div></section>";
 }
 function staffBasketTotal() {
   return Array.from(staffBasket.values()).reduce(function (sum, line) { return sum + Number(line.product.price || 0) * Number(line.quantity || 0); }, 0);
