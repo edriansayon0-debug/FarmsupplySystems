@@ -2242,3 +2242,18 @@
     text-decoration: none;
   }
 }
+
+/* Admin Customer form refinements */
+.app .organization-customer-details-panel .organization-customer-address-input {
+  min-height: 76px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  text-align: center;
+  resize: vertical;
+}
+
+.app #orgCustomerEmail[aria-invalid="true"] {
+  border-color: #c65a50;
+  box-shadow: 0 0 0 2px rgba(198, 90, 80, 0.12);
+}
+
