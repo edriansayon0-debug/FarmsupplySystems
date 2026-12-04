@@ -2346,3 +2346,38 @@
 .staff-settings-organization{grid-column:1/-1}.staff-readonly-label{background:#f0f2ed;color:#738071;border-radius:99px;padding:5px 9px;font-size:9px;font-weight:700;letter-spacing:.5px}.staff-settings-org-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.staff-settings-org-grid small,.staff-settings-org-grid b{display:block}.staff-settings-org-grid small{font-size:10px;color:#849084;margin-bottom:6px}.staff-settings-org-grid b{font-size:12px;color:#344238;overflow-wrap:anywhere}.staff-settings-org-grid p{font-size:11px;color:#667568;line-height:1.5;margin:0}.staff-settings-org-grid .wide{grid-column:1/-1}
 .staff-profile-menu{position:relative;flex:0 0 auto}.staff-profile-trigger{display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:5px 7px;border-radius:9px;color:#263d2d;cursor:pointer;text-align:left}.staff-profile-trigger:hover,.staff-profile-trigger[aria-expanded="true"]{background:#f2f5f0}.staff-profile-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#e3efe5;color:#1b4332;font-size:11px;font-weight:700}.staff-profile-copy b,.staff-profile-copy small{display:block;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.staff-profile-copy b{font-size:11px;color:#263d2d}.staff-profile-copy small{font-size:9px;color:#7b857b;margin-top:3px}.staff-profile-dropdown{position:absolute;right:0;top:calc(100% + 7px);z-index:100;min-width:160px;padding:6px;background:#fff;border:1px solid #e2e8df;border-radius:9px;box-shadow:0 10px 28px rgba(25,48,32,.14)}.staff-profile-dropdown[hidden]{display:none}.staff-profile-dropdown button{display:block;width:100%;padding:10px;border:0;border-radius:6px;background:transparent;text-align:left;color:#344238;font:500 12px 'DM Sans',sans-serif;cursor:pointer}.staff-profile-dropdown button:hover{background:#edf4ed;color:#1b4332}
 @media(max-width:680px){.staff-settings-grid{grid-template-columns:1fr}.staff-settings-organization{grid-column:auto}.staff-settings-org-grid{grid-template-columns:1fr 1fr}.staff-profile-copy{display:none}.staff-profile-trigger{gap:6px;padding:4px}.staff-topbar{gap:8px}}
+
+
+/* Admin Staff invitation management */
+.users-page-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.users-invite-trigger{white-space:nowrap;min-height:40px}
+.users-invitations-card{margin-top:16px;padding:18px;min-width:0}
+.users-invitations-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.users-invitations-heading h3{margin:0;color:#263d2d;font:600 16px Outfit,sans-serif}
+.users-invitations-heading p{margin:5px 0 0;color:#7a857a;font-size:11px;line-height:1.5}
+.users-invitations-count{font-size:10px;font-weight:700;color:#53705d;background:#edf4ed;border-radius:99px;padding:6px 9px;white-space:nowrap}
+.staff-invite-status{display:inline-flex;padding:5px 8px;border-radius:99px;font-size:9px;font-weight:700;text-transform:capitalize;background:#eef1ed;color:#68756a}
+.staff-invite-status.is-pending{background:#fff4d9;color:#91671b}
+.staff-invite-status.is-accepted{background:#e6f3e9;color:#287447}
+.staff-invite-status.is-expired{background:#fbe9e7;color:#a44239}
+.staff-invite-status.is-cancelled{background:#eef0ef;color:#6d7770}
+.users-row-action{border:0;background:transparent;color:#2d6a4f;font:600 10px 'DM Sans',sans-serif;padding:5px 7px;cursor:pointer}
+.users-row-action.danger{color:#a8433b}
+.users-row-action:disabled{opacity:.5;cursor:wait}
+.staff-invite-modal{position:fixed;inset:0;z-index:1200;background:rgba(17,35,25,.46);display:grid;place-items:center;padding:18px}
+.staff-invite-modal[hidden]{display:none}
+.staff-invite-dialog{width:min(100%,480px);max-height:min(90vh,720px);overflow:auto;background:#fff;border:1px solid #e3e8e0;border-radius:14px;padding:22px;box-shadow:0 22px 70px rgba(17,35,25,.22)}
+.staff-invite-dialog-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
+.staff-invite-dialog-heading h3{margin:0;color:#1b4332;font:600 20px Outfit,sans-serif}
+.staff-invite-dialog-heading p{margin:5px 0 0;color:#7b867c;font-size:11px}
+.staff-invite-close{width:30px;height:30px;border:0;border-radius:7px;background:#f2f5f1;color:#506253;font-size:21px;cursor:pointer}
+#staffInviteForm{display:grid;gap:13px}
+#staffInviteForm label{display:grid;gap:6px;color:#526257;font-size:11px;font-weight:700}
+#staffInviteForm input{width:100%;box-sizing:border-box;min-height:41px;border:1px solid #e0e5dc;border-radius:7px;padding:9px 11px;color:#26372c;font:12px 'DM Sans',sans-serif}
+#staffInviteForm input:focus{outline:2px solid #c4dcc9;border-color:#39765a}
+#staffInviteForm input[readonly]{background:#f5f7f3;color:#66756a}
+.staff-invite-note{margin:0;padding:11px;border-radius:8px;background:#f3f6f1;color:#637166;font-size:10px;line-height:1.55}
+.staff-invite-message{min-height:16px;margin:0;color:#a33b32;font-size:11px;line-height:1.45}
+.staff-invite-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:4px}
+.staff-invite-actions button{min-height:38px}
+@media(max-width:700px){.users-page-heading{align-items:flex-start;flex-direction:column}.users-invite-trigger{width:100%}.users-invitations-heading{align-items:flex-start;flex-direction:column}.staff-invite-dialog{padding:18px}.staff-invite-actions{flex-direction:column-reverse}.staff-invite-actions button{width:100%}}
