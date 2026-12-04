@@ -4167,6 +4167,9 @@ function syncAdminPageFromLocation(force = false) {
 
 window.addEventListener("hashchange", () => syncAdminPageFromLocation());
 window.addEventListener("popstate", () => syncAdminPageFromLocation());
+window.addEventListener("stpb:admin-ready", () => {
+  if (activeAdminPage === "dashboard" && !window.__stpbStaffMode) initializeDashboard();
+});
 
 // Restore the requested page on direct links and after a manual browser reload.
 syncAdminPageFromLocation(true);
