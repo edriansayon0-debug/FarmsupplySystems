@@ -131,3 +131,5 @@
 2026-12-04 — Finalized responsive styling for the Admin Staff invitation controls in `FarmsupplySystems-UI-Starter/styles.css`; Preview build `dpl_3xxL9f1aXprDYsWtbiLrj8GfZG7z` reached READY on the review branch.
 
 2026-12-04 — Aligned Staff invitation expiry with Supabase Auth's default one-hour email-token lifetime and added resend/reinvite handling for pending, expired, and cancelled invitations; updated `staff-invitations/index.ts`, `app.js`, and the expiry migration.
+
+2026-12-05 — Added a Staff-only “My Sales History” section beneath Sales / POS, listing up to 50 recent transactions with sale number, date/time, customer, payment method, and total; both the history query and Staff Dashboard POS summary explicitly filter by the signed-in Staff user’s `created_by` ID. Updated `FarmsupplySystems-UI-Starter/staff.js`; commit `455420ceb0d83a56f095ab7c393be45cfe2c1a30`. Review branch only; no database, Customer Portal, main, or Production changes. Browser/Preview verification pending.
