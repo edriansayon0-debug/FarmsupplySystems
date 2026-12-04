@@ -1331,12 +1331,14 @@ async function renderReportsPage() {
   const topProducts = Object.values(reportProductSales)
     .sort((a, b) => b.revenue - a.revenue)
     .slice(0, 15);
-  document.getElementById("reportProductRows").innerHTML = topProducts.length
-    ? topProducts.map(product =>
-        "<tr><td>" + safeText(product.name) + "</td><td>" +
-        safeText(product.sku) + "</td><td>" + product.quantity.toLocaleString("en-PH") +
-        "</td><td>" + safeText(money(product.revenue)) + "</td></tr>").join("")
-    : "<tr><td colspan='4'>No paid product sales in the selected period.</td></tr>";
+  document.getElementById("reportProductRows").innerHTML = soldItemsUnavailable
+    ? "<tr><td colspan='4'>Product sales details could not be loaded.</td></tr>"
+    : topProducts.length
+      ? topProducts.map(product =>
+          "<tr><td>" + safeText(product.name) + "</td><td>" +
+          safeText(product.sku) + "</td><td>" + product.quantity.toLocaleString("en-PH") +
+          "</td><td>" + safeText(money(product.revenue)) + "</td></tr>").join("")
+      : "<tr><td colspan='4'>No paid product sales in the selected period.</td></tr>";
     }
     const customerSummary = {};
     orders.forEach(order => {
