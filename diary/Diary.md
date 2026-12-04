@@ -129,3 +129,5 @@
 2026-12-04 — Added Organization A Staff invitation management on the review branch: Admin → Users invite form and invitation status/actions, TEST-only `staff_invitations` table with RLS, `staff-invitations` Edge Function (JWT-verified admin actions and invitee acceptance), Staff password setup page, and active-membership gating for Staff login; added migration files and updated `app.js`, `auth.js`, `styles.css`, `staff-setup.html`, `staff-setup.js`, and `supabase/functions/staff-invitations/index.ts`. TEST schema and Edge Function deployed; email delivery and end-to-end invitation acceptance still require browser/SMTP/redirect-allowlist verification.
 
 2026-12-04 — Finalized responsive styling for the Admin Staff invitation controls in `FarmsupplySystems-UI-Starter/styles.css`; Preview build `dpl_3xxL9f1aXprDYsWtbiLrj8GfZG7z` reached READY on the review branch.
+
+2026-12-04 — Aligned Staff invitation expiry with Supabase Auth's default one-hour email-token lifetime and added resend/reinvite handling for pending, expired, and cancelled invitations; updated `staff-invitations/index.ts`, `app.js`, and the expiry migration.
