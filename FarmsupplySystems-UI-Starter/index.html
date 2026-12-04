@@ -236,6 +236,7 @@
       <button type="button" class="staff-nav-item" data-staff-page="orders"><span>☷</span>Customer Orders</button>
       <button type="button" class="staff-nav-item" data-staff-page="inventory"><span>▤</span>Inventory</button>
       <button type="button" class="staff-nav-item" data-staff-page="customers"><span>♙</span>Customers</button>
+      <button type="button" class="staff-nav-item" data-staff-page="settings"><span>⚙</span>Settings</button>
     </nav>
     <div class="staff-user">
       <span class="staff-avatar" id="staffAvatar">ST</span>
@@ -247,7 +248,7 @@
   <main class="staff-main">
     <header class="staff-topbar">
       <div class="staff-heading"><button type="button" id="staffMenu" aria-label="Open staff navigation">☰</button><div><small>FARM SUPPLIES &amp; EQUIPMENT · ORGANIZATION A</small><h1 id="staffPageTitle">Staff Dashboard</h1></div></div>
-      <span class="staff-role-chip">Staff</span>
+      <div class="staff-profile-menu" id="staffProfileMenu"><button type="button" class="staff-profile-trigger" id="staffProfileTrigger" aria-haspopup="true" aria-expanded="false"><span class="staff-profile-avatar" id="staffProfileAvatar">ST</span><span class="staff-profile-copy"><b class="staff-profile-name">Staff</b><small>Organization A · Staff</small></span><span aria-hidden="true">⌄</span></button><div class="staff-profile-dropdown" id="staffProfileDropdown" hidden><button type="button" id="staffProfileSettings">Settings</button><button type="button" id="staffProfileSignOut">Sign Out</button></div></div>
     </header>
     <section class="staff-content" id="staffContent"><div class="staff-loading">Loading your workspace...</div></section>
   </main>
