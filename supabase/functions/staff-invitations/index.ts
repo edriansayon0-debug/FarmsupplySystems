@@ -98,6 +98,7 @@ async function assertAdmin(userId: string, admin: ReturnType<typeof createClient
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return response({ error: "Method not allowed." }, 405);
+  let stage = "request_validation";
   try {
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SERVICE_ROLE_KEY) {
       throw new Error("The Staff invitation service is not fully configured.");
@@ -108,6 +109,7 @@ Deno.serve(async (req: Request) => {
     const caller = await getAuthenticatedUser(req);
     const body = await req.json();
     const action = cleanText(body?.action, 24);
+    stage = action || "unknown_action";
     if (action !== "accept") await assertAdmin(caller.id, admin);
 
     if (action === "list") {
@@ -132,12 +134,14 @@ Deno.serve(async (req: Request) => {
         .select("id").eq("organization_id", ORG_ID).eq("email", email).eq("status", "pending").maybeSingle();
       if (pendingError) throw pendingError;
       if (existingPending) throw new Error("A pending Staff invitation already exists for this email. Use Resend or Cancel.");
+      stage = "create_invitation_record";
       const { data: invitation, error: insertError } = await admin.from("staff_invitations").insert({
         organization_id: ORG_ID, email, full_name: fullName, invited_by: caller.id,
         status: "pending", expires_at: new Date(Date.now() + INVITE_HOURS * 3600000).toISOString(),
       }).select("id").single();
       if (insertError) throw insertError;
 
+      stage = "send_auth_invitation_email";
       const { data: inviteResult, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
         redirectTo,
         data: { full_name: fullName, account_type: "staff_invite", organization_id: ORG_ID },
@@ -147,6 +151,7 @@ Deno.serve(async (req: Request) => {
         throw new Error(inviteError?.message || "Supabase did not create the invited account.");
       }
       const invitedUserId = inviteResult.user.id;
+      stage = "link_staff_profile";
       const { error: profileError } = await admin.from("profiles").upsert({
         id: invitedUserId, full_name: fullName, role: "staff", is_active: false,
       }, { onConflict: "id" });
@@ -158,6 +163,7 @@ Deno.serve(async (req: Request) => {
         await admin.from("staff_invitations").delete().eq("id", invitation.id);
         throw new Error("The invitation could not be linked to the Staff profile. No invitation was retained.");
       }
+      stage = "finalize_invitation_record";
       const { error: updateError } = await admin.from("staff_invitations").update({
         auth_user_id: invitedUserId, sent_at: new Date().toISOString(), updated_at: new Date().toISOString(),
       }).eq("id", invitation.id);
@@ -249,7 +255,15 @@ Deno.serve(async (req: Request) => {
     return response({ error: "Unknown invitation action." }, 400);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unexpected invitation service error.";
+    const details = error && typeof error === "object" ? error as Record<string, unknown> : {};
+    console.error("staff-invitations failed", {
+      stage,
+      message,
+      code: details.code ?? null,
+      status: details.status ?? null,
+      hint: details.hint ?? null,
+    });
     const status = /Authentication required|session is invalid|Only an active/i.test(message) ? 403 : 400;
-    return response({ error: message }, status);
+    return response({ error: message, stage }, status);
   }
 });
