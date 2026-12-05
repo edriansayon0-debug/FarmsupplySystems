@@ -867,6 +867,11 @@ function customerOrderStatusLabel(status) {
   return labels[key] || key.replace(/[_-]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
 }
 
+function customerPaymentMethodLabel(method) {
+  const labels = { cash_on_delivery: "Cash on Delivery", pay_upon_pickup: "Pay upon Pickup", gcash_demo: "GCash (Demo)", maya_demo: "Maya (Demo)", bank_transfer_demo: "Bank Transfer (Demo)" };
+  return labels[method] || String(method || "Not recorded").replace(/[_-]+/g, " ");
+}
+
 function customerPaymentStatusLabel(status) {
   const labels = {
     pending: "Pending",
@@ -979,6 +984,7 @@ async function loadCustomerOrderHistory() {
         order_number,
         fulfillment_method,
         payment_method,
+        payment_reference,
         subtotal,
         total_amount,
         order_status,
@@ -1060,13 +1066,14 @@ async function loadCustomerOrderHistory() {
         ),
         createCustomerOrderMeta(
           "Payment",
-          order.payment_method === "pay_upon_pickup" ? "Pay upon Pickup" : "Cash on Delivery"
+          customerPaymentMethodLabel(order.payment_method)
         ),
         createCustomerOrderMeta(
           "Payment Status",
           customerPaymentStatusLabel(order.payment_status)
         )
       );
+      if (order.payment_reference) metadata.append(createCustomerOrderMeta("Payment Reference", order.payment_reference));
 
       const itemsSection = document.createElement("div");
       itemsSection.className = "customer-order-items-section";
@@ -1895,11 +1902,14 @@ function createCartElements() {
         </select>
 
         <label for="checkoutPayment">Payment method</label>
-        <input id="checkoutPayment" class="checkout-input"
-          value="Cash on Delivery" readonly aria-readonly="true">
-        <p class="checkout-field-note" id="checkoutPaymentNote">
-          Payment will be collected when your order is delivered.
-        </p>
+        <select id="checkoutPayment" class="checkout-input">
+          <option value="cash_on_delivery">Cash on Delivery</option>
+          <option value="pay_upon_pickup">Pay upon Pickup</option>
+          <option value="gcash_demo">GCash (Demo)</option>
+          <option value="maya_demo">Maya (Demo)</option>
+          <option value="bank_transfer_demo">Bank Transfer (Demo)</option>
+        </select>
+        <p class="checkout-field-note" id="checkoutPaymentNote">Payment will be collected when your order is delivered.</p>
 
         <div class="checkout-address-group">
           <label id="checkoutAddressLabel" for="checkoutAddress">Delivery address</label>
@@ -1941,6 +1951,8 @@ function createCartElements() {
     .addEventListener("click", submitCustomerOrder);
 
   document.getElementById("checkoutFulfillment")
+    .addEventListener("change", updateCheckoutFields);
+  document.getElementById("checkoutPayment")
     .addEventListener("change", updateCheckoutFields);
 
   modal.addEventListener("click", (event) => {
@@ -2190,6 +2202,7 @@ function openCheckout() {
   renderCheckoutSummary();
   document.getElementById("checkoutMessage").textContent = "";
   document.getElementById("checkoutFulfillment").value = "delivery";
+  document.getElementById("checkoutPayment").value = "cash_on_delivery";
   document.getElementById("checkoutAddress").value =
     currentCustomer?.delivery_address || "";
   document.getElementById("checkoutNotes").value = "";
@@ -2208,35 +2221,32 @@ function closeCheckout() {
 }
 
 function updateCheckoutFields() {
-  const fulfillment =
-    document.getElementById("checkoutFulfillment").value;
-
+  const fulfillment = document.getElementById("checkoutFulfillment").value;
   const address = document.getElementById("checkoutAddress");
   const label = document.getElementById("checkoutAddressLabel");
   const payment = document.getElementById("checkoutPayment");
-
   const addressGroup = document.querySelector(".checkout-address-group");
   const paymentNote = document.getElementById("checkoutPaymentNote");
-
   if (fulfillment === "pickup") {
     if (addressGroup) addressGroup.style.display = "none";
-    label.style.display = "none";
-    address.style.display = "none";
-    address.required = false;
-    payment.value = "Pay upon Pickup";
-    if (paymentNote) {
-      paymentNote.textContent = "Payment will be collected when you pick up your order.";
-    }
+    label.style.display = "none"; address.style.display = "none"; address.required = false;
+    if (payment.value === "cash_on_delivery") payment.value = "pay_upon_pickup";
   } else {
     if (addressGroup) addressGroup.style.display = "block";
-    label.style.display = "block";
-    address.style.display = "block";
-    address.required = true;
-    payment.value = "Cash on Delivery";
-    if (paymentNote) {
-      paymentNote.textContent = "Payment will be collected when your order is delivered.";
-    }
+    label.style.display = "block"; address.style.display = "block"; address.required = true;
+    if (payment.value === "pay_upon_pickup") payment.value = "cash_on_delivery";
   }
+  Array.from(payment.options).forEach(option => {
+    option.disabled = (option.value === "cash_on_delivery" && fulfillment !== "delivery") || (option.value === "pay_upon_pickup" && fulfillment !== "pickup");
+  });
+  const notes = {
+    cash_on_delivery: "Payment will be collected when your order is delivered.",
+    pay_upon_pickup: "Payment will be collected when you pick up your order.",
+    gcash_demo: "Demo only. No money will be transferred. An administrator will record this payment as Paid or Failed.",
+    maya_demo: "Demo only. No money will be transferred. An administrator will record this payment as Paid or Failed.",
+    bank_transfer_demo: "Demo only. No money will be transferred. An administrator will record this payment as Paid or Failed."
+  };
+  if (paymentNote) paymentNote.textContent = notes[payment.value] || "Choose how you want to pay.";
 }
 
 async function submitCustomerOrder() {
@@ -2254,10 +2264,7 @@ async function submitCustomerOrder() {
   const notes =
     document.getElementById("checkoutNotes").value.trim();
 
- const paymentMethod =
-  fulfillment === "pickup"
-    ? "pay_upon_pickup"
-    : "cash_on_delivery";
+  const paymentMethod = document.getElementById("checkoutPayment").value;
 
   if (fulfillment === "delivery" && !address) {
     message.textContent = "Please enter your delivery address.";
@@ -2294,11 +2301,21 @@ async function submitCustomerOrder() {
     renderCart();
     closeCheckout();
 
-    alert(
-      "Your order was successfully placed. Reference: " +
-      (typeof data === "string" ? data : JSON.stringify(data)) +
-      ". Payment status: Unpaid."
-    );
+    let paymentInfo = null;
+    try {
+      const { data: savedPayment } = await supabase.from("customer_orders")
+        .select("order_number, payment_reference, payment_status").eq("id", data).maybeSingle();
+      paymentInfo = savedPayment;
+    } catch (lookupError) {
+      console.warn("Order was placed, but payment details could not be reloaded:", lookupError);
+    }
+    const orderReference = paymentInfo?.order_number || (typeof data === "string" ? data : JSON.stringify(data));
+    const paymentReference = paymentInfo?.payment_reference;
+    const paymentStatus = paymentInfo?.payment_status === "pending" ? "Pending" : "Unpaid";
+    alert("Your order was successfully placed. Order: " + orderReference +
+      (paymentReference ? "\nPayment reference: " + paymentReference : "") +
+      "\nPayment status: " + paymentStatus +
+      (paymentReference ? "\nDemo only — no money was transferred." : ""));
 
    await loadCustomerProducts();
 await loadCustomerOrderHistory();
