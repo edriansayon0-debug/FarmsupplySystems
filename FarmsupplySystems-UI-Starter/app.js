@@ -1282,7 +1282,7 @@ document.getElementById("menu").onclick = () => {
 
 async function renderReportsPage() {
   content.innerHTML =
-    "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Business Intelligence &amp; Product Sales</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p><p class='sales-scope-note' role='note'>Sales figures on this page cover online orders only. POS sales are excluded in this version.</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
+    "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Business Intelligence &amp; Product Sales</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p><p class='sales-scope-note' role='note'>Sales figures combine paid online orders and completed POS sales.</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
     "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Insights</button></nav>" +
     "<section class='grid reports-kpis' style='grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px'>" +
       "<article class='card stat'><div>Paid Sales <span class='ico green'>₱</span></div><strong id='reportPaidSales'>Loading...</strong><small>Paid, non-cancelled orders</small></article>" +
@@ -1319,16 +1319,30 @@ async function renderReportsPage() {
         .select("auth_user_id, full_name, business_name")
         .eq("organization_id", ORG_ID),
       supabase.from("customer_profiles")
-        .select("id, full_name")
+        .select("id, full_name"),
+      fetchDashboardPOSSales(start)
     ]);
     if (results[2].error) throw results[2].error;
     if (results[3].error) throw results[3].error;
     if (results[4].error) throw results[4].error;
     const customerDataForReport = results[3].data || [];
     const profileDataForReport = results[4].data || [];
+    const posSalesForReport = results[5] || [];
     lowStockThreshold = Number(results[2].data?.low_stock_threshold ?? lowStockThreshold);
     const products = results[0] || [];
-    const orders = results[1] || [];
+    const onlineOrders = results[1] || [];
+    const posOrders = posSalesForReport.map(sale => ({
+      id: "pos:" + sale.id,
+      order_number: sale.sale_number,
+      customer_id: sale.customer_id,
+      customer_name: sale.customer_name,
+      total_amount: sale.total_amount,
+      order_status: "completed",
+      payment_status: "paid",
+      created_at: sale.created_at,
+      source: "pos"
+    }));
+    const orders = onlineOrders.concat(posOrders);
     const paid = orders.filter(order =>
       order.payment_status === "paid" &&
       !["cancelled", "rejected"].includes(order.order_status)
@@ -1336,16 +1350,32 @@ async function renderReportsPage() {
     let soldItems = [];
     let soldItemsUnavailable = false;
     if (paid.length) {
-      const { data, error: soldItemsError } = await supabase
-        .from("customer_order_items")
-        .select("order_id, product_id, product_name, quantity, subtotal")
-        .in("order_id", paid.map(order => order.id))
-        .limit(10000);
-      if (soldItemsError) {
-        console.warn("Top performer report could not load order items:", soldItemsError);
+      const onlinePaidIds = paid.filter(order => order.source !== "pos").map(order => order.id);
+      const [onlineItemsResult, posItemsResult] = await Promise.all([
+        onlinePaidIds.length
+          ? supabase.from("customer_order_items")
+              .select("order_id, product_id, product_name, quantity, subtotal")
+              .in("order_id", onlinePaidIds).limit(10000)
+          : Promise.resolve({ data: [], error: null }),
+        posSalesForReport.length
+          ? supabase.from("pos_sale_items")
+              .select("sale_id, product_id, product_name, quantity, line_total")
+              .in("sale_id", posSalesForReport.map(sale => sale.id)).limit(10000)
+          : Promise.resolve({ data: [], error: null })
+      ]);
+      if (onlineItemsResult.error || posItemsResult.error) {
+        console.warn("Top performer report could not load all order/POS items:", onlineItemsResult.error || posItemsResult.error);
         soldItemsUnavailable = true;
       } else {
-        soldItems = data || [];
+        soldItems = (onlineItemsResult.data || []).concat(
+          (posItemsResult.data || []).map(item => ({
+            order_id: "pos:" + item.sale_id,
+            product_id: item.product_id,
+            product_name: item.product_name,
+            quantity: item.quantity,
+            subtotal: item.line_total
+          }))
+        );
       }
     }
 
@@ -1470,6 +1500,10 @@ async function renderReportsPage() {
       });
       (profileDataForReport || []).forEach(profile => {
         if (!customerNames.has(profile.id)) customerNames.set(profile.id, profile.full_name || "Registered customer");
+      });
+      (posSalesForReport || []).forEach(sale => {
+        if (sale.customer_id && sale.customer_name && !customerNames.has(sale.customer_id))
+          customerNames.set(sale.customer_id, sale.customer_name);
       });
       periodOrders.forEach(order => {
         const id = order.customer_id || "Unknown";
