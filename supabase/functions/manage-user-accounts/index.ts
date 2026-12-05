@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
           name: profile.full_name || "Unnamed user",
           email: authUser.email || "",
           role: membership.role,
-          status: membership.status,
+          status: membership.status === "active" && profile.is_active === true ? "active" : "inactive",
         }];
       });
       const customerAccounts = (customers || []).map(customer => ({
