@@ -216,7 +216,9 @@ function statusText(status) {
     rejected: "Rejected",
     cancelled: "Cancelled",
     unpaid: "Unpaid",
+    pending: "Pending",
     paid: "Paid",
+    failed: "Failed",
   };
 
   return names[status] || status || "—";
@@ -2051,6 +2053,7 @@ async function loadCustomerAndOrderData() {
   order_status,
   fulfillment_method,
   payment_method,
+  payment_reference,
   delivery_address,
   customer_notes
 `)
@@ -2638,8 +2641,17 @@ function addPhilippineCalendarDay(dateValue) {
 }
 
 function isUnpaidOrder(order) {
-  return order.payment_status === "unpaid" &&
+  return ["unpaid", "pending"].includes(order.payment_status) &&
     !["cancelled", "rejected"].includes(order.order_status);
+}
+
+function orderPaymentMethodLabel(method) {
+  const labels = { cash_on_delivery: "Cash on Delivery", pay_upon_pickup: "Pay upon Pickup", gcash_demo: "GCash (Demo)", maya_demo: "Maya (Demo)", bank_transfer_demo: "Bank Transfer (Demo)", cash: "Cash", gcash: "GCash", bank_transfer: "Bank Transfer" };
+  return labels[method] || String(method || "Not recorded").replace(/[_-]+/g, " ");
+}
+
+function isDemoPaymentMethod(method) {
+  return ["gcash_demo", "maya_demo", "bank_transfer_demo"].includes(method);
 }
 
 function getOrderManagementFilteredOrders() {
@@ -2655,7 +2667,8 @@ function getOrderManagementFilteredOrders() {
     const matchesStatus = orderManagementFilters.status === "all" || order.order_status === orderManagementFilters.status;
     const matchesPayment = orderManagementFilters.payment === "all" ||
       (orderManagementFilters.payment === "unpaid" && isUnpaidOrder(order)) ||
-      (orderManagementFilters.payment === "paid" && order.payment_status === "paid");
+      (orderManagementFilters.payment === "paid" && order.payment_status === "paid") ||
+      (orderManagementFilters.payment === "failed" && order.payment_status === "failed");
     const matchesFulfillment = orderManagementFilters.fulfillment === "all" || order.fulfillment_method === orderManagementFilters.fulfillment;
     const created = new Date(order.created_at).getTime();
     const matchesFrom = startMs === null || (Number.isFinite(created) && created >= startMs);
@@ -2699,7 +2712,7 @@ function renderOrderManagement(options = {}) {
           <select id="orderStatusFilter" aria-label="Filter order status">
             <option value="all">All order statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="processing">Processing</option><option value="ready_for_pickup">Ready for Pickup</option><option value="out_for_delivery">Out for Delivery</option><option value="completed">Completed</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option>
           </select>
-          <select id="orderPaymentFilter" aria-label="Filter payment status"><option value="all">All payment statuses</option><option value="unpaid">Unpaid (excluding cancelled/rejected)</option><option value="paid">Paid</option></select>
+          <select id="orderPaymentFilter" aria-label="Filter payment status"><option value="all">All payment statuses</option><option value="unpaid">Pending / Unpaid (excluding cancelled/rejected)</option><option value="failed">Failed</option><option value="paid">Paid</option></select>
           <select id="orderFulfillmentFilter" aria-label="Filter fulfillment"><option value="all">All fulfillment methods</option><option value="delivery">Delivery</option><option value="pickup">Pickup</option><option value="in_store">In-store</option></select>
           <label style="font-size:10px;color:#66758a">From (Philippine date)<input id="orderDateFrom" type="date" aria-label="Start date" style="display:block;width:100%;margin-top:4px"></label>
           <label style="font-size:10px;color:#66758a">To (Philippine date)<input id="orderDateTo" type="date" aria-label="End date" style="display:block;width:100%;margin-top:4px"></label>
@@ -2979,12 +2992,9 @@ async function renderOrderDetails() {
       ${order.fulfillment_method === "pickup" ? "Pickup" : "Delivery"}
     </p>
 
-    <p style="font-size:11px">
-      <b>Payment:</b>
-      ${order.payment_method === "pay_upon_pickup"
-        ? "Pay upon Pickup"
-        : "Cash on Delivery"}
-    </p>
+    <p style="font-size:11px"><b>Payment method:</b> ${safeText(orderPaymentMethodLabel(order.payment_method))}</p>
+    <p style="font-size:11px"><b>Payment amount:</b> ${money(order.total_amount)}</p>
+    <p style="font-size:11px"><b>Payment reference:</b> ${safeText(order.payment_reference || "Not applicable")}</p>
 
     ${
       order.delivery_address
@@ -3060,16 +3070,11 @@ async function renderOrderDetails() {
     }
 
     ${
-      order.payment_status === "unpaid" &&
+      ["unpaid", "pending", "failed"].includes(order.payment_status) &&
       !["rejected", "cancelled"].includes(order.order_status)
         ? `
-          <button
-            class="outline full"
-            id="markOrderPaid"
-            style="margin-top:10px"
-          >
-            Mark as Paid (cash received)
-          </button>
+          <button class="outline full" id="markOrderPaid" style="margin-top:10px">Mark as Paid</button>
+          ${isDemoPaymentMethod(order.payment_method) && order.payment_status === "pending" ? '<button class="outline full" id="markOrderFailed" style="margin-top:8px">Mark as Failed</button>' : ""}
         `
         : ""
     }
@@ -3133,12 +3138,22 @@ async function renderOrderDetails() {
     paidButton.onclick = async () => {
       if (orderUpdateInProgress) return;
       const confirmed = confirm(
-        "Confirm that cash has been received for this order?"
+        isDemoPaymentMethod(order.payment_method)
+          ? "Record this simulated payment as Paid? No money will be transferred."
+          : "Confirm that cash has been received for this order?"
       );
 
       if (!confirmed) return;
 
       await updateOrder(order, order.order_status, "paid");
+    };
+  }
+  const failedButton = document.getElementById("markOrderFailed");
+  if (failedButton) {
+    failedButton.onclick = async () => {
+      if (orderUpdateInProgress) return;
+      if (!confirm("Record this simulated payment as Failed? No money will be transferred.")) return;
+      await updateOrder(order, order.order_status, "failed");
     };
   }
 }
@@ -3169,8 +3184,10 @@ async function updateOrder(order, newStatus, newPaymentStatus) {
   orderUpdateInProgress = true;
   const saveButton = document.getElementById("saveOrderStatus");
   const paidButton = document.getElementById("markOrderPaid");
+  const failedButton = document.getElementById("markOrderFailed");
   if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Saving..."; }
   if (paidButton) { paidButton.disabled = true; paidButton.textContent = "Updating payment..."; }
+  if (failedButton) { failedButton.disabled = true; failedButton.textContent = "Updating payment..."; }
   let updateSaved = false;
   try {
     const { error } = await supabase.rpc("admin_update_customer_order", {
@@ -3199,8 +3216,10 @@ async function updateOrder(order, newStatus, newPaymentStatus) {
     orderUpdateInProgress = false;
     const currentSave = document.getElementById("saveOrderStatus");
     const currentPaid = document.getElementById("markOrderPaid");
+    const currentFailed = document.getElementById("markOrderFailed");
     if (currentSave) { currentSave.disabled = false; currentSave.textContent = "Save Order Status"; }
-    if (currentPaid) { currentPaid.disabled = false; currentPaid.textContent = "Mark as Paid (cash received)"; }
+    if (currentPaid) { currentPaid.disabled = false; currentPaid.textContent = "Mark as Paid"; }
+    if (currentFailed) { currentFailed.disabled = false; currentFailed.textContent = "Mark as Failed"; }
   }
 }
 
@@ -3473,7 +3492,7 @@ async function fetchOrganizationCustomers() {
       fetchAllOrganizationRows("customer_orders", `
         id, order_number, created_at, customer_id, total_amount,
         payment_status, order_status, fulfillment_method, payment_method,
-        delivery_address, customer_notes
+        payment_reference, delivery_address, customer_notes
       `),
       fetchAllOrganizationRows("pos_sales", `
         id, organization_id, sale_number, customer_id, customer_name,
