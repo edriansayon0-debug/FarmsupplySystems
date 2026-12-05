@@ -2,6 +2,25 @@
 -- A private SECURITY DEFINER function returns only the approved active-customer fields
 -- after verifying the caller is an active Staff member of the row's organization.
 
+CREATE OR REPLACE FUNCTION private.is_org_staff_of(target_organization_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select (select auth.uid()) is not null and exists (
+    select 1 from public.profiles p
+    join public.organization_memberships om on om.user_id=p.id
+    join public.organizations o on o.id=om.organization_id
+    where p.id=(select auth.uid()) and p.role='staff' and p.is_active=true
+      and om.organization_id=target_organization_id and om.role='staff'
+      and om.status='active' and o.is_active=true
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION private.is_org_staff_of(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.is_org_staff_of(uuid) TO authenticated;
+
 CREATE OR REPLACE FUNCTION private.staff_customer_directory_rows()
 RETURNS TABLE (
   id uuid,

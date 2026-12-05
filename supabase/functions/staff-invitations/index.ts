@@ -2,6 +2,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const TEST_PROJECT_URL = "https://oikteknabksrnzlqvcsj.supabase.co";
+const PRODUCTION_PROJECT_URL = "https://honvalvhndzulxsdhrmq.supabase.co";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ORG_ID = "4e762e56-2d6c-468d-a50b-6c009e700064";
@@ -29,13 +31,38 @@ function validEmail(value: string) {
 }
 
 function allowedRedirect(value: unknown) {
-  const url = new URL(String(value || ""));
-  const host = url.hostname.toLowerCase();
-  const allowed = host.endsWith("-edriansayon0-debug.vercel.app") &&
-    host.startsWith("farmsupplysystems-");
-  if (url.protocol !== "https:" || !allowed || url.username || url.password) {
-    throw new Error("Staff invitation redirect URL is not an approved TEST Preview address.");
+  let url: URL;
+  try {
+    url = new URL(String(value || ""));
+  } catch {
+    throw new Error("Staff invitation redirect URL is invalid.");
   }
+
+  const host = url.hostname.toLowerCase();
+  const isTestProject = SUPABASE_URL === TEST_PROJECT_URL;
+  const isProductionProject = SUPABASE_URL === PRODUCTION_PROJECT_URL;
+  const isTestPreview =
+    /^farmsupplysystems-[a-z0-9-]+-edriansayon0-debug\\.vercel\\.app$/.test(host);
+  const productionHosts = new Set([
+    "farmsupplysystems.vercel.app",
+    "stpb-farm-supplies-equipment.vercel.app",
+    "farmsupplysystems-edriansayon0-debug.vercel.app",
+    "farmsupplysystems-git-main-edriansayon0-debug.vercel.app",
+  ]);
+  const allowed =
+    (isTestProject && isTestPreview) ||
+    (isProductionProject && productionHosts.has(host));
+
+  if (
+    url.protocol !== "https:" ||
+    !allowed ||
+    url.username ||
+    url.password ||
+    url.port
+  ) {
+    throw new Error("Staff invitation redirect URL is not approved for this Supabase environment.");
+  }
+
   url.pathname = "/staff-setup.html";
   url.search = "";
   url.hash = "";

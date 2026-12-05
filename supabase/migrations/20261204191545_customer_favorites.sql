@@ -14,6 +14,7 @@ on public.customer_favorites for select
 to authenticated
 using ((select auth.uid()) = customer_id);
 
+drop policy if exists "Customers can save active Organization A products" on public.customer_favorites;
 drop policy if exists "Customers can save their own favorites" on public.customer_favorites;
 create policy "Customers can save their own favorites"
 on public.customer_favorites for insert

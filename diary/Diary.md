@@ -151,3 +151,11 @@
 2026-12-05 — Reconciled the Staff unpaid-completion safeguard migration filename with the version recorded by the TEST Supabase migration runner (`20261204185754_prevent_unpaid_order_completion.sql`); the earlier mismatched filename was removed. No database behavior changed in this filename correction.
 2026-12-05 — Restored Saved Favorites in TEST by recreating `public.customer_favorites` with customer-owned SELECT/INSERT/DELETE RLS and an Organization A active-product check; added migration `20261205190000_customer_favorites.sql` and verified save/remove under an authenticated test identity in a rollback-only transaction. No Customer Portal UI, Production, or main changes.
 2026-12-05 — Reconciled the Saved Favorites migration filename with the version recorded by the TEST Supabase migration runner (`20261204191545_customer_favorites.sql`); removed the initially mismatched filename. No database behavior changed in this filename correction.
+
+
+## 2026-12-05 — Restore Staff work on Main and Production
+- Fast-forwarded `main` to the reviewed Staff/Admin code at `d29cfd0`.
+- Applied Production migration `20261205105240_enable_org_a_staff_workspace`; verified the invitation table, Staff read policies, Staff directory view, Staff-aware POS/order functions, and unpaid-order completion trigger.
+- Deployed the Production `staff-invitations` Edge Function with JWT verification and environment-specific redirect validation.
+- Created a fresh Production Vercel deployment from `main`; deployment reached READY and Production domains were assigned.
+- Remaining validation: confirm Supabase Auth redirect allowlist and outbound email delivery, then run a real invitation/acceptance test with an authorized test Staff email.

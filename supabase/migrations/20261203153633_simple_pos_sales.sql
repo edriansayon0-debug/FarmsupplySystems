@@ -1,7 +1,6 @@
 -- Simple in-store POS for S.T.P.B Farm Supplies & Equipment.
 -- No Customer Portal changes, VAT, credit, void, gateway, or online-order schema changes.
-BEGIN;
-CREATE TABLE public.pos_sales (
+CREATE TABLE IF NOT EXISTS public.pos_sales (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE RESTRICT,
  sale_number text NOT NULL UNIQUE,
@@ -15,8 +14,8 @@ CREATE TABLE public.pos_sales (
  created_at timestamptz NOT NULL DEFAULT now(),
  CONSTRAINT pos_sales_idempotency_unique UNIQUE (organization_id,created_by,idempotency_key)
 );
-CREATE INDEX pos_sales_org_created_idx ON public.pos_sales(organization_id,created_at DESC);
-CREATE TABLE public.pos_sale_items (
+CREATE INDEX IF NOT EXISTS pos_sales_org_created_idx ON public.pos_sales(organization_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS public.pos_sale_items (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  sale_id uuid NOT NULL REFERENCES public.pos_sales(id) ON DELETE RESTRICT,
  product_id uuid NOT NULL REFERENCES public.products(id) ON DELETE RESTRICT,
@@ -27,13 +26,14 @@ CREATE TABLE public.pos_sale_items (
  created_at timestamptz NOT NULL DEFAULT now(),
  CONSTRAINT pos_sale_items_sale_product_unique UNIQUE (sale_id,product_id)
 );
-CREATE INDEX pos_sale_items_sale_idx ON public.pos_sale_items(sale_id,created_at);
-ALTER TABLE public.inventory_stock_movements ADD COLUMN pos_sale_id uuid REFERENCES public.pos_sales(id) ON DELETE RESTRICT;
-CREATE INDEX inventory_stock_movements_pos_sale_idx ON public.inventory_stock_movements(pos_sale_id) WHERE pos_sale_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS pos_sale_items_sale_idx ON public.pos_sale_items(sale_id,created_at);
+ALTER TABLE public.inventory_stock_movements ADD COLUMN IF NOT EXISTS pos_sale_id uuid REFERENCES public.pos_sales(id) ON DELETE RESTRICT;
+CREATE INDEX IF NOT EXISTS inventory_stock_movements_pos_sale_idx ON public.inventory_stock_movements(pos_sale_id) WHERE pos_sale_id IS NOT NULL;
 ALTER TABLE public.pos_sales ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pos_sale_items ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.pos_sales,public.pos_sale_items FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON TABLE public.pos_sales,public.pos_sale_items TO authenticated;
+DROP POLICY IF EXISTS "Authorized admins can view POS sales" ON public.pos_sales;
 CREATE POLICY "Authorized admins can view POS sales" ON public.pos_sales FOR SELECT TO authenticated
 USING (
  EXISTS (
@@ -43,6 +43,7 @@ USING (
       OR (p.role='organization_admin' AND private.is_org_admin_of(organization_id)))
  )
 );
+DROP POLICY IF EXISTS "Authorized admins can view POS sale items" ON public.pos_sale_items;
 CREATE POLICY "Authorized admins can view POS sale items" ON public.pos_sale_items FOR SELECT TO authenticated
 USING (
  EXISTS (
@@ -53,6 +54,25 @@ USING (
       OR (p.role='organization_admin' AND private.is_org_admin_of(s.organization_id)))
  )
 );
+CREATE OR REPLACE FUNCTION private.is_org_staff_of(target_organization_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select (select auth.uid()) is not null and exists (
+    select 1 from public.profiles p
+    join public.organization_memberships om on om.user_id=p.id
+    join public.organizations o on o.id=om.organization_id
+    where p.id=(select auth.uid()) and p.role='staff' and p.is_active=true
+      and om.organization_id=target_organization_id and om.role='staff'
+      and om.status='active' and o.is_active=true
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION private.is_org_staff_of(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.is_org_staff_of(uuid) TO authenticated;
+
 CREATE OR REPLACE FUNCTION private.create_admin_pos_sale_internal(p_organization_id uuid, p_customer_id uuid, p_payment_method text, p_idempotency_key uuid, p_items jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -109,6 +129,7 @@ begin
   if not (
     (v_profile_role = 'super_admin' and private.is_super_admin())
     or (v_profile_role = 'organization_admin' and private.is_org_admin_of(p_organization_id))
+    or (v_profile_role = 'staff' and private.is_org_staff_of(p_organization_id))
   ) then
     raise exception 'You are not authorized to make sales for this organization.';
   end if;
@@ -475,4 +496,3 @@ GRANT EXECUTE ON FUNCTION public.create_admin_pos_sale(uuid,uuid,text,uuid,jsonb
 COMMENT ON TABLE public.pos_sales IS 'Simple in-store POS sales. Prices and stock are recalculated server-side; receipt is not an official receipt.';
 COMMENT ON TABLE public.pos_sale_items IS 'Product, quantity and price snapshots for simple in-store POS sales.';
 COMMENT ON COLUMN public.inventory_stock_movements.pos_sale_id IS 'Links a stock-out movement to a POS sale; NULL for other inventory movement sources.';
-COMMIT;
