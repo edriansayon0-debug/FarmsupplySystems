@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
       }, { onConflict: "id" });
       const { error: membershipError } = await admin.from("organization_memberships").upsert({
         organization_id: ORG_ID, user_id: invitedUserId, role: "staff", status: "pending",
-      }, { onConflict: "organization_id,user_id,role" });
+      }, { onConflict: "organization_id,user_id" });
       if (profileError || membershipError) {
         await admin.auth.admin.deleteUser(invitedUserId);
         await admin.from("staff_invitations").delete().eq("id", invitation.id);
