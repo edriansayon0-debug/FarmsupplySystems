@@ -462,6 +462,7 @@ async function renderOrgAUsersPage() {
    PAGE NAVIGATION
 ========================================= */
 
+// The shared CSS progress sweep gives every Admin sidebar route the same loading feedback.
 function runAdminPageLoad(loadPage, page = activeAdminPage) {
   const requestId = ++adminPageLoadSequence;
   content.classList.add("admin-page-loading");
