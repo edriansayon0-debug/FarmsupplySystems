@@ -1607,10 +1607,11 @@ function setCustomerAvatar(element, name, url) {
 }
 
 function applyCustomerTheme(preference) {
-  const theme = ["light", "dark", "system"].includes(preference) ? preference : "system";
+  // Default is intentionally the white/light appearance, independent of device settings.
+  const theme = preference === "dark" ? "dark" : "light";
   if (!customerScreen) return;
   customerScreen.dataset.theme = theme;
-  customerScreen.classList.toggle("customer-theme-dark", theme === "dark" || (theme === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches));
+  customerScreen.classList.toggle("customer-theme-dark", theme === "dark");
 }
 
 function createCustomerAccountElements() {
@@ -1629,7 +1630,7 @@ function createCustomerAccountElements() {
       <div class="customer-account-profile-field"><label for="customerProfileFullName">Full name</label><input id="customerProfileFullName" type="text" maxlength="100" autocomplete="name" required></div>
       <div class="customer-account-profile-field"><label for="customerProfilePhone">Contact number</label><input id="customerProfilePhone" type="tel" maxlength="30" autocomplete="tel" placeholder="Enter your contact number"></div>
       <div class="customer-account-profile-field"><label for="customerProfileDeliveryAddress">Saved delivery address</label><textarea id="customerProfileDeliveryAddress" rows="3" maxlength="500" autocomplete="street-address" placeholder="House or unit, street, barangay, city, province"></textarea><small>This address will be filled in automatically for delivery checkout.</small></div>
-      <div class="customer-account-profile-field"><label for="customerProfileTheme">Appearance</label><select id="customerProfileTheme"><option value="system">Default (use device setting)</option><option value="light">Light</option><option value="dark">Dark</option></select><small>Your choice is saved to your account.</small></div>
+      <div class="customer-account-profile-field"><label for="customerProfileTheme">Appearance</label><select id="customerProfileTheme"><option value="system">Default (White)</option><option value="light">Light</option><option value="dark">Dark</option></select><small>Your choice is saved to your account.</small></div>
       <div class="customer-account-profile-field"><label for="customerProfileAvatarFile">Profile picture</label><input id="customerProfileAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"><small>Choose an image from your device or gallery. JPG, PNG, or WebP, maximum 2 MB.</small><div class="customer-avatar-preview" id="customerAvatarPreview"></div></div>
       <div class="customer-account-profile-field customer-account-profile-address-field"><label for="customerProfileAvatarUrl">Or use an image URL</label><input id="customerProfileAvatarUrl" type="url" inputmode="url" placeholder="https://example.com/profile-picture.jpg"><small>Use a secure HTTPS image link. A selected file takes priority over the URL.</small></div>
       <div class="customer-account-profile-actions"><p id="customerAccountProfileMessage" role="status" aria-live="polite"></p><button type="submit" id="saveCustomerAccountProfile" class="customer-account-profile-save">Save changes</button></div>
