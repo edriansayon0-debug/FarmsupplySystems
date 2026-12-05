@@ -1601,7 +1601,7 @@ function createCustomerAccountElements() {
     <div class="customer-account-profile-heading">
       <div>
         <p class="customer-account-profile-eyebrow">YOUR ACCOUNT</p>
-        <h2>My Account</h2>
+        <h2>My Account Settings</h2>
         <p>Keep your contact details up to date for your farm orders.</p>
       </div>
     </div>
