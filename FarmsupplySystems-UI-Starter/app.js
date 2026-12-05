@@ -3074,6 +3074,23 @@ async function renderOrderDetails() {
 
 async function updateOrder(order, newStatus, newPaymentStatus) {
   if (orderUpdateInProgress) return;
+  const effectivePaymentStatus = newPaymentStatus || order?.payment_status;
+  if (newStatus === "completed" && effectivePaymentStatus !== "paid") {
+    const warning = "This order cannot be marked Completed while payment is Unpaid. Confirm that cash has been received, mark the payment as Paid, then save the order status.";
+    notify(warning);
+    const details = document.getElementById("orderDetails");
+    if (details) {
+      let notice = details.querySelector(".order-payment-completion-warning");
+      if (!notice) {
+        notice = document.createElement("p");
+        notice.className = "order-payment-completion-warning";
+        notice.setAttribute("role", "alert");
+        details.prepend(notice);
+      }
+      notice.textContent = warning;
+    }
+    return;
+  }
   orderUpdateInProgress = true;
   const saveButton = document.getElementById("saveOrderStatus");
   const paidButton = document.getElementById("markOrderPaid");
