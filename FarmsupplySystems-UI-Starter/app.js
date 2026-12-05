@@ -372,7 +372,7 @@ async function renderOrgAUsersPage() {
     inviteMessage.textContent = "Creating the Staff invitation and sending the email...";
     try {
       const { data, error } = await supabase.functions.invoke("staff-invitations", {
-        body: { action: "invite", full_name: name, email, redirect_to: window.location.origin + "/staff-setup.html" }
+        body: { action: "invite", full_name: name, email, redirect_to: "https://stpb-farm-supplies-equipment.vercel.app/staff-setup.html" }
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || "The invitation could not be sent.");
@@ -391,7 +391,7 @@ async function renderOrgAUsersPage() {
     button.disabled = true; button.textContent = action === "resend" ? "Sending..." : "Cancelling...";
     try {
       const { data, error } = await supabase.functions.invoke("staff-invitations", {
-        body: { action, invitation_id: button.dataset.inviteId, redirect_to: window.location.origin + "/staff-setup.html" }
+        body: { action, invitation_id: button.dataset.inviteId, redirect_to: "https://stpb-farm-supplies-equipment.vercel.app/staff-setup.html" }
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || "The invitation action failed.");
