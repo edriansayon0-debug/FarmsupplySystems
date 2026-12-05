@@ -1528,6 +1528,7 @@ async function renderReportsPage() {
 
 let dashboardProducts = [];
 let dashboardOrders = [];
+let dashboardPOSSales = [];
 let dashboardCustomers = [];
 
 async function fetchDashboardProducts() {
@@ -1563,6 +1564,23 @@ async function fetchDashboardOrders(startDate) {
   return rows;
 }
 
+async function fetchDashboardPOSSales(startDate) {
+  const size = 500;
+  let rows = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await supabase.from("pos_sales")
+      .select("id, sale_number, customer_id, customer_name, total_amount, created_at")
+      .eq("organization_id", ORG_ID)
+      .gte("created_at", startDate.toISOString())
+      .order("created_at", { ascending: false })
+      .range(from, from + size - 1);
+    if (error) throw error;
+    rows = rows.concat(data || []);
+    if (!data || data.length < size) break;
+  }
+  return rows;
+}
+
 async function loadDashboardData(requestId) {
   const previousYearStart = new Date(new Date().getFullYear() - 1, 0, 1);
   const results = await Promise.all([
@@ -1571,6 +1589,7 @@ async function loadDashboardData(requestId) {
       .select("auth_user_id, full_name, business_name")
       .eq("organization_id", ORG_ID),
     fetchDashboardOrders(previousYearStart),
+    fetchDashboardPOSSales(previousYearStart),
     supabase.from("organization_inventory_settings")
       .select("low_stock_threshold")
       .eq("organization_id", ORG_ID)
@@ -1579,11 +1598,12 @@ async function loadDashboardData(requestId) {
       .select("id, full_name")
   ]);
   if (results[1].error) throw results[1].error;
-  if (results[3].error) throw results[3].error;
   if (results[4].error) throw results[4].error;
+  if (results[5].error) throw results[5].error;
   if (!isDashboardRequestCurrent(requestId)) return false;
-  lowStockThreshold = Number(results[3].data?.low_stock_threshold ?? 10);
+  lowStockThreshold = Number(results[4].data?.low_stock_threshold ?? 10);
   dashboardProducts = results[0] || [];
+  dashboardPOSSales = results[3] || [];
   const customerNames = new Map();
   (results[1].data || []).forEach(customer => {
     if (customer.auth_user_id) customerNames.set(customer.auth_user_id, customer);
@@ -1635,12 +1655,18 @@ function renderDashboardSummary() {
     sum + Number(p.price || 0) * Number(p.stock_quantity || 0), 0);
 
   const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const todaySales = dashboardOrders.filter(order => {
+  const philippineDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(now);
+  const start = new Date(philippineDate + "T00:00:00+08:00");
+  const end = new Date(start.getTime() + 86400000);
+  const onlineToday = dashboardOrders.filter(order => {
     const created = new Date(order.created_at);
     return isDashboardPaidSale(order) && created >= start && created < end;
   }).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+  const posToday = dashboardPOSSales.filter(sale => {
+    const created = new Date(sale.created_at);
+    return created >= start && created < end;
+  }).reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
+  const todaySales = onlineToday + posToday;
 
   const setText = (id, value) => {
     const el = document.getElementById(id);
@@ -1722,10 +1748,15 @@ function getReportTopProduct(soldItems, paidOrderIds) {
 }
 
 function dashboardSalesBetween(start, end) {
-  return dashboardOrders.filter(order => {
+  const online = dashboardOrders.filter(order => {
     const created = new Date(order.created_at);
     return isDashboardPaidSale(order) && created >= start && created < end;
   }).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+  const pos = dashboardPOSSales.filter(sale => {
+    const created = new Date(sale.created_at);
+    return created >= start && created < end;
+  }).reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
+  return online + pos;
 }
 
 function renderDashboardSales() {
