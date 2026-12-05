@@ -2821,7 +2821,7 @@ function renderOrderManagementSummary() {
   container.innerHTML = `
     <article class="card stat"><div>${orderManagementSource === "transactions" ? "Total Orders & Sales" : "Total Orders"} <span class="ico blue">▤</span></div><strong>${totalCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
     <article class="card stat"><div>Pending Orders <span class="ico gold">◷</span></div><strong>${pendingCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
-    <article class="card stat"><div class="order-summary-label">Unpaid (excluding cancelled/rejected) <span class="ico red">₱</span></div><strong>${unpaidCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
+    <article class="card stat"><div class="order-summary-label">Pending / Unpaid <span class="ico red">₱</span></div><strong>${unpaidCount.toLocaleString("en-PH")}</strong><small>${scopeLabel}</small></article>
     <article class="card stat"><div>Paid Sales <span class="ico green">↗</span></div><strong>${money(paidSales)}</strong><small>${orderManagementSource === "transactions" ? "Paid online orders and completed POS sales" : "Paid, non-cancelled/rejected orders · customer view"}</small></article>
   `;
 }
@@ -3166,7 +3166,7 @@ async function updateOrder(order, newStatus, newPaymentStatus) {
   if (orderUpdateInProgress) return;
   const effectivePaymentStatus = newPaymentStatus || order?.payment_status;
   if (newStatus === "completed" && effectivePaymentStatus !== "paid") {
-    const warning = "This order cannot be marked Completed while payment is Unpaid. Confirm that cash has been received, mark the payment as Paid, then save the order status.";
+    const warning = "This order cannot be marked Completed until its payment is marked Paid. Mark the payment as Paid, then save the order status.";
     notify(warning);
     const details = document.getElementById("orderDetails");
     if (details) {
