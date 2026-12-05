@@ -202,6 +202,7 @@ function showCustomer(profile) {
   const avatar = document.getElementById("customerAvatar");
   if (sidebarName) sidebarName.textContent = displayName;
   setCustomerAvatar(avatar, displayName, profile.avatar_url);
+  setCustomerAvatar(document.getElementById("customerTopbarAvatarImage"), displayName, profile.avatar_url);
   applyCustomerTheme(profile.theme_preference || "system");
 
   createCartElements();
@@ -1645,6 +1646,9 @@ function createCustomerAccountElements() {
   const history = document.getElementById("customerOrderHistory");
   if (mount) mount.insertBefore(section, history || null); else customerProducts.parentElement.appendChild(section);
 
+  const topbarAvatar = document.getElementById("customerTopbarAvatar");
+  if (topbarAvatar) topbarAvatar.addEventListener("click", () => document.getElementById("customerAccountButton")?.click());
+
   const form = document.getElementById("customerAccountProfileForm");
   const emailInput = document.getElementById("customerProfileEmail");
   const nameInput = document.getElementById("customerProfileFullName");
@@ -1707,6 +1711,7 @@ function createCustomerAccountElements() {
       const sidebarName = document.getElementById("customerSidebarName");
       if (sidebarName) sidebarName.textContent = data.full_name || "Customer";
       setCustomerAvatar(document.getElementById("customerAvatar"), data.full_name, data.avatar_url);
+      setCustomerAvatar(document.getElementById("customerTopbarAvatarImage"), data.full_name, data.avatar_url);
       setCustomerAvatar(preview, data.full_name, data.avatar_url);
       applyCustomerTheme(data.theme_preference);
       avatarUrl.value = data.avatar_url || ""; avatarFile.value = "";
