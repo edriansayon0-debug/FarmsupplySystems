@@ -2646,7 +2646,7 @@ function isUnpaidOrder(order) {
 }
 
 function orderPaymentMethodLabel(method) {
-  const labels = { cash_on_delivery: "Cash on Delivery", pay_upon_pickup: "Pay upon Pickup", gcash_demo: "GCash (Demo)", maya_demo: "Maya (Demo)", bank_transfer_demo: "Bank Transfer (Demo)", cash: "Cash", gcash: "GCash", bank_transfer: "Bank Transfer" };
+  const labels = { cash_on_delivery: "Cash on Delivery", pay_upon_pickup: "Pay upon Pickup", gcash_demo: "GCash", maya_demo: "Maya", bank_transfer_demo: "Bank Transfer", cash: "Cash", gcash: "GCash", bank_transfer: "Bank Transfer" };
   return labels[method] || String(method || "Not recorded").replace(/[_-]+/g, " ");
 }
 
