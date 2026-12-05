@@ -868,7 +868,7 @@ function customerOrderStatusLabel(status) {
 }
 
 function customerPaymentMethodLabel(method) {
-  const labels = { cash_on_delivery: "Cash on Delivery", pay_upon_pickup: "Pay upon Pickup", gcash_demo: "GCash (Demo)", maya_demo: "Maya (Demo)", bank_transfer_demo: "Bank Transfer (Demo)" };
+  const labels = { cash_on_delivery: "Cash on Delivery", pay_upon_pickup: "Pay upon Pickup", gcash_demo: "GCash", maya_demo: "Maya", bank_transfer_demo: "Bank Transfer" };
   return labels[method] || String(method || "Not recorded").replace(/[_-]+/g, " ");
 }
 
@@ -1905,9 +1905,9 @@ function createCartElements() {
         <select id="checkoutPayment" class="checkout-input">
           <option value="cash_on_delivery">Cash on Delivery</option>
           <option value="pay_upon_pickup">Pay upon Pickup</option>
-          <option value="gcash_demo">GCash (Demo)</option>
-          <option value="maya_demo">Maya (Demo)</option>
-          <option value="bank_transfer_demo">Bank Transfer (Demo)</option>
+          <option value="gcash_demo">GCash</option>
+          <option value="maya_demo">Maya</option>
+          <option value="bank_transfer_demo">Bank Transfer</option>
         </select>
         <p class="checkout-field-note" id="checkoutPaymentNote">Payment will be collected when your order is delivered.</p>
 
