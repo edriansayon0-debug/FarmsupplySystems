@@ -21,6 +21,7 @@ let dashboardOrganizationRole = document.getElementById("organizationCardRole")?
 let activeAdminPage = null;
 let dashboardRequestSequence = 0;
 let dashboardLoadPromise = null;
+let adminPageLoadSequence = 0;
 
 function getAdminPageFromHash(hash) {
   const route = String(hash || "").replace(/^#/, "");
@@ -460,6 +461,31 @@ async function renderOrgAUsersPage() {
 /* =========================================
    PAGE NAVIGATION
 ========================================= */
+
+function runAdminPageLoad(loadPage, page = activeAdminPage) {
+  const requestId = ++adminPageLoadSequence;
+  content.classList.add("admin-page-loading");
+  content.setAttribute("aria-busy", "true");
+
+  const finish = () => {
+    if (requestId !== adminPageLoadSequence || activeAdminPage !== page) return;
+    content.classList.remove("admin-page-loading");
+    content.removeAttribute("aria-busy");
+  };
+
+  window.requestAnimationFrame(() => {
+    if (requestId !== adminPageLoadSequence || activeAdminPage !== page) return;
+    Promise.resolve()
+      .then(loadPage)
+      .catch(error => {
+        console.error("Admin " + page + " page loading error:", error);
+        if (activeAdminPage === page) {
+          notify("Unable to load " + (labels[page] || "this page") + ": " + (error.message || "Please try again."));
+        }
+      })
+      .finally(finish);
+  });
+}
 
 function navigate(page, options = {}) {
   if (!labels[page]) return;
@@ -1185,26 +1211,26 @@ document.querySelectorAll(".nav").forEach((nav) => {
     if (roleElement) roleElement.textContent = dashboardOrganizationRole;
     document.getElementById("sidebar").classList.remove("open");
     bindDashboardControls();
-    refreshDashboardData({ notifySuccess: false });
+    runAdminPageLoad(() => refreshDashboardData({ notifySuccess: false }), page);
     return;
   }
 
   if (page === "products") {
-    renderProductsPage();
+    runAdminPageLoad(renderProductsPage, page);
     return;
   }
 
   if (page === "inventory") {
     location.hash = "inventory";
     document.getElementById("sidebar").classList.remove("open");
-    renderInventoryPage();
+    runAdminPageLoad(renderInventoryPage, page);
     return;
   }
 
   if (page === "reports") {
     location.hash = "reports";
     document.getElementById("sidebar").classList.remove("open");
-    renderReportsPage();
+    runAdminPageLoad(renderReportsPage, page);
     return;
   }
 
@@ -1213,17 +1239,17 @@ document.querySelectorAll(".nav").forEach((nav) => {
     document.getElementById("sidebar").classList.remove("open");
     selectedCustomerId = null;
     selectedOrderId = null;
-    loadTransactionsPage();
+    runAdminPageLoad(loadTransactionsPage, page);
     return;
   }
 
   if (page === "users") {
-    renderOrgAUsersPage();
+    runAdminPageLoad(renderOrgAUsersPage, page);
     return;
   }
 
   if (page === "settings") {
-    renderSettingsPage();
+    runAdminPageLoad(renderSettingsPage, page);
     return;
   }
 
@@ -1232,10 +1258,11 @@ document.querySelectorAll(".nav").forEach((nav) => {
 
     document.getElementById("sidebar").classList.remove("open");
 
-    loadOrganizationCustomerManagement();
+    runAdminPageLoad(loadOrganizationCustomerManagement, page);
     return;
   }
 
+  runAdminPageLoad(() => {
   content.innerHTML = `
     <section class="card" style="padding:65px 20px;text-align:center">
       <div style="font-size:38px;color:#2d6a4f">♧</div>
@@ -1262,6 +1289,7 @@ document.querySelectorAll(".nav").forEach((nav) => {
   location.hash = page;
 
   document.getElementById("sidebar").classList.remove("open");
+  }, page);
 }
 
 document.querySelectorAll(".nav").forEach((nav) => {
