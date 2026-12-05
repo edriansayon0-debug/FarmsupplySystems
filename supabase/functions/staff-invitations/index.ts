@@ -43,11 +43,11 @@ function allowedRedirect(value: unknown) {
   const isProductionProject = SUPABASE_URL === PRODUCTION_PROJECT_URL;
   const isTestPreview =
     /^farmsupplysystems-[a-z0-9-]+-edriansayon0-debug\\.vercel\\.app$/.test(host);
+  // Only the attached Production domains are invitation destinations.
+  // Generated deployment aliases remain SSO-protected and are not suitable for staff onboarding.
   const productionHosts = new Set([
     "farmsupplysystems.vercel.app",
     "stpb-farm-supplies-equipment.vercel.app",
-    "farmsupplysystems-edriansayon0-debug.vercel.app",
-    "farmsupplysystems-git-main-edriansayon0-debug.vercel.app",
   ]);
   const allowed =
     (isTestProject && isTestPreview) ||
