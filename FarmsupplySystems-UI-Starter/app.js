@@ -1642,7 +1642,7 @@ async function loadDashboardData(requestId) {
   (results[1].data || []).forEach(customer => {
     if (customer.auth_user_id) customerNames.set(customer.auth_user_id, customer);
   });
-  (results[4].data || []).forEach(profile => {
+  (results[5].data || []).forEach(profile => {
     if (!customerNames.has(profile.id)) customerNames.set(profile.id, {
       auth_user_id: profile.id, full_name: profile.full_name, business_name: null
     });
