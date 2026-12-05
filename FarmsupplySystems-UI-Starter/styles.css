@@ -2542,3 +2542,19 @@
   .customer-portal .shop-hero-copy p { max-width: 100%; font-size: 11px; }
   .customer-portal .shop-hero-note { right: 12px; bottom: 12px; }
 }
+
+
+/* Monthly sales bars need a definite column height; percentage-only bar heights
+   collapsed to zero because the flex columns had no explicit height. */
+.app .reports-chart-column {
+  height: 100%;
+  min-height: 0;
+}
+.app .reports-chart-column i {
+  flex: 0 0 auto;
+  min-height: 0;
+  background: #a9cdb5;
+}
+.app .reports-chart-column:last-child i {
+  background: #2d6a4f;
+}
