@@ -310,12 +310,16 @@ async function loadAdminProfile(user) {
 async function loadCustomerProfile(user) {
   const { data: profile, error } = await supabase
     .from("customer_profiles")
-    .select("id, full_name, phone, delivery_address, avatar_url, theme_preference")
+    .select("id, full_name, phone, delivery_address, avatar_url, theme_preference, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
   if (error) {
     throw error;
+  }
+
+  if (profile && profile.is_active !== true) {
+    return null;
   }
 
   return profile;
