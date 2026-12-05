@@ -2493,7 +2493,10 @@ async function renderPosCheckoutPanel() {
       return "<option value='"+safeText(c.id)+"'>"+safeText(organizationCustomerDisplayName(c))+"</option>";
     })).join("");
     panel.innerHTML="<div class='pos-checkout-panel'>"+
-      "<div class='pos-checkout-field'><label for='posCustomerSelect'>Customer</label><select id='posCustomerSelect' class='pos-input'>"+options+"</select></div>"+
+      "<div class='pos-checkout-field'><label for='posCustomerSelect'>Existing Customer (optional)</label><select id='posCustomerSelect' class='pos-input'>"+options+"</select></div>"+
+      "<div class='pos-checkout-field'><label for='posNewCustomerName'>New Walk-in Customer Name (optional)</label><input id='posNewCustomerName' class='pos-input' type='text' maxlength='80' autocomplete='name' placeholder='Enter name for a new walk-in customer'></div>"+
+      "<div class='pos-checkout-field'><label for='posNewCustomerPhone'>Phone Number (optional)</label><input id='posNewCustomerPhone' class='pos-input' type='tel' maxlength='20' autocomplete='tel' placeholder='09XX XXX XXXX'></div>"+
+      "<p class='pos-empty-hint'>Leave the customer fields blank for an anonymous walk-in sale. A named customer is saved to the customer list.</p>"+
       "<div class='pos-checkout-field'><label for='posProductSearch'>Search Product</label><input id='posProductSearch' class='pos-input' type='search' placeholder='Search products by name or code...' autocomplete='off'><div id='posProductResults' class='pos-product-results' aria-live='polite'><p class='pos-empty-hint'>Start typing to search active products.</p></div></div>"+
       "<div class='pos-lines-heading'><strong>Active Lines</strong><span id='posLineCount'>0 products</span></div>"+
       "<div id='posActiveLines' class='pos-active-lines'><p class='pos-empty-hint'>No products added yet.</p></div>"+
@@ -2503,6 +2506,9 @@ async function renderPosCheckoutPanel() {
       "<div class='pos-checkout-actions'><button class='outline' id='posCancelSale' type='button'>Cancel</button><button class='soft' id='posCompleteSale' type='button' disabled>Complete Sale</button></div>"+
       "<p class='pos-receipt-disclaimer'>A simple sales record will be generated. It is not an official receipt.</p></div>";
     document.getElementById("posProductSearch").addEventListener("input",function(e){renderPosProductResults(e.target.value);});
+    document.getElementById("posNewCustomerName").addEventListener("input",function(){posSaleIdempotencyKey=createPosIdempotencyKey();});
+    document.getElementById("posNewCustomerPhone").addEventListener("input",function(){posSaleIdempotencyKey=createPosIdempotencyKey();});
+    document.getElementById("posCustomerSelect").addEventListener("change",function(){posSaleIdempotencyKey=createPosIdempotencyKey();});
     document.getElementById("posCancelSale").onclick=function(){beginNewPosSale();setPosCheckoutMessage("Checkout cleared. No sale was saved.","success");};
     document.getElementById("posCompleteSale").onclick=completePosSale;
     renderPosActiveLines();
@@ -2570,14 +2576,18 @@ async function completePosSale() {
   if(!posBasket.length){setPosCheckoutMessage("Add at least one product before completing the sale.");return;}
   if(posBasket.some(function(line){return !Number.isInteger(Number(line.quantity))||Number(line.quantity)<=0;})){setPosCheckoutMessage("Every product quantity must be a positive whole number.");return;}
   const button=document.getElementById("posCompleteSale"),cancel=document.getElementById("posCancelSale"),customer=document.getElementById("posCustomerSelect"),payment=document.getElementById("posPaymentMethod");
-  if(!button||!customer||!payment)return;
+  const newCustomerName=document.getElementById("posNewCustomerName"),newCustomerPhone=document.getElementById("posNewCustomerPhone");
+  if(!button||!customer||!payment||!newCustomerName||!newCustomerPhone)return;
+  if(newCustomerName.value.trim()&&customer.value){setPosCheckoutMessage("Choose an existing customer or enter a new walk-in customer, not both.");return;}
+  if(newCustomerPhone.value.trim()&&!newCustomerName.value.trim()){setPosCheckoutMessage("Enter the walk-in customer name before adding a phone number.");return;}
   if(!posSaleIdempotencyKey)posSaleIdempotencyKey=createPosIdempotencyKey();
   posSaleSubmissionInProgress=true;button.disabled=true;button.textContent="Saving Sale...";if(cancel)cancel.disabled=true;
   setPosCheckoutMessage("Validating current prices and stock, then saving the sale...","loading");
   try {
-    const result=await supabase.rpc("create_admin_pos_sale",{
-      p_organization_id:ORG_ID,p_customer_id:customer.value||null,p_payment_method:payment.value,
-      p_idempotency_key:posSaleIdempotencyKey,
+    const result=await supabase.rpc("create_admin_pos_sale_with_customer",{
+      p_organization_id:ORG_ID,p_customer_id:customer.value||null,
+      p_customer_name:newCustomerName.value.trim()||null,p_customer_phone:newCustomerPhone.value.trim()||null,
+      p_payment_method:payment.value,p_idempotency_key:posSaleIdempotencyKey,
       p_items:posBasket.map(function(line){return {product_id:line.productId,quantity:Number(line.quantity)};})
     });
     if(result.error)throw result.error;
@@ -3418,18 +3428,14 @@ async function loadOrganizationCustomerManagement() {
 }
 
 function getOrganizationCustomerPaidTotal(customer) {
-  if (!customer.auth_user_id) return 0;
-
-  return orders
-    .filter((order) => {
-      return (
-        order.customer_id === customer.auth_user_id &&
-        order.payment_status === "paid"
-      );
-    })
-    .reduce((total, order) => {
-      return total + Number(order.total_amount || 0);
-    }, 0);
+  const onlineTotal = customer.auth_user_id
+    ? orders.filter(order => order.customer_id === customer.auth_user_id && order.payment_status === "paid")
+        .reduce((total, order) => total + Number(order.total_amount || 0), 0)
+    : 0;
+  const posTotal = posSales
+    .filter(sale => sale.customer_id === customer.id)
+    .reduce((total, sale) => total + Number(sale.total_amount || 0), 0);
+  return onlineTotal + posTotal;
 }
 
 function organizationCustomerDisplayName(customer) {
@@ -3459,7 +3465,7 @@ async function fetchAllOrganizationRows(tableName, columns) {
 
 async function fetchOrganizationCustomers() {
   try {
-    const [customerData, orderData, profileResult] = await Promise.all([
+    const [customerData, orderData, posSaleData, profileResult] = await Promise.all([
       fetchAllOrganizationRows("organization_customers", `
         id, organization_id, auth_user_id, customer_type, full_name,
         business_name, email, phone, address, status, notes, created_at
@@ -3469,11 +3475,17 @@ async function fetchOrganizationCustomers() {
         payment_status, order_status, fulfillment_method, payment_method,
         delivery_address, customer_notes
       `),
+      fetchAllOrganizationRows("pos_sales", `
+        id, organization_id, sale_number, customer_id, customer_name,
+        payment_method, total_amount, created_by, idempotency_key,
+        request_fingerprint, created_at
+      `),
       supabase.from("customer_profiles")
         .select("id, full_name, phone, delivery_address, created_at")
         .order("full_name", { ascending: true })
     ]);
     if (profileResult.error) throw profileResult.error;
+    posSales = posSaleData || [];
     organizationCustomers = customerData || [];
     const knownAccounts = new Set(organizationCustomers.map(customer => customer.auth_user_id).filter(Boolean));
     (profileResult.data || []).forEach(profile => {
