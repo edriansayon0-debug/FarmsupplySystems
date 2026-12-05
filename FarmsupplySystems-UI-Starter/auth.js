@@ -1597,7 +1597,7 @@ function setCustomerAvatar(element, name, url) {
   const initials = String(name || "Customer").trim().split(/\s+/).filter(Boolean).map(part => part[0]).join("").slice(0, 2).toUpperCase() || "CU";
   element.replaceChildren();
   let safeUrl = null;
-  try { const parsed = new URL(String(url || "").trim()); if ((parsed.protocol === "https:" || parsed.protocol === "blob:") && parsed.hostname !== "" && !parsed.username && !parsed.password) safeUrl = parsed.href; } catch {}
+  try { const parsed = new URL(String(url || "").trim()); if ((parsed.protocol === "https:" && parsed.hostname && !parsed.username && !parsed.password) || parsed.protocol === "blob:") safeUrl = parsed.href; } catch {}
   if (!safeUrl) { element.textContent = initials; return; }
   const image = document.createElement("img");
   image.alt = ""; image.referrerPolicy = "no-referrer"; image.src = safeUrl;
