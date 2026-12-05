@@ -258,83 +258,117 @@ async function renderOrgAUsersPage() {
   location.hash = "users";
   document.getElementById("sidebar").classList.remove("open");
   content.innerHTML = [
-    '<div class="users-page-heading"><div><span class="reports-kicker">ORGANIZATION A</span><h2>Personnel Directory</h2><p>Manage Organization A accounts and Staff invitations</p></div><button class="primary-btn users-invite-trigger" id="openStaffInvite" type="button">＋ Invite Staff Member</button></div>',
-    '<p class="users-page-message" id="usersPageMessage" role="status" aria-live="polite">Loading Organization A users...</p>',
-    '<section class="card users-directory-card"><div class="users-directory-toolbar">',
-    '<label class="users-search-label" for="usersSearch">Search users<input id="usersSearch" type="search" placeholder="Search by name or email" autocomplete="off"></label>',
-    '<label for="usersRoleFilter">Role<select id="usersRoleFilter"><option value="all">All roles</option><option value="org_admin">Organization Admin</option><option value="staff">Staff</option></select></label>',
-    '<label for="usersStatusFilter">Membership status<select id="usersStatusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>',
-    '</div><div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Membership status</th></tr></thead><tbody id="usersDirectoryRows"></tbody></table></div><p class="users-directory-count" id="usersDirectoryCount"></p></section>',
+    '<div class="users-page-heading"><div><span class="reports-kicker">ORGANIZATION A</span><h2>User Management</h2><p>Manage Staff access and registered Customer accounts</p></div><button class="primary-btn users-invite-trigger" id="openStaffInvite" type="button">＋ Invite Staff Member</button></div>',
+    '<p class="users-page-message" id="usersPageMessage" role="status" aria-live="polite">Loading accounts...</p>',
+    '<section class="card users-directory-card"><div class="users-section-heading"><div><h3>Staff Accounts</h3><p>Manage Staff and Organization Admin roles and access.</p></div><span class="users-section-count" id="staffAccountCount">Loading...</span></div>',
+    '<div class="users-directory-toolbar"><label class="users-search-label" for="staffSearch">Search staff<input id="staffSearch" type="search" placeholder="Search by name or email" autocomplete="off"></label><label for="staffRoleFilter">Role<select id="staffRoleFilter"><option value="all">All roles</option><option value="org_admin">Organization Admin</option><option value="staff">Staff</option></select></label><label for="staffStatusFilter">Status<select id="staffStatusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label></div>',
+    '<div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Account status</th><th>Actions</th></tr></thead><tbody id="staffAccountRows"></tbody></table></div><p class="users-directory-count" id="staffAccountSummary"></p></section>',
+    '<section class="card users-directory-card users-customer-accounts-card"><div class="users-section-heading"><div><h3>Customer Accounts</h3><p>Registered Customer Portal accounts are managed separately from Staff.</p></div><span class="users-section-count" id="customerAccountCount">Loading...</span></div>',
+    '<div class="users-directory-toolbar users-customer-toolbar"><label class="users-search-label" for="customerAccountSearch">Search customers<input id="customerAccountSearch" type="search" placeholder="Search by name, email, or phone" autocomplete="off"></label><label for="customerAccountStatusFilter">Status<select id="customerAccountStatusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label></div>',
+    '<div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th>Account status</th><th>Actions</th></tr></thead><tbody id="customerAccountRows"></tbody></table></div><p class="users-directory-count" id="customerAccountSummary"></p></section>',
     '<section class="card users-invitations-card"><div class="users-invitations-heading"><div><h3>Staff Invitations</h3><p>Track pending, accepted, expired, and cancelled Staff invitations.</p></div><span class="users-invitations-count" id="staffInvitationCount">Loading...</span></div><div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Staff member</th><th>Email</th><th>Status</th><th>Sent</th><th>Expires</th><th>Actions</th></tr></thead><tbody id="staffInvitationRows"><tr><td colspan="6">Loading invitations...</td></tr></tbody></table></div></section>',
-    '<div class="staff-invite-modal" id="staffInviteModal" hidden><div class="staff-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="staffInviteTitle"><div class="staff-invite-dialog-heading"><div><h3 id="staffInviteTitle">Invite Staff Member</h3><p>Send a secure invitation to join Organization A.</p></div><button type="button" class="staff-invite-close" id="closeStaffInvite" aria-label="Close">×</button></div><form id="staffInviteForm"><label>Full name<input id="staffInviteName" type="text" maxlength="80" autocomplete="name" required></label><label>Email address<input id="staffInviteEmail" type="email" maxlength="254" autocomplete="email" required></label><label>Assigned role<input type="text" value="Staff" readonly></label><p class="staff-invite-note">The invited person confirms their email and creates their own password. Invitation links expire after 1 hour.</p><p id="staffInviteMessage" class="staff-invite-message" role="status" aria-live="polite"></p><div class="staff-invite-actions"><button type="button" class="secondary-btn" id="cancelStaffInvite">Cancel</button><button type="submit" class="primary-btn" id="sendStaffInvite">Send Invitation</button></div></form></div></div>'
+    '<div class="staff-invite-modal" id="staffInviteModal" hidden><div class="staff-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="staffInviteTitle"><div class="staff-invite-dialog-heading"><div><h3 id="staffInviteTitle">Invite Staff Member</h3><p>Send a secure invitation to join Organization A.</p></div><button type="button" class="staff-invite-close" id="closeStaffInvite" aria-label="Close">×</button></div><form id="staffInviteForm"><label>Full name<input id="staffInviteName" type="text" maxlength="80" autocomplete="name" required></label><label>Email address<input id="staffInviteEmail" type="email" maxlength="254" autocomplete="email" required></label><label>Assigned role<input type="text" value="Staff" readonly></label><p class="staff-invite-note">The invited person confirms their email and creates their own password. Invitation links expire after 1 hour.</p><p id="staffInviteMessage" class="staff-invite-message" role="status" aria-live="polite"></p><div class="staff-invite-actions"><button type="button" class="secondary-btn" id="cancelStaffInvite">Cancel</button><button type="submit" class="primary-btn" id="sendStaffInvite">Send Invitation</button></div></form></div></div>',
+    '<div class="staff-invite-modal" id="userAccountEditModal" hidden><div class="staff-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="userAccountEditTitle"><div class="staff-invite-dialog-heading"><div><h3 id="userAccountEditTitle">Edit Account</h3><p id="userAccountEditDescription">Update account access and details.</p></div><button type="button" class="staff-invite-close" id="closeUserAccountEdit" aria-label="Close">×</button></div><form id="userAccountEditForm"><input id="userAccountEditId" type="hidden"><input id="userAccountEditType" type="hidden"><label>Full name<input id="userAccountEditName" type="text" maxlength="80" required></label><label>Email address<input id="userAccountEditEmail" type="email" readonly></label><label id="userAccountEditRoleLabel">Role<select id="userAccountEditRole"><option value="staff">Staff</option><option value="org_admin">Organization Admin</option></select></label><label id="userAccountEditPhoneLabel" hidden>Phone number<input id="userAccountEditPhone" type="tel" maxlength="20" placeholder="+63 9XX XXX XXXX"></label><label>Account status<select id="userAccountEditStatus"><option value="active">Active</option><option value="inactive">Inactive</option></select></label><p class="staff-invite-note" id="userAccountEditNote">Inactive accounts cannot sign in. Existing order history is retained.</p><p id="userAccountEditMessage" class="staff-invite-message" role="status" aria-live="polite"></p><div class="staff-invite-actions"><button type="button" class="secondary-btn" id="cancelUserAccountEdit">Cancel</button><button type="submit" class="primary-btn" id="saveUserAccountEdit">Save Changes</button></div></form></div></div>'
   ].join("");
 
   const message = document.getElementById("usersPageMessage");
-  const searchInput = document.getElementById("usersSearch");
-  const roleFilter = document.getElementById("usersRoleFilter");
-  const statusFilter = document.getElementById("usersStatusFilter");
-  const tableBody = document.getElementById("usersDirectoryRows");
-  const count = document.getElementById("usersDirectoryCount");
-  let directoryRows = [];
+  const staffSearch = document.getElementById("staffSearch");
+  const staffRoleFilter = document.getElementById("staffRoleFilter");
+  const staffStatusFilter = document.getElementById("staffStatusFilter");
+  const staffRows = document.getElementById("staffAccountRows");
+  const staffCount = document.getElementById("staffAccountCount");
+  const staffSummary = document.getElementById("staffAccountSummary");
+  const customerSearch = document.getElementById("customerAccountSearch");
+  const customerStatusFilter = document.getElementById("customerAccountStatusFilter");
+  const customerRows = document.getElementById("customerAccountRows");
+  const customerCount = document.getElementById("customerAccountCount");
+  const customerSummary = document.getElementById("customerAccountSummary");
+  const invitationRows = document.getElementById("staffInvitationRows");
+  const invitationCount = document.getElementById("staffInvitationCount");
+  let staffData = [];
+  let customerData = [];
+  let invitationData = [];
 
   const setMessage = (text, kind = "") => {
     message.textContent = text;
     message.className = "users-page-message" + (kind ? " is-" + kind : "");
   };
-
-  const renderRows = () => {
-    const filtered = filterOrgAUserRows(directoryRows, {
-      search: searchInput.value, role: roleFilter.value, status: statusFilter.value,
-    });
-    tableBody.replaceChildren();
-    if (!filtered.length) {
+  const statusBadge = status => {
+    const badge = document.createElement("span");
+    badge.className = "users-membership-status" + (status === "active" ? " is-active" : " is-inactive");
+    badge.textContent = status === "active" ? "Active" : "Inactive";
+    return badge;
+  };
+  const emptyRow = (body, colspan, text) => {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = colspan;
+    cell.className = "users-table-empty";
+    cell.textContent = text;
+    row.appendChild(cell);
+    body.appendChild(row);
+  };
+  const renderStaffRows = () => {
+    const search = staffSearch.value.trim().toLocaleLowerCase();
+    const filtered = staffData.filter(user =>
+      (!search || String(user.name || "").toLocaleLowerCase().includes(search) || String(user.email || "").toLocaleLowerCase().includes(search)) &&
+      (staffRoleFilter.value === "all" || user.role === staffRoleFilter.value) &&
+      (staffStatusFilter.value === "all" || user.status === staffStatusFilter.value)
+    );
+    staffRows.replaceChildren();
+    if (!filtered.length) emptyRow(staffRows, 5, staffData.length ? "No Staff accounts match your filters." : "No Staff accounts were found.");
+    filtered.forEach(user => {
       const row = document.createElement("tr");
-      const cell = document.createElement("td");
-      cell.colSpan = 4;
-      cell.className = "users-table-empty";
-      cell.textContent = directoryRows.length
-        ? "No users match your search and filters."
-        : "No Organization A memberships were found.";
-      row.appendChild(cell);
-      tableBody.appendChild(row);
-    } else {
-      filtered.forEach((user) => {
-        const row = document.createElement("tr");
-        const values = [
-          String(user.name || "").trim() || "Unnamed user",
-          String(user.email || "").trim() || "Email unavailable",
-          user.role === "org_admin" ? "Organization Admin" :
-            user.role === "staff" ? "Staff" : String(user.role || "—"),
-          user.membership_status === "active" ? "Active" :
-            user.membership_status === "inactive" ? "Inactive" :
-              String(user.membership_status || "—"),
-        ];
-        values.forEach((value, index) => {
-          const cell = document.createElement("td");
-          cell.textContent = value;
-          if (index === 3) {
-            const status = document.createElement("span");
-            status.className = "users-membership-status" +
-              (user.membership_status === "active" ? " is-active" :
-                user.membership_status === "inactive" ? " is-inactive" : "");
-            status.textContent = value;
-            cell.replaceChildren(status);
-          }
-          row.appendChild(cell);
-        });
-        tableBody.appendChild(row);
+      [user.name || "Unnamed user", user.email || "Email unavailable", user.role === "org_admin" ? "Organization Admin" : "Staff"].forEach(value => {
+        const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell);
       });
-    }
-    count.textContent = filtered.length + " of " + directoryRows.length + " users";
+      const statusCell = document.createElement("td"); statusCell.appendChild(statusBadge(user.status)); row.appendChild(statusCell);
+      const actionCell = document.createElement("td");
+      const edit = document.createElement("button"); edit.type = "button"; edit.className = "users-row-action"; edit.textContent = "Edit";
+      edit.dataset.accountType = "staff"; edit.dataset.accountId = user.id; actionCell.appendChild(edit); row.appendChild(actionCell);
+      staffRows.appendChild(row);
+    });
+    staffCount.textContent = String(staffData.length);
+    staffSummary.textContent = filtered.length + " of " + staffData.length + " Staff accounts";
+  };
+  const renderCustomerRows = () => {
+    const search = customerSearch.value.trim().toLocaleLowerCase();
+    const filtered = customerData.filter(customer =>
+      (!search || [customer.name, customer.email, customer.phone].some(value => String(value || "").toLocaleLowerCase().includes(search))) &&
+      (customerStatusFilter.value === "all" || customer.status === customerStatusFilter.value)
+    );
+    customerRows.replaceChildren();
+    if (!filtered.length) emptyRow(customerRows, 5, customerData.length ? "No Customer accounts match your filters." : "No registered Customer accounts were found.");
+    filtered.forEach(customer => {
+      const row = document.createElement("tr");
+      [customer.name || "Unnamed customer", customer.email || "Email unavailable", customer.phone || "—"].forEach(value => {
+        const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell);
+      });
+      const statusCell = document.createElement("td"); statusCell.appendChild(statusBadge(customer.status)); row.appendChild(statusCell);
+      const actionCell = document.createElement("td");
+      const edit = document.createElement("button"); edit.type = "button"; edit.className = "users-row-action"; edit.textContent = "Edit";
+      edit.dataset.accountType = "customer"; edit.dataset.accountId = customer.id; actionCell.appendChild(edit); row.appendChild(actionCell);
+      customerRows.appendChild(row);
+    });
+    customerCount.textContent = String(customerData.length);
+    customerSummary.textContent = filtered.length + " of " + customerData.length + " Customer accounts";
+  };
+
+  const loadAccounts = async () => {
+    setMessage("Loading Staff and Customer accounts...");
+    const { data, error } = await supabase.functions.invoke("manage-user-accounts", { body: { action: "list" } });
+    if (error) throw error;
+    if (!Array.isArray(data?.staff) || !Array.isArray(data?.customers)) throw new Error("The account service returned an invalid response.");
+    staffData = data.staff;
+    customerData = data.customers;
+    renderStaffRows();
+    renderCustomerRows();
+    setMessage("Staff and Customer accounts loaded.", "success");
   };
 
   const inviteModal = document.getElementById("staffInviteModal");
   const inviteForm = document.getElementById("staffInviteForm");
   const inviteMessage = document.getElementById("staffInviteMessage");
-  const invitationRows = document.getElementById("staffInvitationRows");
-  const invitationCount = document.getElementById("staffInvitationCount");
-  let invitationData = [];
-
   const closeInviteModal = () => { inviteModal.hidden = true; inviteForm.reset(); inviteMessage.textContent = ""; };
   document.getElementById("openStaffInvite").addEventListener("click", () => { inviteModal.hidden = false; document.getElementById("staffInviteName").focus(); });
   document.getElementById("closeStaffInvite").addEventListener("click", closeInviteModal);
@@ -344,34 +378,26 @@ async function renderOrgAUsersPage() {
   const formatInviteDate = value => value ? new Date(value).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" }) : "—";
   const renderInvitations = () => {
     invitationRows.replaceChildren();
-    if (!invitationData.length) {
-      const row = document.createElement("tr"), cell = document.createElement("td");
-      cell.colSpan = 6; cell.className = "users-table-empty"; cell.textContent = "No Staff invitations have been sent yet.";
-      row.appendChild(cell); invitationRows.appendChild(row);
-    } else {
-      invitationData.forEach(invite => {
-        const row = document.createElement("tr");
-        [invite.full_name, invite.email].forEach(value => { const cell = document.createElement("td"); cell.textContent = value || "—"; row.appendChild(cell); });
-        const statusCell = document.createElement("td"), badge = document.createElement("span");
-        badge.className = "staff-invite-status is-" + invite.status; badge.textContent = invite.status.charAt(0).toUpperCase() + invite.status.slice(1);
-        statusCell.appendChild(badge); row.appendChild(statusCell);
-        [formatInviteDate(invite.sent_at), formatInviteDate(invite.expires_at)].forEach(value => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
-        const actionCell = document.createElement("td");
-        if (["pending", "expired", "cancelled"].includes(invite.status)) {
-          const resend = document.createElement("button"); resend.type = "button"; resend.className = "users-row-action"; resend.textContent = invite.status === "pending" ? "Resend" : "Reinvite"; resend.dataset.inviteAction = "resend"; resend.dataset.inviteId = invite.id;
-          actionCell.appendChild(resend);
-          if (invite.status === "pending") {
-            const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "users-row-action danger"; cancel.textContent = "Cancel"; cancel.dataset.inviteAction = "cancel"; cancel.dataset.inviteId = invite.id;
-            actionCell.appendChild(cancel);
-          }
-        } else actionCell.textContent = "—";
-        row.appendChild(actionCell); invitationRows.appendChild(row);
-      });
-    }
+    if (!invitationData.length) emptyRow(invitationRows, 6, "No Staff invitations have been sent yet.");
+    invitationData.forEach(invite => {
+      const row = document.createElement("tr");
+      [invite.full_name, invite.email].forEach(value => { const cell = document.createElement("td"); cell.textContent = value || "—"; row.appendChild(cell); });
+      const statusCell = document.createElement("td"), badge = document.createElement("span");
+      badge.className = "staff-invite-status is-" + invite.status; badge.textContent = invite.status.charAt(0).toUpperCase() + invite.status.slice(1);
+      statusCell.appendChild(badge); row.appendChild(statusCell);
+      [formatInviteDate(invite.sent_at), formatInviteDate(invite.expires_at)].forEach(value => { const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell); });
+      const actionCell = document.createElement("td");
+      if (["pending", "expired", "cancelled"].includes(invite.status)) {
+        const resend = document.createElement("button"); resend.type = "button"; resend.className = "users-row-action"; resend.textContent = invite.status === "pending" ? "Resend" : "Reinvite"; resend.dataset.inviteAction = "resend"; resend.dataset.inviteId = invite.id; actionCell.appendChild(resend);
+        if (invite.status === "pending") {
+          const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "users-row-action danger"; cancel.textContent = "Cancel"; cancel.dataset.inviteAction = "cancel"; cancel.dataset.inviteId = invite.id; actionCell.appendChild(cancel);
+        }
+      } else actionCell.textContent = "—";
+      row.appendChild(actionCell); invitationRows.appendChild(row);
+    });
     const pending = invitationData.filter(row => row.status === "pending").length;
     invitationCount.textContent = pending + " pending · " + invitationData.length + " total";
   };
-
   const loadInvitations = async () => {
     invitationRows.innerHTML = '<tr><td colspan="6">Loading invitations...</td></tr>';
     const { data, error } = await supabase.functions.invoke("staff-invitations", { body: { action: "list" } });
@@ -397,6 +423,7 @@ async function renderOrgAUsersPage() {
       closeInviteModal();
       notify("Staff invitation sent to " + email + ".");
       await loadInvitations();
+      await loadAccounts();
     } catch (error) {
       inviteMessage.textContent = await getStaffFunctionErrorMessage(error);
     } finally { send.disabled = false; send.textContent = "Send Invitation"; }
@@ -415,46 +442,97 @@ async function renderOrgAUsersPage() {
       if (!data?.success) throw new Error(data?.error || "The invitation action failed.");
       notify(data.message || "Invitation updated.");
       await loadInvitations();
+      await loadAccounts();
     } catch (error) { notify(await getStaffFunctionErrorMessage(error)); button.disabled = false; button.textContent = action === "resend" ? "Resend" : "Cancel"; }
   });
 
-  searchInput.addEventListener("input", renderRows);
-  roleFilter.addEventListener("change", renderRows);
-  statusFilter.addEventListener("change", renderRows);
+  const editModal = document.getElementById("userAccountEditModal");
+  const editForm = document.getElementById("userAccountEditForm");
+  const editMessage = document.getElementById("userAccountEditMessage");
+  const editName = document.getElementById("userAccountEditName");
+  const editEmail = document.getElementById("userAccountEditEmail");
+  const editRoleLabel = document.getElementById("userAccountEditRoleLabel");
+  const editPhoneLabel = document.getElementById("userAccountEditPhoneLabel");
+  const editRole = document.getElementById("userAccountEditRole");
+  const editPhone = document.getElementById("userAccountEditPhone");
+  const editStatus = document.getElementById("userAccountEditStatus");
+  const closeEditModal = () => { editModal.hidden = true; editForm.reset(); editMessage.textContent = ""; };
+  document.getElementById("closeUserAccountEdit").addEventListener("click", closeEditModal);
+  document.getElementById("cancelUserAccountEdit").addEventListener("click", closeEditModal);
+  editModal.addEventListener("click", event => { if (event.target === editModal) closeEditModal(); });
+
+  const openAccountEditor = (type, id) => {
+    const user = (type === "staff" ? staffData : customerData).find(row => row.id === id);
+    if (!user) return;
+    document.getElementById("userAccountEditId").value = user.id;
+    document.getElementById("userAccountEditType").value = type;
+    document.getElementById("userAccountEditTitle").textContent = type === "staff" ? "Edit Staff Account" : "Edit Customer Account";
+    document.getElementById("userAccountEditDescription").textContent = type === "staff"
+      ? "Change this Staff member's role and account access."
+      : "Update this Customer's profile and account access.";
+    editName.value = user.name || "";
+    editName.readOnly = type === "staff";
+    editEmail.value = user.email || "";
+    editRoleLabel.hidden = type !== "staff";
+    editPhoneLabel.hidden = type !== "customer";
+    editRole.value = user.role || "staff";
+    editPhone.value = user.phone || "";
+    editStatus.value = user.status || "active";
+    document.getElementById("userAccountEditNote").textContent = type === "staff"
+      ? "Organization Admins can assign Staff or Organization Admin. Super Admin is protected. At least one active Organization Admin must remain."
+      : "Inactive customers cannot sign in, place orders, or view account order history. Existing orders are retained.";
+    editMessage.textContent = "";
+    editModal.hidden = false;
+    editName.focus();
+  };
+
+  const handleAccountEditClick = event => {
+    const button = event.target.closest("[data-account-type][data-account-id]");
+    if (!button) return;
+    openAccountEditor(button.dataset.accountType, button.dataset.accountId);
+  };
+  staffRows.addEventListener("click", handleAccountEditClick);
+  customerRows.addEventListener("click", handleAccountEditClick);
+
+  editForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const save = document.getElementById("saveUserAccountEdit");
+    const type = document.getElementById("userAccountEditType").value;
+    const userId = document.getElementById("userAccountEditId").value;
+    const status = editStatus.value;
+    const payload = type === "staff"
+      ? { action: "update_staff", user_id: userId, role: editRole.value, status }
+      : { action: "update_customer", user_id: userId, full_name: editName.value.trim(), phone: editPhone.value.trim(), status };
+    save.disabled = true; save.textContent = "Saving...";
+    editMessage.textContent = "Saving account changes securely...";
+    try {
+      const { data, error } = await supabase.functions.invoke("manage-user-accounts", { body: payload });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "The account could not be updated.");
+      closeEditModal();
+      notify(data.message || "Account updated.");
+      await loadAccounts();
+    } catch (error) {
+      editMessage.textContent = await getStaffFunctionErrorMessage(error);
+    } finally { save.disabled = false; save.textContent = "Save Changes"; }
+  });
+
+  [staffSearch, staffRoleFilter, staffStatusFilter].forEach(input => input.addEventListener(input === staffSearch ? "input" : "change", renderStaffRows));
+  [customerSearch, customerStatusFilter].forEach(input => input.addEventListener(input === customerSearch ? "input" : "change", renderCustomerRows));
 
   try {
-    const { data, error } = await supabase.rpc("get_org_a_user_directory");
-    if (error) {
-      const denied = error.code === "42501" ||
-        /permission denied|not authorized|authentication required|active administrator access/i.test(String(error.message || ""));
-      setMessage(
-        denied ? "Access denied. Only active Super Admins and active Organization A Admins can view this directory."
-          : "Unable to load Organization A users. " + String(error.message || "Please try again."),
-        denied ? "denied" : "error"
-      );
-      tableBody.replaceChildren();
-      count.textContent = "";
-      return;
-    }
-    directoryRows = Array.isArray(data) ? data : [];
-    setMessage(directoryRows.length ? "Organization A user directory loaded." : "No Organization A users were found.",
-      directoryRows.length ? "success" : "empty");
-    renderRows();
+    await loadAccounts();
     try { await loadInvitations(); }
     catch (inviteError) {
       invitationRows.innerHTML = '<tr><td colspan="6">Unable to load Staff invitations: ' + safeText(inviteError.message || "Please try again.") + '</td></tr>';
       invitationCount.textContent = "Unavailable";
     }
   } catch (error) {
-    const denied = error?.code === "42501" ||
-      /permission denied|not authorized|authentication required|active administrator access/i.test(String(error?.message || ""));
-    setMessage(
-      denied ? "Access denied. Only active Super Admins and active Organization A Admins can view this directory."
-        : "Unable to load Organization A users. Please try again.",
-      denied ? "denied" : "error"
-    );
-    tableBody.replaceChildren();
-    count.textContent = "";
+    const denied = error?.code === "42501" || /permission denied|not authorized|authentication required|active administrator access/i.test(String(error?.message || ""));
+    setMessage(denied ? "Access denied. Only active Organization A Administrators can manage accounts." : "Unable to load accounts. " + String(error?.message || "Please try again."), denied ? "denied" : "error");
+    emptyRow(staffRows, 5, "Accounts could not be loaded.");
+    emptyRow(customerRows, 5, "Accounts could not be loaded.");
+    staffCount.textContent = "—"; customerCount.textContent = "—";
   }
 }
 
