@@ -3484,7 +3484,7 @@ function renderOrganizationCustomerRows() {
         '<td data-label="Type">' + safeText(customer.customer_type) + '</td>' +
         '<td data-label="Total Spent">' + money(getOrganizationCustomerPaidTotal(customer)) + '</td>' +
         '<td data-label="Status"><span class="' + (customer.status === "active" ? "tag" : "pending") + '">' + safeText(customer.status) + '</span></td>' +
-        '<td class="organization-customer-actions" data-label="Actions"><button class="link" type="button" aria-label="Edit customer" data-customer-edit="' + safeText(customer.id) + '">Edit</button></td>';
+        '<td class="organization-customer-actions" data-label="Actions">' + (customer.is_registered_account ? '<span class="customer-account-label">Account</span>' : '<button class="link" type="button" aria-label="Edit customer" data-customer-edit="' + safeText(customer.id) + '">Edit</button>') + '</td>';
       row.style.cursor = "pointer";
       row.addEventListener("click", event => {
         if (event.target.closest("[data-customer-edit]")) return;
@@ -3544,28 +3544,25 @@ function renderOrganizationCustomerDetails() {
     organizationCustomerDisplayName(customer);
 
   document.getElementById("organizationCustomerDetailsSubtitle").textContent =
-    customer.customer_type === "business"
-      ? "Business Account"
-      : "Individual Account";
+    customer.is_registered_account ? "Registered Customer Account" :
+      customer.customer_type === "business" ? "Business Account" : "Individual Account";
 
+  const customerOrderRows = orders.filter(order => order.customer_id === customer.auth_user_id);
   container.innerHTML = `
-    <p><b>Customer Name:</b><br>${safeText(customer.full_name)}</p>
-    <p><b>Business Name:</b><br>${safeText(customer.business_name || "—")}</p>
-    <p><b>Email:</b><br>${safeText(customer.email || "—")}</p>
-    <p><b>Contact Number:</b><br>${safeText(customer.phone || "—")}</p>
-    <p><b>Address:</b><br>${safeText(customer.address || "—")}</p>
-    <p><b>Status:</b> ${safeText(customer.status)}</p>
-    <p><b>Notes:</b><br>${safeText(customer.notes || "—")}</p>
-    <p style="font-size:11px;color:#85877e">
-      Customer since: ${dateText(customer.created_at)}
-    </p>
-    <button class="soft full" id="editSelectedOrganizationCustomer">
-      Edit Customer
-    </button>
+    <div class="organization-customer-detail-grid">
+      <div><small>Customer Name</small><b>${safeText(organizationCustomerDisplayName(customer))}</b></div>
+      <div><small>Account Type</small><b>${customer.is_registered_account ? "Registered Account" : safeText(customer.customer_type || "Individual")}</b></div>
+      <div><small>Email</small><b>${safeText(customer.email || "Not available")}</b></div>
+      <div><small>Contact Number</small><b>${safeText(customer.phone || "Not provided")}</b></div>
+      <div class="wide"><small>Address</small><b>${safeText(customer.address || "Not provided")}</b></div>
+      <div><small>Status</small><b>${safeText(customer.status || "Active")}</b></div>
+      <div><small>Paid Total</small><b>${money(getOrganizationCustomerPaidTotal(customer))}</b></div>
+      <div class="wide"><small>Recent Organization A Orders</small><span>${customerOrderRows.length ? customerOrderRows.slice(0,5).map(order => safeText(order.order_number) + " · " + safeText(money(order.total_amount))).join("<br>") : "No orders yet"}</span></div>
+    </div>
+    ${customer.is_registered_account ? "<p class='customer-account-note'>This is a registered customer account. Edit personal account details from the Customer portal.</p>" : "<button class='soft full' id='editSelectedOrganizationCustomer'>Edit Customer</button>"}
   `;
-
-  document.getElementById("editSelectedOrganizationCustomer").onclick =
-    () => showOrganizationCustomerForm(customer);
+  const editButton = document.getElementById("editSelectedOrganizationCustomer");
+  if (editButton) editButton.onclick = () => showOrganizationCustomerForm(customer);
 }
 
 function showOrganizationCustomerForm(customer) {
