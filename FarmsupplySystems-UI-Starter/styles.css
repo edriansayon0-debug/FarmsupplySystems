@@ -2688,3 +2688,19 @@
     opacity: .7;
   }
 }
+
+/* Users sidebar: separate Staff and Customer account management tables */
+.users-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 14px}
+.users-section-heading h3{margin:0;color:#1b4332;font:700 16px Outfit,sans-serif}
+.users-section-heading p{margin:4px 0 0;color:#85877e;font-size:11px;line-height:1.5}
+.users-section-count{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:26px;padding:3px 9px;border-radius:99px;background:#edf4ed;color:#2d6a4f;font:700 10px 'DM Sans',sans-serif}
+.users-customer-accounts-card,.users-invitations-card{margin-top:16px}
+.users-customer-toolbar{grid-template-columns:minmax(220px,1.8fr) minmax(150px,1fr)}
+#userAccountEditForm{display:grid;gap:13px}
+#userAccountEditForm label{display:grid;gap:6px;color:#526257;font-size:11px;font-weight:700}
+#userAccountEditForm input,#userAccountEditForm select{width:100%;box-sizing:border-box;min-height:41px;border:1px solid #e0e5dc;border-radius:7px;padding:9px 11px;background:#fff;color:#26372c;font:12px 'DM Sans',sans-serif}
+#userAccountEditForm input:focus,#userAccountEditForm select:focus{outline:2px solid #c4dcc9;border-color:#39765a}
+#userAccountEditForm input[readonly]{background:#f5f7f3;color:#66756a}
+#userAccountEditForm label[hidden]{display:none}
+@media(max-width:760px){.users-customer-toolbar{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.users-section-heading{align-items:flex-start;flex-direction:column}.users-section-count{align-self:flex-start}}
