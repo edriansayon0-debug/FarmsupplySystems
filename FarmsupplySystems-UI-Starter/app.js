@@ -1300,7 +1300,7 @@ async function renderReportsPage() {
       "<div class='tablewrap'><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>STOCK</th><th>UNIT</th><th>STOCK VALUE</th></tr></thead><tbody id='reportStockRows'><tr><td colspan='5'>Loading inventory...</td></tr></tbody></table></div>" +
     "</section>" +
     "<section class='card panel reports-panel' data-report-panel='products' hidden><div class='panelhead'><div><h3>Product Performance</h3><p>Top products by paid sales revenue in the selected period</p></div></div><div class='tablewrap'><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>UNITS SOLD</th><th>SALES REVENUE</th></tr></thead><tbody id='reportProductRows'></tbody></table></div></section>" +
-    "<section class='card panel reports-panel' data-report-panel='customers' hidden><div class='panelhead'><div><h3>Customer Insights</h3><p>Order activity in the selected period (customer IDs masked)</p></div></div><div class='tablewrap'><table><thead><tr><th>CUSTOMER</th><th>ORDERS</th><th>ORDER TOTAL</th><th>PAID SALES</th></tr></thead><tbody id='reportCustomerRows'></tbody></table></div></section>" +
+    "<section class='card panel reports-panel' data-report-panel='customers' hidden><div class='panelhead'><div><h3>Customer Insights</h3><p>Order activity in the selected period, grouped by customer name</p></div></div><div class='tablewrap'><table><thead><tr><th>CUSTOMER</th><th>ORDERS</th><th>ORDER TOTAL</th><th>PAID SALES</th></tr></thead><tbody id='reportCustomerRows'></tbody></table></div></section>" +
     "<button class='soft' id='reportRefresh' style='margin-top:14px'>↻ Refresh Reports</button>";
 
   const period = document.getElementById("reportPeriod");
@@ -1314,9 +1314,18 @@ async function renderReportsPage() {
       supabase.from("organization_inventory_settings")
         .select("low_stock_threshold")
         .eq("organization_id", ORG_ID)
-        .maybeSingle()
+        .maybeSingle(),
+      supabase.from("organization_customers")
+        .select("auth_user_id, full_name, business_name")
+        .eq("organization_id", ORG_ID),
+      supabase.from("customer_profiles")
+        .select("id, full_name")
     ]);
     if (results[2].error) throw results[2].error;
+    if (results[3].error) throw results[3].error;
+    if (results[4].error) throw results[4].error;
+    const customerDataForReport = results[3].data || [];
+    const profileDataForReport = results[4].data || [];
     lowStockThreshold = Number(results[2].data?.low_stock_threshold ?? lowStockThreshold);
     const products = results[0] || [];
     const orders = results[1] || [];
@@ -1455,6 +1464,13 @@ async function renderReportsPage() {
     }
     function drawCustomerInsights(periodOrders) {
       const customerSummary = {};
+      const customerNames = new Map();
+      (customerDataForReport || []).forEach(customer => {
+        if (customer.auth_user_id) customerNames.set(customer.auth_user_id, organizationCustomerDisplayName(customer));
+      });
+      (profileDataForReport || []).forEach(profile => {
+        if (!customerNames.has(profile.id)) customerNames.set(profile.id, profile.full_name || "Registered customer");
+      });
       periodOrders.forEach(order => {
         const id = order.customer_id || "Unknown";
         if (!customerSummary[id]) customerSummary[id] = { count: 0, total: 0, paid: 0 };
@@ -1465,7 +1481,7 @@ async function renderReportsPage() {
       });
       document.getElementById("reportCustomerRows").innerHTML =
         Object.entries(customerSummary).sort((x, y) => y[1].total - x[1].total).slice(0, 20).map(([id, row]) =>
-          "<tr><td>" + safeText(id === "Unknown" ? id : id.slice(0, 8) + "…") +
+          "<tr><td>" + safeText(customerNames.get(id) || "Customer name unavailable") +
           "</td><td>" + row.count + "</td><td>" + safeText(money(row.total)) +
           "</td><td>" + safeText(money(row.paid)) + "</td></tr>").join("") ||
         "<tr><td colspan='4'>No customer orders found in the selected period.</td></tr>";
@@ -1558,14 +1574,26 @@ async function loadDashboardData(requestId) {
     supabase.from("organization_inventory_settings")
       .select("low_stock_threshold")
       .eq("organization_id", ORG_ID)
-      .maybeSingle()
+      .maybeSingle(),
+    supabase.from("customer_profiles")
+      .select("id, full_name")
   ]);
   if (results[1].error) throw results[1].error;
   if (results[3].error) throw results[3].error;
+  if (results[4].error) throw results[4].error;
   if (!isDashboardRequestCurrent(requestId)) return false;
   lowStockThreshold = Number(results[3].data?.low_stock_threshold ?? 10);
   dashboardProducts = results[0] || [];
-  dashboardCustomers = results[1].data || [];
+  const customerNames = new Map();
+  (results[1].data || []).forEach(customer => {
+    if (customer.auth_user_id) customerNames.set(customer.auth_user_id, customer);
+  });
+  (results[4].data || []).forEach(profile => {
+    if (!customerNames.has(profile.id)) customerNames.set(profile.id, {
+      auth_user_id: profile.id, full_name: profile.full_name, business_name: null
+    });
+  });
+  dashboardCustomers = Array.from(customerNames.values());
   dashboardOrders = results[2] || [];
   renderDashboardSummary();
   renderDashboardSales();
@@ -3349,7 +3377,7 @@ async function fetchAllOrganizationRows(tableName, columns) {
 
 async function fetchOrganizationCustomers() {
   try {
-    const [customerData, orderData] = await Promise.all([
+    const [customerData, orderData, profileResult] = await Promise.all([
       fetchAllOrganizationRows("organization_customers", `
         id, organization_id, auth_user_id, customer_type, full_name,
         business_name, email, phone, address, status, notes, created_at
@@ -3358,9 +3386,34 @@ async function fetchOrganizationCustomers() {
         id, order_number, created_at, customer_id, total_amount,
         payment_status, order_status, fulfillment_method, payment_method,
         delivery_address, customer_notes
-      `)
+      `),
+      supabase.from("customer_profiles")
+        .select("id, full_name, phone, delivery_address, created_at")
+        .order("full_name", { ascending: true })
     ]);
+    if (profileResult.error) throw profileResult.error;
     organizationCustomers = customerData || [];
+    const knownAccounts = new Set(organizationCustomers.map(customer => customer.auth_user_id).filter(Boolean));
+    (profileResult.data || []).forEach(profile => {
+      if (!knownAccounts.has(profile.id)) {
+        organizationCustomers.push({
+          id: profile.id,
+          organization_id: ORG_ID,
+          auth_user_id: profile.id,
+          customer_type: "individual",
+          full_name: profile.full_name || "",
+          business_name: null,
+          email: null,
+          phone: profile.phone || null,
+          address: profile.delivery_address || null,
+          status: "active",
+          notes: null,
+          created_at: profile.created_at,
+          is_registered_account: true
+        });
+        knownAccounts.add(profile.id);
+      }
+    });
     customers = organizationCustomers.filter(customer => customer.auth_user_id).map(customer => ({
       id: customer.auth_user_id,
       full_name: organizationCustomerDisplayName(customer),
@@ -3370,7 +3423,7 @@ async function fetchOrganizationCustomers() {
     const knownCustomers = new Set(customers.map(customer => customer.id));
     orders.forEach(order => {
       if (!knownCustomers.has(order.customer_id)) {
-        customers.push({ id: order.customer_id, full_name: "Customer", phone: null });
+        customers.push({ id: order.customer_id, full_name: "Customer name unavailable", phone: null });
         knownCustomers.add(order.customer_id);
       }
     });
