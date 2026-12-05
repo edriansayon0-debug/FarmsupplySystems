@@ -168,14 +168,19 @@ async function renderStaffPOS() {
       "<button type='button' class='staff-button' data-staff-action='add-pos-item'>Add to Sale</button></section>" +
       "<section class='staff-panel'><div class='staff-panel-heading'><div><h3>Current Sale</h3><p>Review items before completing checkout</p></div></div>" +
       "<div id='staffPosBasket'>" + staffBasketMarkup() + "</div>" +
-      "<label class='staff-field'><span>Customer (optional)</span><select id='staffPosCustomer'><option value=''>Walk-in Customer</option>" + staffCustomers.map(function (customer) {
+      "<label class='staff-field'><span>Existing Customer (optional)</span><select id='staffPosCustomer'><option value=''>Anonymous Walk-in Customer</option>" + staffCustomers.map(function (customer) {
         return "<option value='" + staffEscape(customer.id) + "'>" + staffEscape(customer.business_name || customer.full_name) + "</option>";
       }).join("") + "</select></label>" +
+      "<label class='staff-field'><span>New Walk-in Customer Name (optional)</span><input id='staffPosNewCustomerName' type='text' maxlength='80' autocomplete='name' placeholder='Enter customer name'></label>" +
+      "<label class='staff-field'><span>Phone Number (optional)</span><input id='staffPosNewCustomerPhone' type='tel' maxlength='20' autocomplete='tel' placeholder='09XX XXX XXXX'></label>" +
+      "<p class='staff-small-note'>Leave these fields blank for an anonymous walk-in sale. A named customer is saved to the Customers list.</p>" +
       "<label class='staff-field'><span>Payment Method</span><select id='staffPosPayment'><option value='cash'>Cash</option><option value='gcash'>GCash</option><option value='bank_transfer'>Bank Transfer</option></select></label>" +
       "<div class='staff-pos-total'><span>Sale Total</span><strong id='staffPosTotal'>" + staffEscape(staffMoney(staffBasketTotal())) + "</strong></div>" +
       "<button type='button' class='staff-button' id='staffCompleteSale' data-staff-action='complete-pos' " + (staffBasket.size ? "" : "disabled") + ">Complete Sale</button>" +
       "<p class='staff-small-note'>Prices and stock are rechecked by the database during checkout. POS records are not official receipts.</p></section></div>" + await renderStaffSalesHistory();
     document.getElementById("staffPosCustomer").addEventListener("change", function () { staffSaleKey = newSaleKey(); });
+    document.getElementById("staffPosNewCustomerName").addEventListener("input", function () { staffSaleKey = newSaleKey(); });
+    document.getElementById("staffPosNewCustomerPhone").addEventListener("input", function () { staffSaleKey = newSaleKey(); });
     document.getElementById("staffPosPayment").addEventListener("change", function () { staffSaleKey = newSaleKey(); });
   } catch (error) {
     staffContent.innerHTML = "<div class='staff-error'><h2>Unable to open POS</h2><p>" + staffEscape(error.message || "Please try again.") + "</p><button type='button' class='staff-button' data-staff-page='pos'>Try Again</button></div>";
@@ -251,13 +256,19 @@ async function completeStaffPOS() {
   if (staffSaleBusy || !staffBasket.size) return;
   const button = document.getElementById("staffCompleteSale");
   const customer = document.getElementById("staffPosCustomer");
+  const newCustomerName = document.getElementById("staffPosNewCustomerName");
+  const newCustomerPhone = document.getElementById("staffPosNewCustomerPhone");
   const payment = document.getElementById("staffPosPayment");
+  if (newCustomerName?.value.trim() && customer?.value) return staffNotice("Choose an existing customer or enter a new walk-in customer, not both.", "error");
+  if (newCustomerPhone?.value.trim() && !newCustomerName?.value.trim()) return staffNotice("Enter the walk-in customer name before adding a phone number.", "error");
   staffSaleBusy = true;
   if (button) { button.disabled = true; button.textContent = "Saving Sale..."; }
   try {
-    const result = await supabase.rpc("create_admin_pos_sale", {
+    const result = await supabase.rpc("create_admin_pos_sale_with_customer", {
       p_organization_id: STAFF_ORG_ID,
       p_customer_id: customer?.value || null,
+      p_customer_name: newCustomerName?.value.trim() || null,
+      p_customer_phone: newCustomerPhone?.value.trim() || null,
       p_payment_method: payment?.value || "cash",
       p_idempotency_key: staffSaleKey,
       p_items: Array.from(staffBasket.values()).map(function (line) { return { product_id: line.product.id, quantity: Number(line.quantity) }; })
