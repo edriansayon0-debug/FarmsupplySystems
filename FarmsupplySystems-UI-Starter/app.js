@@ -70,6 +70,21 @@ function money(value) {
   });
 }
 
+async function getStaffFunctionErrorMessage(error) {
+  const fallback = error?.message || "The Staff invitation request failed.";
+  const context = error?.context;
+  if (!context || typeof context.clone !== "function") return fallback;
+  try {
+    const raw = await context.clone().text();
+    if (!raw) return fallback;
+    let body;
+    try { body = JSON.parse(raw); } catch { return raw.slice(0, 500) || fallback; }
+    return body?.error || body?.message || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function safeText(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => {
     const entities = {
@@ -380,7 +395,7 @@ async function renderOrgAUsersPage() {
       notify("Staff invitation sent to " + email + ".");
       await loadInvitations();
     } catch (error) {
-      inviteMessage.textContent = error.message || "Unable to send the Staff invitation.";
+      inviteMessage.textContent = await getStaffFunctionErrorMessage(error);
     } finally { send.disabled = false; send.textContent = "Send Invitation"; }
   });
 
@@ -397,7 +412,7 @@ async function renderOrgAUsersPage() {
       if (!data?.success) throw new Error(data?.error || "The invitation action failed.");
       notify(data.message || "Invitation updated.");
       await loadInvitations();
-    } catch (error) { notify(error.message || "Unable to update invitation."); button.disabled = false; button.textContent = action === "resend" ? "Resend" : "Cancel"; }
+    } catch (error) { notify(await getStaffFunctionErrorMessage(error)); button.disabled = false; button.textContent = action === "resend" ? "Resend" : "Cancel"; }
   });
 
   searchInput.addEventListener("input", renderRows);
