@@ -2504,3 +2504,41 @@
   .app .organization-customer-detail-grid > .wide { grid-column: auto; }
   .app .reports-sales-chart { min-height: 190px; height: 190px; gap: 8px; }
 }
+
+
+/* Customer Shopping Collection hero uses the same farm photograph as sign-in. */
+.customer-portal .shop-hero {
+  min-height: 245px;
+  background:
+    linear-gradient(90deg, rgba(13, 35, 23, .82) 0%, rgba(20, 45, 30, .68) 48%, rgba(20, 45, 30, .22) 100%),
+    url("./assets/login-farm-background.webp") center / cover no-repeat;
+}
+.customer-portal .shop-hero-copy { max-width: 470px; }
+.customer-portal .shop-hero-copy > span { color: #e1ebd8; }
+.customer-portal .shop-hero-copy h2 {
+  color: #fff;
+  font-size: clamp(30px, 4vw, 42px);
+  line-height: 1.06;
+}
+.customer-portal .shop-hero-copy p {
+  max-width: 390px;
+  color: #f0f4eb;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.customer-portal .shop-hero-copy a {
+  background: #e7eddd;
+  color: #1c4636;
+}
+.customer-portal .shop-hero-art { display: none; }
+.customer-portal .shop-hero-note {
+  background: rgba(255,255,255,.94);
+}
+.customer-portal .shop-hero-note strong { color: #1c4636; }
+.customer-portal .shop-hero-note small { color: #536454; }
+@media (max-width: 720px) {
+  .customer-portal .shop-hero { min-height: 260px; padding: 22px 20px; }
+  .customer-portal .shop-hero-copy h2 { font-size: 31px; }
+  .customer-portal .shop-hero-copy p { max-width: 100%; font-size: 11px; }
+  .customer-portal .shop-hero-note { right: 12px; bottom: 12px; }
+}
