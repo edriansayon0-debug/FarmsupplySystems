@@ -201,7 +201,8 @@ function showCustomer(profile) {
   const sidebarName = document.getElementById("customerSidebarName");
   const avatar = document.getElementById("customerAvatar");
   if (sidebarName) sidebarName.textContent = displayName;
-  if (avatar) avatar.textContent = displayName.substring(0, 2).toUpperCase();
+  setCustomerAvatar(avatar, displayName, profile.avatar_url);
+  applyCustomerTheme(profile.theme_preference || "system");
 
   createCartElements();
 createOrderHistoryElements();
@@ -308,7 +309,7 @@ async function loadAdminProfile(user) {
 async function loadCustomerProfile(user) {
   const { data: profile, error } = await supabase
     .from("customer_profiles")
-    .select("id, full_name, phone, delivery_address")
+    .select("id, full_name, phone, delivery_address, avatar_url, theme_preference")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -1591,111 +1592,153 @@ customerSort?.addEventListener("change", () => {
 // CUSTOMER ACCOUNT PROFILE
 // ==========================================
 
+function setCustomerAvatar(element, name, url) {
+  if (!element) return;
+  const initials = String(name || "Customer").trim().split(/\s+/).filter(Boolean).map(part => part[0]).join("").slice(0, 2).toUpperCase() || "CU";
+  element.replaceChildren();
+  let safeUrl = null;
+  try { const parsed = new URL(String(url || "").trim()); if (parsed.protocol === "https:" && parsed.hostname && !parsed.username && !parsed.password) safeUrl = parsed.href; } catch {}
+  if (!safeUrl) { element.textContent = initials; return; }
+  const image = document.createElement("img");
+  image.alt = ""; image.referrerPolicy = "no-referrer"; image.src = safeUrl;
+  image.addEventListener("error", () => element.replaceChildren(document.createTextNode(initials)), { once: true });
+  element.appendChild(image);
+}
+
+function applyCustomerTheme(preference) {
+  const theme = ["light", "dark", "system"].includes(preference) ? preference : "system";
+  if (!customerScreen) return;
+  customerScreen.dataset.theme = theme;
+  customerScreen.classList.toggle("customer-theme-dark", theme === "dark" || (theme === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches));
+}
+
 function createCustomerAccountElements() {
   if (document.getElementById("customerAccountProfile")) return;
-
   const section = document.createElement("section");
   section.id = "customerAccountProfile";
   section.className = "customer-account-profile";
   section.innerHTML = `
-    <div class="customer-account-profile-heading">
-      <div>
-        <p class="customer-account-profile-eyebrow">YOUR ACCOUNT</p>
-        <h2>My Account Settings</h2>
-        <p>Keep your contact details up to date for your farm orders.</p>
-      </div>
-    </div>
+    <div class="customer-account-profile-heading"><div>
+      <p class="customer-account-profile-eyebrow">YOUR ACCOUNT</p>
+      <h2>My Account Settings</h2>
+      <p>Manage your profile, password, appearance, and delivery details.</p>
+    </div></div>
     <form id="customerAccountProfileForm" class="customer-account-profile-form">
-      <div class="customer-account-profile-field">
-        <label for="customerProfileEmail">Email address</label>
-        <input id="customerProfileEmail" type="email" autocomplete="email" disabled>
-        <small>Your email is managed by your sign-in account.</small>
-      </div>
-      <div class="customer-account-profile-field">
-        <label for="customerProfileFullName">Full name</label>
-        <input id="customerProfileFullName" type="text" maxlength="100" autocomplete="name" required>
-      </div>
-      <div class="customer-account-profile-field">
-        <label for="customerProfilePhone">Contact number</label>
-        <input id="customerProfilePhone" type="tel" maxlength="30" autocomplete="tel" placeholder="Enter your contact number">
-      </div>
-      <div class="customer-account-profile-field customer-account-profile-address-field">
-        <label for="customerProfileDeliveryAddress">Saved delivery address</label>
-        <textarea id="customerProfileDeliveryAddress" rows="3" maxlength="500" autocomplete="street-address" placeholder="House or unit, street, barangay, city, province"></textarea>
-        <small>This address will be filled in automatically for delivery checkout. You can edit it before placing an order.</small>
-      </div>
-      <div class="customer-account-profile-actions">
-        <p id="customerAccountProfileMessage" role="status" aria-live="polite"></p>
-        <button type="submit" id="saveCustomerAccountProfile" class="customer-account-profile-save">Save changes</button>
-      </div>
+      <div class="customer-account-profile-field"><label for="customerProfileEmail">Email address</label><input id="customerProfileEmail" type="email" autocomplete="email" disabled><small>Your email is managed by your sign-in account.</small></div>
+      <div class="customer-account-profile-field"><label for="customerProfileFullName">Full name</label><input id="customerProfileFullName" type="text" maxlength="100" autocomplete="name" required></div>
+      <div class="customer-account-profile-field"><label for="customerProfilePhone">Contact number</label><input id="customerProfilePhone" type="tel" maxlength="30" autocomplete="tel" placeholder="Enter your contact number"></div>
+      <div class="customer-account-profile-field"><label for="customerProfileDeliveryAddress">Saved delivery address</label><textarea id="customerProfileDeliveryAddress" rows="3" maxlength="500" autocomplete="street-address" placeholder="House or unit, street, barangay, city, province"></textarea><small>This address will be filled in automatically for delivery checkout.</small></div>
+      <div class="customer-account-profile-field"><label for="customerProfileTheme">Appearance</label><select id="customerProfileTheme"><option value="system">Default (use device setting)</option><option value="light">Light</option><option value="dark">Dark</option></select><small>Your choice is saved to your account.</small></div>
+      <div class="customer-account-profile-field"><label for="customerProfileAvatarFile">Profile picture</label><input id="customerProfileAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"><small>Choose an image from your device or gallery. JPG, PNG, or WebP, maximum 2 MB.</small><div class="customer-avatar-preview" id="customerAvatarPreview"></div></div>
+      <div class="customer-account-profile-field customer-account-profile-address-field"><label for="customerProfileAvatarUrl">Or use an image URL</label><input id="customerProfileAvatarUrl" type="url" inputmode="url" placeholder="https://example.com/profile-picture.jpg"><small>Use a secure HTTPS image link. A selected file takes priority over the URL.</small></div>
+      <div class="customer-account-profile-actions"><p id="customerAccountProfileMessage" role="status" aria-live="polite"></p><button type="submit" id="saveCustomerAccountProfile" class="customer-account-profile-save">Save changes</button></div>
     </form>
-  `;
-
+    <div class="customer-account-security"><h3>Change password</h3><p>Confirm your current password before setting a new one.</p>
+      <form id="customerPasswordForm" class="customer-password-form">
+        <label>Current password<input id="customerCurrentPassword" type="password" autocomplete="current-password" required></label>
+        <label>New password<input id="customerNewPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label>Confirm new password<input id="customerConfirmPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+        <div class="customer-account-profile-actions"><p id="customerPasswordMessage" role="status" aria-live="polite"></p><button type="submit" id="customerChangePassword" class="customer-account-profile-save">Update password</button></div>
+      </form>
+    </div>`;
   const mount = document.getElementById("customerOrderHistoryMount");
   const history = document.getElementById("customerOrderHistory");
-  if (mount) mount.insertBefore(section, history || null);
-  else customerProducts.parentElement.appendChild(section);
+  if (mount) mount.insertBefore(section, history || null); else customerProducts.parentElement.appendChild(section);
 
   const form = document.getElementById("customerAccountProfileForm");
   const emailInput = document.getElementById("customerProfileEmail");
   const nameInput = document.getElementById("customerProfileFullName");
   const phoneInput = document.getElementById("customerProfilePhone");
   const addressInput = document.getElementById("customerProfileDeliveryAddress");
+  const themeInput = document.getElementById("customerProfileTheme");
+  const avatarFile = document.getElementById("customerProfileAvatarFile");
+  const avatarUrl = document.getElementById("customerProfileAvatarUrl");
+  const preview = document.getElementById("customerAvatarPreview");
   const message = document.getElementById("customerAccountProfileMessage");
   const saveButton = document.getElementById("saveCustomerAccountProfile");
-
   nameInput.value = currentCustomer?.full_name || "";
   phoneInput.value = currentCustomer?.phone || "";
   addressInput.value = currentCustomer?.delivery_address || "";
+  themeInput.value = currentCustomer?.theme_preference || "system";
+  avatarUrl.value = currentCustomer?.avatar_url || "";
+  setCustomerAvatar(preview, currentCustomer?.full_name, currentCustomer?.avatar_url);
+  supabase.auth.getUser().then(({ data, error }) => { if (!error && emailInput) emailInput.value = data.user?.email || ""; });
 
-  supabase.auth.getUser().then(({ data, error }) => {
-    if (!error && emailInput) emailInput.value = data.user?.email || "";
+  avatarFile.addEventListener("change", () => {
+    const file = avatarFile.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      avatarFile.value = ""; message.textContent = "Choose a JPG, PNG, or WebP image no larger than 2 MB."; return;
+    }
+    setCustomerAvatar(preview, currentCustomer?.full_name, URL.createObjectURL(file));
   });
+  avatarUrl.addEventListener("input", () => { if (!avatarFile.files?.length) setCustomerAvatar(preview, currentCustomer?.full_name, avatarUrl.value); });
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (!currentCustomer) return;
-
-    const fullName = nameInput.value.trim();
-    const phone = phoneInput.value.trim();
-    const deliveryAddress = addressInput.value.trim();
-    if (!fullName) {
-      message.textContent = "Please enter your full name.";
-      return;
-    }
-
-    saveButton.disabled = true;
-    message.textContent = "Saving your profile...";
-
+    const fullName = nameInput.value.trim(), phone = phoneInput.value.trim(), deliveryAddress = addressInput.value.trim(), themePreference = themeInput.value;
+    if (!fullName) { message.textContent = "Please enter your full name."; return; }
+    saveButton.disabled = true; message.textContent = "Saving your profile...";
     try {
-      const { data, error } = await supabase
-        .from("customer_profiles")
-        .update({
-          full_name: fullName,
-          phone: phone || null,
-          delivery_address: deliveryAddress || null,
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", currentCustomer.id)
-        .select("id, full_name, phone, delivery_address")
-        .maybeSingle();
-
+      let avatarValue = currentCustomer.avatar_url || null;
+      const file = avatarFile.files?.[0];
+      if (file) {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) throw new Error("Choose a JPG, PNG, or WebP image no larger than 2 MB.");
+        const extension = ({ "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" })[file.type];
+        const objectPath = currentCustomer.id + "/profile-" + Date.now() + "." + extension;
+        const { error: uploadError } = await supabase.storage.from("customer-avatars").upload(objectPath, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+        if (uploadError) throw uploadError;
+        avatarValue = supabase.storage.from("customer-avatars").getPublicUrl(objectPath).data.publicUrl;
+      } else if (avatarUrl.value.trim()) {
+        let parsed;
+        try { parsed = new URL(avatarUrl.value.trim()); } catch { throw new Error("Enter a valid image URL."); }
+        if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) throw new Error("Profile picture URLs must use HTTPS.");
+        avatarValue = parsed.href;
+      }
+      const { data, error } = await supabase.from("customer_profiles").update({
+        full_name: fullName, phone: phone || null, delivery_address: deliveryAddress || null,
+        avatar_url: avatarValue, theme_preference: themePreference, updated_at: new Date().toISOString()
+      }).eq("id", currentCustomer.id).select("id, full_name, phone, delivery_address, avatar_url, theme_preference").maybeSingle();
       if (error) throw error;
       if (!data) throw new Error("Your profile could not be updated. Please sign in again and retry.");
-
       currentCustomer = { ...currentCustomer, ...data };
       customerName.textContent = data.full_name || "Customer";
       const sidebarName = document.getElementById("customerSidebarName");
-      const avatar = document.getElementById("customerAvatar");
       if (sidebarName) sidebarName.textContent = data.full_name || "Customer";
-      if (avatar) avatar.textContent = (data.full_name || "Customer").substring(0, 2).toUpperCase();
-      message.textContent = "Your profile has been saved.";
+      setCustomerAvatar(document.getElementById("customerAvatar"), data.full_name, data.avatar_url);
+      setCustomerAvatar(preview, data.full_name, data.avatar_url);
+      applyCustomerTheme(data.theme_preference);
+      avatarUrl.value = data.avatar_url || ""; avatarFile.value = "";
+      message.textContent = "Your profile and preferences have been saved.";
     } catch (error) {
       console.error("Customer profile update error:", error);
       message.textContent = error.message || "Unable to save your profile. Please try again.";
-    } finally {
-      saveButton.disabled = false;
-    }
+    } finally { saveButton.disabled = false; }
+  });
+
+  const passwordForm = document.getElementById("customerPasswordForm");
+  const passwordMessage = document.getElementById("customerPasswordMessage");
+  const passwordButton = document.getElementById("customerChangePassword");
+  passwordForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const currentPassword = document.getElementById("customerCurrentPassword").value;
+    const newPassword = document.getElementById("customerNewPassword").value;
+    const confirmPassword = document.getElementById("customerConfirmPassword").value;
+    if (newPassword.length < 8) { passwordMessage.textContent = "Use at least 8 characters for the new password."; return; }
+    if (newPassword !== confirmPassword) { passwordMessage.textContent = "The new passwords do not match."; return; }
+    if (currentPassword === newPassword) { passwordMessage.textContent = "Choose a password different from your current password."; return; }
+    passwordButton.disabled = true; passwordMessage.textContent = "Verifying your current password...";
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user?.email) throw userError || new Error("Unable to verify your signed-in account.");
+      const { error: verifyError } = await supabase.auth.signInWithPassword({ email: userData.user.email, password: currentPassword });
+      if (verifyError) throw new Error("Your current password is incorrect.");
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateError) throw updateError;
+      passwordForm.reset(); passwordMessage.textContent = "Your password has been updated successfully.";
+    } catch (error) { passwordMessage.textContent = error.message || "Unable to update your password. Please try again."; }
+    finally { passwordButton.disabled = false; }
   });
 }
 
