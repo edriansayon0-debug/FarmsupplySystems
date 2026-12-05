@@ -1442,8 +1442,8 @@ async function renderReportsPage() {
       document.getElementById("reportSalesChart").innerHTML = chartData.map(item =>
         "<div class='reports-chart-column' title='" + safeText(item.label + ": " + money(item.total)) +
         "'><b>" + safeText(compactPeso(item.total)) + "</b><i style='height:" +
-        Math.max(item.total > 0 ? 4 : 0, item.total / chartMax * 100) +
-        "%'></i><small>" + safeText(item.label) + "</small></div>").join("");
+        Math.max(item.total > 0 ? 4 : 0, item.total / chartMax * 112) +
+        "px'></i><small>" + safeText(item.label) + "</small></div>").join("");
     }
 
     const restock = products.filter(product => Number(product.stock_quantity) <= lowStockThreshold)
