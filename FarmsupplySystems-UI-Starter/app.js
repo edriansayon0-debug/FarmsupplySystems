@@ -30,6 +30,7 @@ function getAdminPageFromHash(hash) {
 
 let customers = [];
 let orders = [];
+let customerFavorites = [];
 let selectedCustomerId = null;
 let selectedOrderId = null;
 let customerSearch = "";
@@ -2246,11 +2247,16 @@ document.getElementById("period").onchange = renderDashboardSales;
 ========================================= */
 
 async function loadCustomerAndOrderData() {
-  const [customerResult, orderResult] = await Promise.all([
+  const [customerResult, orderResult, favoritesResult] = await Promise.all([
     supabase
       .from("customer_profiles")
       .select("id, full_name, phone")
       .order("full_name", { ascending: true }),
+
+    supabase
+      .from("customer_favorites")
+      .select("id, customer_id, product_id, created_at, products(product_name, product_code)")
+      .order("created_at", { ascending: false }),
 
     supabase
       .from("customer_orders")
@@ -2280,8 +2286,11 @@ async function loadCustomerAndOrderData() {
     throw orderResult.error;
   }
 
+  if (favoritesResult.error) throw favoritesResult.error;
+
   customers = customerResult.data || [];
   orders = orderResult.data || [];
+  customerFavorites = favoritesResult.data || [];
 
   // Add customers who have orders but whose profile
   // was not returned by the customer profile query.
@@ -2558,6 +2567,14 @@ function renderCustomerDetails() {
 
     <div class="panelhead">
       <div>
+        <h3>Favorite Items</h3>
+        <p>Products saved by this customer</p>
+      </div>
+    </div>
+    <div id="customerFavoriteItems" style="margin-top:12px"></div>
+    <hr style="border:0;border-top:1px solid #eee;margin:18px 0">
+    <div class="panelhead">
+      <div>
         <h3>Recent Orders</h3>
         <p>Customer's Organization A orders</p>
       </div>
@@ -2565,6 +2582,25 @@ function renderCustomerDetails() {
 
     <div id="customerRecentOrders" style="margin-top:12px"></div>
   `;
+
+  const favoriteItems = document.getElementById("customerFavoriteItems");
+  const customerFavoriteItems = customerFavorites.filter(favorite => favorite.customer_id === customer.id);
+  if (!customerFavoriteItems.length) {
+    favoriteItems.textContent = "This customer has not saved any favorite items yet.";
+  } else {
+    customerFavoriteItems.forEach(favorite => {
+      const product = favorite.products;
+      const item = document.createElement("div");
+      item.style.padding = "10px 0";
+      item.style.borderBottom = "1px solid #eee";
+      item.innerHTML =
+        '<b style="display:block;color:#1b4332">' + safeText(product?.product_name || "Product name unavailable") + '</b>' +
+        '<small style="display:block;color:#85877e;margin-top:4px">' +
+        safeText(product?.product_code || "Product code unavailable") +
+        " · Saved " + dateText(favorite.created_at) + "</small>";
+      favoriteItems.appendChild(item);
+    });
+  }
 
   const recentOrders = document.getElementById("customerRecentOrders");
 
