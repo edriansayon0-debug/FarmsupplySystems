@@ -3850,7 +3850,7 @@ async function fetchOrganizationCustomers() {
         request_fingerprint, created_at
       `),
       supabase.from("customer_profiles")
-        .select("id, full_name, phone, delivery_address, created_at")
+        .select("id, full_name, email, phone, delivery_address, created_at")
         .order("full_name", { ascending: true }),
       supabase.from("customer_favorites")
         .select("id, customer_id, product_id, created_at, products(product_name, product_code)")
@@ -3861,7 +3861,12 @@ async function fetchOrganizationCustomers() {
     customerFavorites = favoritesResult.data || [];
     posSales = posSaleData || [];
     organizationCustomers = customerData || [];
+    const profilesByUserId = new Map((profileResult.data || []).map(profile => [profile.id, profile]));
     const knownAccounts = new Set(organizationCustomers.map(customer => customer.auth_user_id).filter(Boolean));
+    organizationCustomers.forEach(customer => {
+      const profile = customer.auth_user_id ? profilesByUserId.get(customer.auth_user_id) : null;
+      if (profile?.email) customer.email = profile.email;
+    });
     (profileResult.data || []).forEach(profile => {
       if (!knownAccounts.has(profile.id)) {
         organizationCustomers.push({
@@ -3871,7 +3876,7 @@ async function fetchOrganizationCustomers() {
           customer_type: "individual",
           full_name: profile.full_name || "",
           business_name: null,
-          email: null,
+          email: profile.email || null,
           phone: profile.phone || null,
           address: profile.delivery_address || null,
           status: "active",
