@@ -2824,3 +2824,141 @@ body.signout-dialog-open { overflow: hidden; }
   .app .admin-mobile-signout{display:inline-flex;align-items:center;justify-content:center}
   .app .topbar .actions{flex-wrap:nowrap}
 }
+
+
+/* Customer mobile menu layout correction: keep the brand row separate from navigation. */
+.shop-mobile-header{display:contents}
+.shop-signout-label{display:none}
+@media(max-width:680px){
+  .customer-portal .shop-sidebar{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    flex-wrap:nowrap;
+    gap:0;
+    width:100%;
+    min-height:0;
+    padding:12px 15px;
+    overflow:visible;
+    box-sizing:border-box;
+  }
+  .customer-portal .shop-mobile-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    width:100%;
+    min-width:0;
+  }
+  .customer-portal .shop-brand{
+    display:flex;
+    align-items:center;
+    flex:1 1 auto;
+    min-width:0;
+    margin:0;
+    gap:10px;
+  }
+  .customer-portal .shop-brand>span:last-child{min-width:0}
+  .customer-portal .shop-brand strong{
+    overflow-wrap:anywhere;
+    line-height:1.25;
+  }
+  .customer-portal .shop-brand small{line-height:1.3}
+  .customer-portal .shop-mobile-menu{
+    display:grid;
+    place-items:center;
+    flex:0 0 40px;
+    width:40px;
+    height:40px;
+    margin-left:auto;
+  }
+  .customer-portal .shop-sidebar>.shop-nav-label,
+  .customer-portal .shop-sidebar>.shop-nav,
+  .customer-portal .shop-sidebar>.shop-sidebar-divider,
+  .customer-portal .shop-sidebar>.shop-category-nav,
+  .customer-portal .shop-sidebar>.shop-help-card,
+  .customer-portal .shop-sidebar>.shop-account{display:none}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav-label,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-sidebar-divider,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-category-nav,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-account{display:flex}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav-label{
+    margin:14px 2px 8px;
+    line-height:1.4;
+  }
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-category-nav{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:5px;
+    width:100%;
+  }
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav .shop-nav-link,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-category-nav button{
+    display:flex;
+    align-items:center;
+    width:100%;
+    min-width:0;
+    min-height:40px;
+    box-sizing:border-box;
+    padding:10px 11px;
+    gap:10px;
+    font-size:11px;
+    line-height:1.35;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav .shop-nav-link span,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-category-nav button span{
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-sidebar-divider{
+    display:block;
+    width:100%;
+    height:1px;
+    margin:12px 0 2px;
+  }
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-account{
+    display:flex;
+    align-items:center;
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+    padding:12px 0 2px;
+    margin:12px 0 0;
+    border-top:1px solid #ffffff22;
+    gap:9px;
+  }
+  .customer-portal.customer-menu-open .shop-account>span:not(.shop-account-avatar){
+    display:block;
+    flex:1 1 auto;
+    min-width:0;
+  }
+  .customer-portal.customer-menu-open .shop-account strong{
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .customer-portal.customer-menu-open .shop-account button{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 auto;
+    min-width:92px;
+    min-height:38px;
+    margin-left:auto;
+    padding:8px 12px;
+    border:1px solid #ffffff40;
+    border-radius:8px;
+    background:#ffffff14;
+    color:#fff;
+    font:600 11px 'DM Sans',sans-serif;
+    white-space:nowrap;
+  }
+  .customer-portal.customer-menu-open .shop-signout-label{display:inline}
+  .customer-portal.customer-menu-open .shop-signout-icon{display:none}
+}
