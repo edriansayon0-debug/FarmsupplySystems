@@ -1874,6 +1874,7 @@ async function loadDashboardData(requestId) {
   lowStockThreshold = Number(results[4].data?.low_stock_threshold ?? 10);
   dashboardProducts = results[0] || [];
   dashboardOrganizationCustomers = results[1].data || [];
+  dashboardOrders = results[2] || [];
   dashboardPOSSales = results[3] || [];
   dashboardProductSalesAvailable = true;
   try {
@@ -1902,7 +1903,6 @@ async function loadDashboardData(requestId) {
     });
   });
   dashboardCustomers = Array.from(customerNames.values());
-  dashboardOrders = results[2] || [];
   renderDashboardSummary();
   renderDashboardSales();
   renderDashboardRecentOrders();
