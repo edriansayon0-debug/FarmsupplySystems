@@ -32,6 +32,46 @@ let passwordRecoveryPending =
   new URLSearchParams(recoveryUrl.hash.replace(/^#/, "")).get("type") === "recovery";
 let authMode = "login";
 
+// Add accessible Show/Hide controls to every password field, including forms
+// rendered later inside the Customer, Staff, and Admin workspaces.
+function enhancePasswordVisibility(root = document) {
+  root.querySelectorAll('input[type="password"]:not([data-password-toggle])').forEach(input => {
+    input.dataset.passwordToggle = "true";
+    const wrapper = document.createElement("span");
+    wrapper.className = "password-field-wrap";
+    input.parentNode.insertBefore(wrapper, input);
+    wrapper.appendChild(input);
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "password-visibility-toggle";
+    toggle.textContent = "Show";
+    toggle.setAttribute("aria-label", "Show password");
+    toggle.setAttribute("aria-pressed", "false");
+    toggle.addEventListener("click", () => {
+      const reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      toggle.textContent = reveal ? "Hide" : "Show";
+      toggle.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
+      toggle.setAttribute("aria-pressed", String(reveal));
+      input.focus({ preventScroll: true });
+    });
+    wrapper.appendChild(toggle);
+  });
+}
+enhancePasswordVisibility();
+const passwordVisibilityObserver = new MutationObserver(records => {
+  records.forEach(record => record.addedNodes.forEach(node => {
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    if (node.matches?.('input[type="password"]')) {
+      enhancePasswordVisibility(node.parentElement || document);
+    } else if (node.querySelector?.('input[type="password"]')) {
+      enhancePasswordVisibility(node);
+    }
+  }));
+});
+passwordVisibilityObserver.observe(document.documentElement, { childList: true, subtree: true });
+
 const loginTitle = document.getElementById("loginTitle");
 const loginDescription = document.getElementById("loginDescription");
 const loginFooter = document.getElementById("loginFooter");
@@ -2563,6 +2603,26 @@ if (customerSignOut) {
     signOutUser(customerSignOut);
   });
 }
+
+const customerMobileMenu = document.getElementById("customerMobileMenu");
+if (customerMobileMenu) {
+  customerMobileMenu.addEventListener("click", () => {
+    const open = customerScreen.classList.toggle("customer-menu-open");
+    customerMobileMenu.setAttribute("aria-expanded", String(open));
+    customerMobileMenu.setAttribute("aria-label", open ? "Close customer menu" : "Open customer menu");
+    customerMobileMenu.textContent = open ? "×" : "☰";
+  });
+  customerScreen?.addEventListener("click", event => {
+    if (!event.target.closest(".shop-nav a, .shop-category-nav button")) return;
+    customerScreen.classList.remove("customer-menu-open");
+    customerMobileMenu.setAttribute("aria-expanded", "false");
+    customerMobileMenu.setAttribute("aria-label", "Open customer menu");
+    customerMobileMenu.textContent = "☰";
+  });
+}
+
+const adminMobileSignOut = document.getElementById("adminMobileSignOut");
+adminMobileSignOut?.addEventListener("click", () => signOutUser(adminMobileSignOut));
 
 // ==========================================
 // MONITOR AUTHENTICATION CHANGES
