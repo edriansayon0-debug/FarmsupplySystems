@@ -3834,7 +3834,7 @@ async function fetchAllOrganizationRows(tableName, columns) {
 
 async function fetchOrganizationCustomers() {
   try {
-    const [customerData, orderData, posSaleData, profileResult, favoritesResult, emailResult] = await Promise.all([
+    const [customerData, orderData, posSaleData, profileResult, favoritesResult] = await Promise.all([
       fetchAllOrganizationRows("organization_customers", `
         id, organization_id, auth_user_id, customer_type, full_name,
         business_name, email, phone, address, status, notes, created_at
@@ -3854,23 +3854,13 @@ async function fetchOrganizationCustomers() {
         .order("full_name", { ascending: true }),
       supabase.from("customer_favorites")
         .select("id, customer_id, product_id, created_at, products(product_name, product_code)")
-        .order("created_at", { ascending: false }),
-      supabase.rpc("get_org_a_customer_emails")
+        .order("created_at", { ascending: false })
     ]);
     if (profileResult.error) throw profileResult.error;
     if (favoritesResult.error) throw favoritesResult.error;
-    if (emailResult.error) throw emailResult.error;
     customerFavorites = favoritesResult.data || [];
     posSales = posSaleData || [];
     organizationCustomers = customerData || [];
-    const customerEmailByUserId = new Map(
-      (emailResult.data || []).map(account => [account.user_id, account.email])
-    );
-    organizationCustomers.forEach(customer => {
-      if (customer.auth_user_id && customerEmailByUserId.has(customer.auth_user_id)) {
-        customer.email = customerEmailByUserId.get(customer.auth_user_id);
-      }
-    });
     const knownAccounts = new Set(organizationCustomers.map(customer => customer.auth_user_id).filter(Boolean));
     (profileResult.data || []).forEach(profile => {
       if (!knownAccounts.has(profile.id)) {
@@ -3881,7 +3871,7 @@ async function fetchOrganizationCustomers() {
           customer_type: "individual",
           full_name: profile.full_name || "",
           business_name: null,
-          email: customerEmailByUserId.get(profile.id) || null,
+          email: null,
           phone: profile.phone || null,
           address: profile.delivery_address || null,
           status: "active",
