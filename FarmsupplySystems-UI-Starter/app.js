@@ -1659,7 +1659,11 @@ async function renderReportsPage() {
         if (action !== "all" && log.action !== action) return false;
         const created = new Date(log.created_at);
         if (fromValue && created < new Date(fromValue + "T00:00:00")) return false;
-        if (toValue && created >= new Date(toValue + "T00:00:00")) return false;
+        if (toValue) {
+          const endExclusive = new Date(toValue + "T00:00:00");
+          endExclusive.setDate(endExclusive.getDate() + 1);
+          if (created >= endExclusive) return false;
+        }
         if (!query) return true;
         const searchable = [log.actor_name, log.action, log.entity_type, log.entity_label,
           log.description, JSON.stringify(log.changed_fields || {})].join(" ").toLowerCase();
