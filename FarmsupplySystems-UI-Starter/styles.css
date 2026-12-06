@@ -2704,3 +2704,24 @@
 #userAccountEditForm label[hidden]{display:none}
 @media(max-width:760px){.users-customer-toolbar{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.users-section-heading{align-items:flex-start;flex-direction:column}.users-section-count{align-self:flex-start}}
+
+/* Reports — Audit Trail */
+.audit-trail-filters{display:grid;grid-template-columns:minmax(180px,1.7fr) repeat(3,minmax(125px,1fr)) auto;align-items:end;gap:10px;margin:4px 0 14px}
+.audit-trail-filters label{display:flex;flex-direction:column;gap:6px;color:#78857a;font-size:9px;font-weight:700}
+.audit-trail-filters input,.audit-trail-filters select{width:100%;min-width:0;border:1px solid #e3e7df;border-radius:7px;background:#fff;padding:9px 10px;color:#39483d;font:inherit;font-size:10px}
+.audit-trail-summary{display:flex;justify-content:space-between;gap:12px;padding:0 0 10px;color:#849087;font-size:9px}
+.audit-trail-table{min-width:850px}
+.audit-trail-table td{vertical-align:top;line-height:1.45}
+.audit-trail-table td:first-child{white-space:nowrap}
+.audit-date{display:block;color:#35473a;font-weight:700}
+.audit-time,.audit-description{display:block;margin-top:3px;color:#929b92;font-size:9px;font-weight:400}
+.audit-action{display:inline-flex;align-items:center;border-radius:20px;padding:4px 8px;font-size:8px;font-weight:800;letter-spacing:.25px}
+.audit-action-create{background:#e8f4eb;color:#276443}
+.audit-action-update{background:#edf2f8;color:#45617d}
+.audit-action-delete{background:#fbeceb;color:#a0443e}
+.audit-change-list{display:flex;flex-direction:column;gap:4px;min-width:150px}
+.audit-change-item{color:#66736a;font-size:9px}
+.audit-change-item b{color:#35473a;text-transform:capitalize}
+.audit-no-change{color:#a0a79f;font-size:9px;font-style:italic}
+@media(max-width:900px){.audit-trail-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-trail-filters label:first-child{grid-column:1/-1}}
+@media(max-width:560px){.audit-trail-filters{grid-template-columns:1fr}.audit-trail-filters label:first-child{grid-column:auto}.audit-trail-summary{flex-direction:column;gap:4px}.audit-trail-panel{padding:13px}}
