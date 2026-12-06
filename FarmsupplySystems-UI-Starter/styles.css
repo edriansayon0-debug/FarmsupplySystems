@@ -2762,3 +2762,22 @@ body.signout-dialog-open { overflow: hidden; }
   .signout-dialog-actions { flex-direction: column-reverse; }
   .signout-dialog-actions button { width: 100%; }
 }
+
+/* Dashboard insights: top products and monthly transaction summary */
+.dashboard-insights-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);gap:14px;margin-top:14px}
+.dashboard-insights-panel{min-width:0}
+.dashboard-insights-table{margin-top:12px}
+.dashboard-insights-table table{min-width:480px}
+.dashboard-insights-table th{padding:9px 8px;font-size:8px}
+.dashboard-insights-table td{padding:10px 8px;font-size:9px}
+.dashboard-product-revenue{color:#267449;font-weight:700}
+.dashboard-monthly-summary{display:grid;gap:0;margin-top:12px}
+.dashboard-monthly-summary>div{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid #f0eee8}
+.dashboard-monthly-summary>div:last-child{border-bottom:0}
+.dashboard-monthly-summary span{color:#70746a;font-size:10px}
+.dashboard-monthly-summary strong{font-size:10px;text-align:right}
+.dashboard-monthly-summary strong:not(.dashboard-not-tracked){color:#267449}
+.dashboard-monthly-summary .dashboard-not-tracked{color:#92948b;font-weight:500}
+.dashboard-summary-note{margin:8px 0 0;color:#92948b;font-size:9px;line-height:1.5}
+@media(max-width:1100px){.dashboard-insights-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.dashboard-insights-panel{padding:14px}.dashboard-monthly-summary>div{padding:11px 0}}
