@@ -2725,3 +2725,40 @@
 .audit-no-change{color:#a0a79f;font-size:9px;font-style:italic}
 @media(max-width:900px){.audit-trail-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-trail-filters label:first-child{grid-column:1/-1}}
 @media(max-width:560px){.audit-trail-filters{grid-template-columns:1fr}.audit-trail-filters label:first-child{grid-column:auto}.audit-trail-summary{flex-direction:column;gap:4px}.audit-trail-panel{padding:13px}}
+
+
+/* Shared sign-out confirmation */
+.signout-dialog-backdrop[hidden] { display: none !important; }
+.signout-dialog-backdrop {
+  position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center;
+  padding: 20px; background: rgba(17, 30, 23, .52); backdrop-filter: blur(3px);
+}
+.signout-dialog {
+  width: min(100%, 420px); padding: 28px; border: 1px solid #e5e9e2; border-radius: 18px;
+  background: #fff; box-shadow: 0 24px 70px rgba(15, 35, 23, .24); text-align: center;
+  animation: signout-dialog-in .18s ease-out;
+}
+.signout-dialog-icon {
+  width: 52px; height: 52px; margin: 0 auto 14px; display: grid; place-items: center;
+  border-radius: 16px; background: #edf5ee; color: #1b4332; font-size: 25px; font-weight: 700;
+}
+.signout-dialog h2 { margin: 0; color: #1b2d23; font: 700 22px/1.25 Outfit, sans-serif; }
+.signout-dialog p { margin: 10px 0 24px; color: #66736a; font-size: 14px; line-height: 1.6; }
+.signout-dialog-actions { display: flex; gap: 10px; justify-content: center; }
+.signout-dialog-actions button {
+  min-height: 42px; padding: 0 17px; border-radius: 9px; font: 600 13px Geist, sans-serif;
+  cursor: pointer; transition: background .15s, transform .15s;
+}
+.signout-dialog-actions button:focus-visible { outline: 3px solid rgba(64, 145, 93, .3); outline-offset: 2px; }
+.signout-cancel { border: 1px solid #dce4dc; background: #fff; color: #34483a; }
+.signout-cancel:hover { background: #f5f8f4; }
+.signout-confirm { border: 1px solid #1b4332; background: #1b4332; color: #fff; }
+.signout-confirm:hover { background: #143426; }
+.signout-dialog-actions button:disabled { opacity: .6; cursor: wait; }
+body.signout-dialog-open { overflow: hidden; }
+@keyframes signout-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 420px) {
+  .signout-dialog { padding: 23px 18px; }
+  .signout-dialog-actions { flex-direction: column-reverse; }
+  .signout-dialog-actions button { width: 100%; }
+}
