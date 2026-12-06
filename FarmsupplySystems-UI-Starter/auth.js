@@ -26,7 +26,10 @@ const recoveryNewPassword = document.getElementById("recoveryNewPassword");
 const recoveryConfirmPassword = document.getElementById("recoveryConfirmPassword");
 const recoverySubmit = document.getElementById("recoverySubmit");
 const recoveryMessage = document.getElementById("recoveryMessage");
-let passwordRecoveryPending = false;
+const recoveryUrl = new URL(window.location.href);
+let passwordRecoveryPending =
+  recoveryUrl.searchParams.get("password-recovery") === "1" ||
+  new URLSearchParams(recoveryUrl.hash.replace(/^#/, "")).get("type") === "recovery";
 let authMode = "login";
 
 const loginTitle = document.getElementById("loginTitle");
@@ -2385,6 +2388,8 @@ async function checkSession() {
     return;
   }
 
+  // A recovery redirect must never be routed through the normal customer/admin
+  // session flow. The URL marker is set when the reset email is requested.
   if (passwordRecoveryPending) {
     showPasswordRecovery();
     return;
@@ -2608,8 +2613,11 @@ forgotPassword.addEventListener("click", async () => {
     return;
   }
 
+  const recoveryRedirect = new URL(window.location.origin);
+  recoveryRedirect.searchParams.set("password-recovery", "1");
+
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: window.location.origin
+    redirectTo: recoveryRedirect.toString()
   });
 
   if (error) {
