@@ -2781,3 +2781,9 @@ body.signout-dialog-open { overflow: hidden; }
 .dashboard-summary-note{margin:8px 0 0;color:#92948b;font-size:9px;line-height:1.5}
 @media(max-width:1100px){.dashboard-insights-grid{grid-template-columns:1fr}}
 @media(max-width:720px){.dashboard-insights-panel{padding:14px}.dashboard-monthly-summary>div{padding:11px 0}}
+
+
+/* PASSWORD RECOVERY — matches the existing customer login card */
+.password-recovery-card[hidden] { display: none !important; }
+.password-recovery-card .auth-submit { margin-top: 22px; }
+.password-recovery-card .auth-message { overflow-wrap: anywhere; }
