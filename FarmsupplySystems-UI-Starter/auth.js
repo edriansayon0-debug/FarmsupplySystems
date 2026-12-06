@@ -420,6 +420,13 @@ loginForm.addEventListener("submit", async (event) => {
   const password = loginPassword.value;
   const isSignup = authMode === "signup";
   const fullName = customerSignupFullName.value.trim();
+  const emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+
+  if (!email || !emailPattern.test(email)) {
+    showMessage("Please enter a valid email address, such as name@gmail.com.");
+    loginEmail.focus();
+    return;
+  }
 
   if (isSignup && fullName.length < 2) {
     showMessage("Please enter your full name.");
@@ -454,6 +461,13 @@ loginForm.addEventListener("submit", async (event) => {
 
       if (error) throw error;
 
+      // Supabase may return an obfuscated user with no identities when the
+      // email is already registered and email confirmation is enabled.
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        showMessage("An account with this email already exists. Please sign in or use Forgot Password.");
+        return;
+      }
+
       if (data.session && data.user) {
         const success = await loadUserAndOpenScreen(data.user, "customer");
         if (success) loginForm.reset();
@@ -461,7 +475,7 @@ loginForm.addEventListener("submit", async (event) => {
         loginForm.reset();
         setAuthMode("login");
         showMessage(
-          "Your account was created. Check your email to confirm your address, then sign in.",
+          "If this email address can receive mail, a confirmation link has been sent. Check your inbox and spam folder before signing in.",
           true
         );
       }
@@ -477,7 +491,18 @@ loginForm.addEventListener("submit", async (event) => {
       if (success) loginForm.reset();
     }
   } catch (error) {
-    showMessage(error.message || "Unable to complete your request. Please try again.");
+    const code = String(error?.code || "").toLowerCase();
+    const message = String(error?.message || "").toLowerCase();
+
+    if (isSignup && (code.includes("email_address_invalid") || message.includes("invalid email"))) {
+      showMessage("This email address is not valid. Check the spelling and enter a working email address.");
+    } else if (isSignup && (code.includes("user_already_exists") || message.includes("already registered") || message.includes("already been registered"))) {
+      showMessage("An account with this email already exists. Please sign in or use Forgot Password.");
+    } else if (isSignup && (code.includes("over_email_send_rate_limit") || message.includes("email rate limit"))) {
+      showMessage("Too many confirmation emails were requested. Please wait a while before trying again.");
+    } else {
+      showMessage(error.message || "Unable to complete your request. Please try again.");
+    }
   } finally {
     window.__stpbAuthRouting = false;
     loginSubmit.disabled = false;
