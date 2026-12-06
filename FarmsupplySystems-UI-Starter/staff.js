@@ -509,12 +509,18 @@ document.getElementById("staffProfileSignOut")?.addEventListener("click",functio
 document.getElementById("staffMenu").addEventListener("click", function () {
   staffSidebar.classList.toggle("open");
 });
-document.getElementById("staffSignOut").addEventListener("click", async function (event) {
+document.getElementById("staffSignOut").addEventListener("click", function (event) {
   const button = event.currentTarget;
-  button.disabled = true;
-  const result = await supabase.auth.signOut();
-  button.disabled = false;
-  if (result.error) staffNotice(result.error.message || "Unable to sign out.", "error");
+  window.requestSignOutConfirmation(async function () {
+    button.disabled = true;
+    const result = await supabase.auth.signOut();
+    button.disabled = false;
+    if (result.error) {
+      staffNotice(result.error.message || "Unable to sign out.", "error");
+      return false;
+    }
+    return true;
+  }, button);
 });
 window.openStaffWorkspace = function (user, profile) {
   staffUser = user;
