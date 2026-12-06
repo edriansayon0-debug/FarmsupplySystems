@@ -2413,13 +2413,16 @@ signOutConfirm?.addEventListener("click", async () => {
   signOutConfirm.disabled = true;
   signOutCancel.disabled = true;
   signOutConfirm.textContent = "Signing out...";
+  let completed = false;
   try {
-    await action();
+    completed = (await action()) !== false;
+  } catch (error) {
+    completed = false;
   } finally {
     signOutConfirm.disabled = false;
     signOutCancel.disabled = false;
     signOutConfirm.textContent = "Yes, sign out";
-    closeSignOutConfirmation();
+    if (completed) closeSignOutConfirmation();
   }
 });
 
@@ -2430,10 +2433,11 @@ async function signOutUser(button) {
     button.disabled = false;
     if (error) {
       showMessage(error.message);
-      throw error;
+      return false;
     }
     customerCart.clear();
     currentCustomer = null;
+    return true;
   }, button);
 }
 
