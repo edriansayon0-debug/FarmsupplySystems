@@ -231,6 +231,22 @@
     </p>
 
   </form>
+
+  <form class="auth-card password-recovery-card" id="passwordRecoveryForm" hidden novalidate>
+    <div class="auth-brand">
+      <span class="logo">♧</span>
+      <span><b>S.T.P.B Farm Supplies<br>&amp; Equipment</b><small>FARM SUPPLY &amp; EQ.</small></span>
+    </div>
+    <p class="auth-kicker">ACCOUNT RECOVERY</p>
+    <h1>Create New Password</h1>
+    <p class="auth-description">Choose a new password for your customer account. You will need to sign in again after it is updated.</p>
+    <label class="auth-label" for="recoveryNewPassword">New password</label>
+    <input class="auth-input" id="recoveryNewPassword" type="password" autocomplete="new-password" minlength="8" required>
+    <label class="auth-label" for="recoveryConfirmPassword">Confirm new password</label>
+    <input class="auth-input" id="recoveryConfirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+    <button class="auth-submit" id="recoverySubmit" type="submit">Update password</button>
+    <p class="auth-message" id="recoveryMessage" role="status" aria-live="polite"></p>
+  </form>
 </section>
 
 
