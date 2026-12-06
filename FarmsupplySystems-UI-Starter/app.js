@@ -3731,7 +3731,7 @@ async function fetchAllOrganizationRows(tableName, columns) {
 
 async function fetchOrganizationCustomers() {
   try {
-    const [customerData, orderData, posSaleData, profileResult] = await Promise.all([
+    const [customerData, orderData, posSaleData, profileResult, favoritesResult] = await Promise.all([
       fetchAllOrganizationRows("organization_customers", `
         id, organization_id, auth_user_id, customer_type, full_name,
         business_name, email, phone, address, status, notes, created_at
@@ -3748,9 +3748,14 @@ async function fetchOrganizationCustomers() {
       `),
       supabase.from("customer_profiles")
         .select("id, full_name, phone, delivery_address, created_at")
-        .order("full_name", { ascending: true })
+        .order("full_name", { ascending: true }),
+      supabase.from("customer_favorites")
+        .select("id, customer_id, product_id, created_at, products(product_name, product_code)")
+        .order("created_at", { ascending: false })
     ]);
     if (profileResult.error) throw profileResult.error;
+    if (favoritesResult.error) throw favoritesResult.error;
+    customerFavorites = favoritesResult.data || [];
     posSales = posSaleData || [];
     organizationCustomers = customerData || [];
     const knownAccounts = new Set(organizationCustomers.map(customer => customer.auth_user_id).filter(Boolean));
@@ -3919,8 +3924,37 @@ function renderOrganizationCustomerDetails() {
       <div><small>Paid Total</small><b>${money(getOrganizationCustomerPaidTotal(customer))}</b></div>
       <div class="wide"><small>Recent Organization A Orders</small><span>${customerOrderRows.length ? customerOrderRows.slice(0,5).map(order => safeText(order.order_number) + " · " + safeText(money(order.total_amount))).join("<br>") : "No orders yet"}</span></div>
     </div>
+    <div class="organization-customer-detail-grid" style="margin-top:12px">
+      <div class="wide">
+        <small>Favorite Items</small>
+        <div id="organizationCustomerFavoriteItems" style="margin-top:8px"></div>
+      </div>
+    </div>
     ${customer.is_registered_account ? "<p class='customer-account-note'>This is a registered customer account. Edit personal account details from the Customer portal.</p>" : "<button class='soft full' id='editSelectedOrganizationCustomer'>Edit Customer</button>"}
   `;
+  const favoriteContainer = document.getElementById("organizationCustomerFavoriteItems");
+  const favoritesForCustomer = customerFavorites.filter(
+    favorite => favorite.customer_id === customer.auth_user_id
+  );
+  if (favoriteContainer) {
+    if (!favoritesForCustomer.length) {
+      favoriteContainer.textContent = "No saved favorite items.";
+    } else {
+      favoritesForCustomer.forEach(favorite => {
+        const product = favorite.products;
+        const item = document.createElement("div");
+        item.style.padding = "8px 0";
+        item.style.borderBottom = "1px solid #e5e9e1";
+        item.innerHTML =
+          '<b style="display:block;color:#1b4332">' +
+          safeText(product?.product_name || "Product name unavailable") + '</b>' +
+          '<small style="display:block;color:#85877e;margin-top:3px">' +
+          safeText(product?.product_code || "Product code unavailable") +
+          " · Saved " + dateText(favorite.created_at) + "</small>";
+        favoriteContainer.appendChild(item);
+      });
+    }
+  }
   const editButton = document.getElementById("editSelectedOrganizationCustomer");
   if (editButton) editButton.onclick = () => showOrganizationCustomerForm(customer);
 }
