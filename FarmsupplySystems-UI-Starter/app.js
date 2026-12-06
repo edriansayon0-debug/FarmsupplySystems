@@ -1392,7 +1392,7 @@ document.getElementById("menu").onclick = () => {
 async function renderReportsPage() {
   content.innerHTML =
     "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Business Intelligence &amp; Product Sales</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p><p class='sales-scope-note' role='note'>Sales figures combine paid online orders and completed POS sales.</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
-    "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Insights</button></nav>" +
+    "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Health</button><button class='reports-tab' data-report-tab='audit'>Audit Trail</button></nav>" +
     "<section class='grid reports-kpis' style='grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px'>" +
       "<article class='card stat'><div>Paid Sales <span class='ico green'>₱</span></div><strong id='reportPaidSales'>Loading...</strong><small>Paid, non-cancelled orders</small></article>" +
       "<article class='card stat'><div>Orders <span class='ico blue'>▤</span></div><strong id='reportOrderCount'>—</strong><small>Orders in selected period</small></article>" +
@@ -1409,7 +1409,19 @@ async function renderReportsPage() {
       "<div class='tablewrap'><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>STOCK</th><th>UNIT</th><th>STOCK VALUE</th></tr></thead><tbody id='reportStockRows'><tr><td colspan='5'>Loading inventory...</td></tr></tbody></table></div>" +
     "</section>" +
     "<section class='card panel reports-panel' data-report-panel='products' hidden><div class='panelhead'><div><h3>Product Performance</h3><p>Top products by paid sales revenue in the selected period</p></div></div><div class='tablewrap'><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>UNITS SOLD</th><th>SALES REVENUE</th></tr></thead><tbody id='reportProductRows'></tbody></table></div></section>" +
-    "<section class='card panel reports-panel' data-report-panel='customers' hidden><div class='panelhead'><div><h3>Customer Insights</h3><p>Order activity in the selected period, grouped by customer name</p></div></div><div class='tablewrap'><table><thead><tr><th>CUSTOMER</th><th>ORDERS</th><th>ORDER TOTAL</th><th>PAID SALES</th></tr></thead><tbody id='reportCustomerRows'></tbody></table></div></section>" +
+    "<section class='card panel reports-panel' data-report-panel='customers' hidden><div class='panelhead'><div><h3>Customer Health</h3><p>Order activity in the selected period, grouped by customer name</p></div></div><div class='tablewrap'><table><thead><tr><th>CUSTOMER</th><th>ORDERS</th><th>ORDER TOTAL</th><th>PAID SALES</th></tr></thead><tbody id='reportCustomerRows'></tbody></table></div></section>" +
+    "<section class='card panel reports-panel audit-trail-panel' data-report-panel='audit' hidden>" +
+      "<div class='panelhead'><div><h3>Organization Activity Log</h3><p>Review recorded changes made across Organization A</p></div><button class='reports-refresh' id='auditRefresh' type='button'>↻ Refresh Activity</button></div>" +
+      "<div class='audit-trail-filters'>" +
+        "<label>Search activity<input id='auditSearch' type='search' placeholder='Search user, action, record...'></label>" +
+        "<label>Action<select id='auditActionFilter'><option value='all'>All actions</option><option value='INSERT'>Created</option><option value='UPDATE'>Updated</option><option value='DELETE'>Deleted</option></select></label>" +
+        "<label>From<input id='auditFromDate' type='date'></label>" +
+        "<label>To<input id='auditToDate' type='date'></label>" +
+        "<button class='reports-refresh' id='auditClearFilters' type='button'>Clear Filters</button>" +
+      "</div>" +
+      "<div class='audit-trail-summary'><span id='auditResultCount'>Loading activity...</span><span>Latest 500 recorded events</span></div>" +
+      "<div class='tablewrap'><table class='audit-trail-table'><thead><tr><th>DATE &amp; TIME</th><th>USER</th><th>ACTION</th><th>MODULE</th><th>RECORD</th><th>CHANGE DETAILS</th></tr></thead><tbody id='auditTrailRows'><tr><td colspan='6'>Loading audit history...</td></tr></tbody></table></div>" +
+    "</section>" +
     "<button class='soft' id='reportRefresh' style='margin-top:14px'>↻ Refresh Reports</button>";
 
   const period = document.getElementById("reportPeriod");
@@ -1629,6 +1641,94 @@ async function renderReportsPage() {
           "</td><td>" + safeText(money(row.paid)) + "</td></tr>").join("") ||
         "<tr><td colspan='4'>No customer orders found in the selected period.</td></tr>";
     }
+    let auditLogs = [];
+    const auditRows = document.getElementById("auditTrailRows");
+    const auditSearch = document.getElementById("auditSearch");
+    const auditActionFilter = document.getElementById("auditActionFilter");
+    const auditFromDate = document.getElementById("auditFromDate");
+    const auditToDate = document.getElementById("auditToDate");
+    const auditResultCount = document.getElementById("auditResultCount");
+
+    function renderAuditTrail() {
+      if (!auditRows) return;
+      const query = String(auditSearch?.value || "").trim().toLowerCase();
+      const action = auditActionFilter?.value || "all";
+      const fromValue = auditFromDate?.value || "";
+      const toValue = auditToDate?.value || "";
+      const filtered = auditLogs.filter(log => {
+        if (action !== "all" && log.action !== action) return false;
+        const created = new Date(log.created_at);
+        if (fromValue && created < new Date(fromValue + "T00:00:00")) return false;
+        if (toValue && created >= new Date(toValue + "T00:00:00")) return false;
+        if (!query) return true;
+        const searchable = [log.actor_name, log.action, log.entity_type, log.entity_label,
+          log.description, JSON.stringify(log.changed_fields || {})].join(" ").toLowerCase();
+        return searchable.includes(query);
+      });
+      auditResultCount.textContent = "Showing " + filtered.length.toLocaleString("en-PH") +
+        " of " + auditLogs.length.toLocaleString("en-PH") + " activities";
+      if (!filtered.length) {
+        auditRows.innerHTML = "<tr><td colspan='6'>" +
+          (auditLogs.length ? "No activities match these filters." : "No audit activity has been recorded yet.") +
+          "</td></tr>";
+        return;
+      }
+      auditRows.innerHTML = filtered.map(log => {
+        const date = new Date(log.created_at);
+        const dateLabel = date.toLocaleDateString("en-PH", {year:"numeric",month:"short",day:"2-digit"});
+        const timeLabel = date.toLocaleTimeString("en-PH", {hour:"2-digit",minute:"2-digit"});
+        const actionLabel = log.action === "INSERT" ? "Created" :
+          log.action === "UPDATE" ? "Updated" : log.action === "DELETE" ? "Deleted" : log.action;
+        const actionClass = log.action === "DELETE" ? "audit-action-delete" :
+          log.action === "INSERT" ? "audit-action-create" : "audit-action-update";
+        const changes = log.changed_fields && typeof log.changed_fields === "object"
+          ? Object.entries(log.changed_fields) : [];
+        const changeText = changes.length ? changes.map(([key, value]) => {
+          const oldValue = value && Object.prototype.hasOwnProperty.call(value, "old") ? value.old : null;
+          const newValue = value && Object.prototype.hasOwnProperty.call(value, "new") ? value.new : null;
+          const detail = oldValue !== null && newValue !== null ? String(oldValue) + " → " + String(newValue) :
+            newValue !== null ? "Set to " + String(newValue) : oldValue !== null ? "Was " + String(oldValue) : "Changed";
+          return "<span class='audit-change-item'><b>" + safeText(key.replace(/_/g, " ")) +
+            ":</b> " + safeText(detail) + "</span>";
+        }).join("") : "<span class='audit-no-change'>No field-level details</span>";
+        return "<tr><td><span class='audit-date'>" + safeText(dateLabel) +
+          "</span><small class='audit-time'>" + safeText(timeLabel) + "</small></td><td>" +
+          safeText(log.actor_name || "System / Automated") + "</td><td><span class='audit-action " +
+          actionClass + "'>" + safeText(actionLabel) + "</span></td><td>" +
+          safeText(String(log.entity_type || "").replace(/_/g, " ")) + "</td><td><b>" +
+          safeText(log.entity_label || "—") + "</b><small class='audit-description'>" +
+          safeText(log.description || "") + "</small></td><td><div class='audit-change-list'>" +
+          changeText + "</div></td></tr>";
+      }).join("");
+    }
+
+    async function loadAuditTrail() {
+      if (auditRows) auditRows.innerHTML = "<tr><td colspan='6'>Loading audit history...</td></tr>";
+      const {data,error} = await supabase.from("audit_logs")
+        .select("id, actor_name, action, entity_type, entity_label, description, changed_fields, created_at")
+        .eq("organization_id", ORG_ID).order("created_at", {ascending:false}).limit(500);
+      if (error) {
+        console.error("Audit trail load error:", error);
+        auditLogs = [];
+        auditResultCount.textContent = "Audit history could not be loaded";
+        auditRows.innerHTML = "<tr><td colspan='6'>Unable to load audit history. Check administrator access and try again.</td></tr>";
+        return;
+      }
+      auditLogs = data || [];
+      renderAuditTrail();
+    }
+
+    [auditSearch,auditActionFilter,auditFromDate,auditToDate].forEach(control => {
+      if (control) control.addEventListener("input",renderAuditTrail);
+    });
+    document.getElementById("auditClearFilters").onclick = () => {
+      auditSearch.value = ""; auditActionFilter.value = "all";
+      auditFromDate.value = ""; auditToDate.value = "";
+      renderAuditTrail();
+    };
+    document.getElementById("auditRefresh").onclick = loadAuditTrail;
+    loadAuditTrail();
+
     document.querySelectorAll("[data-report-tab]").forEach(tab => {
       tab.onclick = () => {
         document.querySelectorAll("[data-report-tab]").forEach(item => item.classList.toggle("active", item === tab));
