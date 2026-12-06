@@ -2787,3 +2787,40 @@ body.signout-dialog-open { overflow: hidden; }
 .password-recovery-card[hidden] { display: none !important; }
 .password-recovery-card .auth-submit { margin-top: 22px; }
 .password-recovery-card .auth-message { overflow-wrap: anywhere; }
+
+
+/* Password visibility controls shared by Login, Customer, Staff and Admin forms. */
+.password-field-wrap{position:relative;display:flex;align-items:center;width:100%;min-width:0}
+.password-field-wrap>input{flex:1;min-width:0;padding-right:64px!important}
+.password-visibility-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);min-width:48px;min-height:30px;padding:4px 7px;border:0;border-radius:6px;background:#edf3ed;color:#24583a;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+.password-visibility-toggle:hover,.password-visibility-toggle:focus-visible{background:#dfece1;outline:2px solid #2d6a4f;outline-offset:1px}
+
+/* Mobile customer navigation and account sign-out. */
+.shop-mobile-menu{display:none;flex:0 0 38px;width:38px;height:38px;border:1px solid #dfe6dc;border-radius:9px;background:#fff;color:#1b4332;font-size:19px;cursor:pointer}
+.admin-mobile-signout{display:none;border:1px solid #d8e3d9;border-radius:8px;background:#edf5ef;color:#1b4332;padding:9px 12px;font:600 11px 'DM Sans',sans-serif;white-space:nowrap;cursor:pointer}
+@media(max-width:680px){
+  .customer-portal .shop-mobile-menu{display:grid;place-items:center}
+  .customer-portal .shop-breadcrumb{display:none}
+  .customer-portal .shop-sidebar{position:relative;z-index:30;flex-wrap:wrap}
+  .customer-portal .shop-sidebar>.shop-nav-label,
+  .customer-portal .shop-sidebar>.shop-nav,
+  .customer-portal .shop-sidebar>.shop-sidebar-divider,
+  .customer-portal .shop-sidebar>.shop-category-nav,
+  .customer-portal .shop-sidebar>.shop-help-card{display:none}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav-label,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-sidebar-divider,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-category-nav{display:grid}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav-label{grid-column:1/-1;margin:10px 2px 0}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:5px}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-sidebar-divider{grid-column:1/-1;width:100%;margin:8px 0}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-category-nav{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:5px}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-category-nav button,
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-nav .shop-nav-link{min-width:0;padding:9px 7px;font-size:10px}
+  .customer-portal.customer-menu-open .shop-account{display:flex;grid-column:1/-1;width:100%;padding:10px 0 0;margin-top:8px;border-top:1px solid #ffffff22}
+  .customer-portal.customer-menu-open .shop-account>span:not(.shop-account-avatar){display:block;min-width:0}
+  .customer-portal.customer-menu-open .shop-account button{display:block;min-width:38px;min-height:38px;margin-left:auto}
+  .customer-portal.customer-menu-open .shop-topbar{top:0}
+  .app .admin-mobile-signout{display:inline-flex;align-items:center;justify-content:center}
+  .app .topbar .actions{flex-wrap:nowrap}
+}
