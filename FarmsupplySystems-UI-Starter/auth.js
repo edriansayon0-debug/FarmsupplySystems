@@ -1637,7 +1637,7 @@ function createCustomerAccountElements() {
       <p>Manage your profile, password, appearance, and delivery details.</p>
     </div></div>
     <form id="customerAccountProfileForm" class="customer-account-profile-form">
-      <div class="customer-account-profile-field"><label for="customerProfileEmail">Email address</label><input id="customerProfileEmail" type="email" maxlength="254" autocomplete="email" placeholder="Enter your email address" required><small>You can add or change your sign-in email here. We will send a confirmation link to the new address.</small></div>
+      <div class="customer-account-profile-field"><label for="customerProfileEmail">Email address</label><input id="customerProfileEmail" type="email" maxlength="254" autocomplete="email" placeholder="Enter your email address"><small>You can add or change your sign-in email here. We will send a confirmation link to the new address.</small></div>
       <div class="customer-account-profile-field"><label for="customerProfileFullName">Full name</label><input id="customerProfileFullName" type="text" maxlength="100" autocomplete="name" required></div>
       <div class="customer-account-profile-field"><label for="customerProfilePhone">Contact number</label><input id="customerProfilePhone" type="tel" maxlength="30" autocomplete="tel" placeholder="Enter your contact number"></div>
       <div class="customer-account-profile-field"><label for="customerProfileDeliveryAddress">Saved delivery address</label><textarea id="customerProfileDeliveryAddress" rows="3" maxlength="500" autocomplete="street-address" placeholder="House or unit, street, barangay, city, province"></textarea><small>This address will be filled in automatically for delivery checkout.</small></div>
@@ -1696,7 +1696,7 @@ function createCustomerAccountElements() {
     const fullName = nameInput.value.trim(), phone = phoneInput.value.trim(), deliveryAddress = addressInput.value.trim(), themePreference = themeInput.value;
     const requestedEmail = emailInput.value.trim().toLowerCase();
     if (!fullName) { message.textContent = "Please enter your full name."; return; }
-    if (!requestedEmail || !emailInput.validity.valid) { message.textContent = "Please enter a valid email address."; emailInput.focus(); return; }
+    if (requestedEmail && !emailInput.validity.valid) { message.textContent = "Please enter a valid email address."; emailInput.focus(); return; }
     saveButton.disabled = true; message.textContent = "Saving your profile...";
     try {
       let avatarValue = currentCustomer.avatar_url || null;
@@ -1732,13 +1732,13 @@ function createCustomerAccountElements() {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) throw authError || new Error("Your sign-in session could not be verified.");
       const currentEmail = String(authData.user.email || "").trim().toLowerCase();
-      if (requestedEmail !== currentEmail) {
+      if (requestedEmail && requestedEmail !== currentEmail) {
         const { error: emailUpdateError } = await supabase.auth.updateUser({ email: requestedEmail });
         if (emailUpdateError) throw new Error("Your profile was saved, but the email change could not be requested: " + emailUpdateError.message);
         emailInput.value = requestedEmail;
         message.textContent = "Your profile was saved. Check " + requestedEmail + " for the confirmation link. Your sign-in email will update after you confirm it.";
       } else {
-        message.textContent = "Your profile and preferences have been saved.";
+        message.textContent = requestedEmail ? "Your profile and preferences have been saved." : "Your profile and preferences have been saved. You can add an email address anytime.";
       }
     } catch (error) {
       console.error("Customer profile update error:", error);
