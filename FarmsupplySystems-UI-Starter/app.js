@@ -1415,7 +1415,7 @@ async function renderReportsPage() {
       "<div class='panelhead'><div><h3>Organization Activity Log</h3><p>Review recorded changes made across Organization A</p></div><button class='reports-refresh' id='auditRefresh' type='button'>↻ Refresh Activity</button></div>" +
       "<div class='audit-trail-filters'>" +
         "<label>Search activity<input id='auditSearch' type='search' placeholder='Search user, action, record...'></label>" +
-        "<label>Action<select id='auditActionFilter'><option value='all'>All actions</option><option value='INSERT'>Created</option><option value='UPDATE'>Updated</option><option value='DELETE'>Deleted</option></select></label>" +
+        "<label>Action<select id='auditActionFilter'><option value='all'>All actions</option><option value='INSERT'>Created</option><option value='UPDATE'>Updated</option></select></label>" +
         "<label>From<input id='auditFromDate' type='date'></label>" +
         "<label>To<input id='auditToDate' type='date'></label>" +
         "<button class='reports-refresh' id='auditClearFilters' type='button'>Clear Filters</button>" +
