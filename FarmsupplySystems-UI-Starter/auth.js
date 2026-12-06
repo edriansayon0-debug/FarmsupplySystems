@@ -420,7 +420,7 @@ loginForm.addEventListener("submit", async (event) => {
   const password = loginPassword.value;
   const isSignup = authMode === "signup";
   const fullName = customerSignupFullName.value.trim();
-  const emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   if (!email || !emailPattern.test(email)) {
     showMessage("Please enter a valid email address, such as name@gmail.com.");
