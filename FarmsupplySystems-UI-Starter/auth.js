@@ -475,7 +475,7 @@ loginForm.addEventListener("submit", async (event) => {
         loginForm.reset();
         setAuthMode("login");
         showMessage(
-          "If this email address can receive mail, a confirmation link has been sent. Check your inbox and spam folder before signing in.",
+          "If this email address is eligible for registration, Supabase will send a confirmation email. Check your inbox and spam folder. If you already have an account, please sign in or use Forgot Password.",
           true
         );
       }
