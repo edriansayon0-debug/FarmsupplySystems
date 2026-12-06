@@ -310,7 +310,7 @@ async function loadAdminProfile(user) {
 async function loadCustomerProfile(user) {
   const { data: profile, error } = await supabase
     .from("customer_profiles")
-    .select("id, full_name, phone, delivery_address, avatar_url, theme_preference, is_active")
+    .select("id, full_name, email, phone, delivery_address, avatar_url, theme_preference, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -1678,7 +1678,7 @@ function createCustomerAccountElements() {
   themeInput.value = currentCustomer?.theme_preference || "system";
   avatarUrl.value = currentCustomer?.avatar_url || "";
   setCustomerAvatar(preview, currentCustomer?.full_name, currentCustomer?.avatar_url);
-  supabase.auth.getUser().then(({ data, error }) => { if (!error && emailInput) emailInput.value = data.user?.email || ""; });
+  supabase.auth.getUser().then(({ data, error }) => { if (!error && emailInput) emailInput.value = currentCustomer?.email || data.user?.email || ""; });
 
   avatarFile.addEventListener("change", () => {
     const file = avatarFile.files?.[0];
@@ -1715,9 +1715,9 @@ function createCustomerAccountElements() {
         avatarValue = parsed.href;
       }
       const { data, error } = await supabase.from("customer_profiles").update({
-        full_name: fullName, phone: phone || null, delivery_address: deliveryAddress || null,
+        full_name: fullName, email: requestedEmail || null, phone: phone || null, delivery_address: deliveryAddress || null,
         avatar_url: avatarValue, theme_preference: themePreference, updated_at: new Date().toISOString()
-      }).eq("id", currentCustomer.id).select("id, full_name, phone, delivery_address, avatar_url, theme_preference").maybeSingle();
+      }).eq("id", currentCustomer.id).select("id, full_name, email, phone, delivery_address, avatar_url, theme_preference").maybeSingle();
       if (error) throw error;
       if (!data) throw new Error("Your profile could not be updated. Please sign in again and retry.");
       currentCustomer = { ...currentCustomer, ...data };
