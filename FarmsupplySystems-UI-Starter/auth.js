@@ -2371,19 +2371,70 @@ async function checkSession() {
 // LOGOUT
 // ==========================================
 
+const signOutDialog = document.getElementById("signOutDialog");
+const signOutCancel = document.getElementById("signOutCancel");
+const signOutConfirm = document.getElementById("signOutConfirm");
+let pendingSignOutAction = null;
+let signOutReturnFocus = null;
+
+function closeSignOutConfirmation() {
+  if (!signOutDialog || signOutDialog.hidden) return;
+  signOutDialog.hidden = true;
+  document.body.classList.remove("signout-dialog-open");
+  pendingSignOutAction = null;
+  if (signOutReturnFocus && document.contains(signOutReturnFocus)) signOutReturnFocus.focus();
+}
+
+window.requestSignOutConfirmation = function (action, trigger) {
+  if (!signOutDialog) {
+    if (window.confirm("Are you sure you want to sign out?")) action();
+    return;
+  }
+  pendingSignOutAction = action;
+  signOutReturnFocus = trigger || document.activeElement;
+  signOutDialog.hidden = false;
+  document.body.classList.add("signout-dialog-open");
+  signOutCancel?.focus();
+};
+
+signOutCancel?.addEventListener("click", closeSignOutConfirmation);
+signOutDialog?.addEventListener("click", event => {
+  if (event.target === signOutDialog) closeSignOutConfirmation();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && signOutDialog && !signOutDialog.hidden) {
+    event.preventDefault();
+    closeSignOutConfirmation();
+  }
+});
+signOutConfirm?.addEventListener("click", async () => {
+  if (!pendingSignOutAction) return;
+  const action = pendingSignOutAction;
+  signOutConfirm.disabled = true;
+  signOutCancel.disabled = true;
+  signOutConfirm.textContent = "Signing out...";
+  try {
+    await action();
+  } finally {
+    signOutConfirm.disabled = false;
+    signOutCancel.disabled = false;
+    signOutConfirm.textContent = "Yes, sign out";
+    closeSignOutConfirmation();
+  }
+});
+
 async function signOutUser(button) {
-  button.disabled = true;
-
-  const { error } = await supabase.auth.signOut();
-
-  button.disabled = false;
-
-  if (error) {
-    showMessage(error.message);
-  } else {
+  window.requestSignOutConfirmation(async () => {
+    button.disabled = true;
+    const { error } = await supabase.auth.signOut();
+    button.disabled = false;
+    if (error) {
+      showMessage(error.message);
+      throw error;
+    }
     customerCart.clear();
     currentCustomer = null;
-  }
+  }, button);
 }
 
 const adminProfileMenu = document.getElementById("adminProfileMenu");
