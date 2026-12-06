@@ -1778,6 +1778,10 @@ let dashboardProducts = [];
 let dashboardOrders = [];
 let dashboardPOSSales = [];
 let dashboardCustomers = [];
+let dashboardOrganizationCustomers = [];
+let dashboardOrderItems = [];
+let dashboardPOSSaleItems = [];
+let dashboardProductSalesAvailable = true;
 
 async function fetchDashboardProducts() {
   const size = 500;
@@ -1829,12 +1833,30 @@ async function fetchDashboardPOSSales(startDate) {
   return rows;
 }
 
+async function fetchDashboardLineItems(table, parentColumn, parentIds, amountColumn) {
+  const ids = Array.from(new Set(parentIds || []));
+  const rows = [];
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const batch = ids.slice(offset, offset + 100);
+    for (let from = 0; ; from += 500) {
+      const { data, error } = await supabase.from(table)
+        .select(parentColumn + ", product_id, product_name, quantity, " + amountColumn)
+        .in(parentColumn, batch).range(from, from + 499);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < 500) break;
+    }
+  }
+  return rows.map(item => ({ parent_id:item[parentColumn], product_id:item.product_id,
+    product_name:item.product_name, quantity:item.quantity, revenue:item[amountColumn] }));
+}
+
 async function loadDashboardData(requestId) {
   const previousYearStart = new Date(new Date().getFullYear() - 1, 0, 1);
   const results = await Promise.all([
     fetchDashboardProducts(),
     supabase.from("organization_customers")
-      .select("auth_user_id, full_name, business_name")
+      .select("auth_user_id, full_name, business_name, created_at")
       .eq("organization_id", ORG_ID),
     fetchDashboardOrders(previousYearStart),
     fetchDashboardPOSSales(previousYearStart),
@@ -1851,7 +1873,25 @@ async function loadDashboardData(requestId) {
   if (!isDashboardRequestCurrent(requestId)) return false;
   lowStockThreshold = Number(results[4].data?.low_stock_threshold ?? 10);
   dashboardProducts = results[0] || [];
+  dashboardOrganizationCustomers = results[1].data || [];
   dashboardPOSSales = results[3] || [];
+  dashboardProductSalesAvailable = true;
+  try {
+    const [onlineItems, posItems] = await Promise.all([
+      fetchDashboardLineItems("customer_order_items", "order_id",
+        dashboardOrders.filter(isDashboardPaidSale).map(order => order.id), "subtotal"),
+      fetchDashboardLineItems("pos_sale_items", "sale_id",
+        dashboardPOSSales.map(sale => sale.id), "line_total")
+    ]);
+    if (!isDashboardRequestCurrent(requestId)) return false;
+    dashboardOrderItems = onlineItems;
+    dashboardPOSSaleItems = posItems;
+  } catch (itemError) {
+    console.warn("Dashboard product sales could not be loaded:", itemError);
+    dashboardOrderItems = [];
+    dashboardPOSSaleItems = [];
+    dashboardProductSalesAvailable = false;
+  }
   const customerNames = new Map();
   (results[1].data || []).forEach(customer => {
     if (customer.auth_user_id) customerNames.set(customer.auth_user_id, customer);
@@ -1867,6 +1907,7 @@ async function loadDashboardData(requestId) {
   renderDashboardSales();
   renderDashboardRecentOrders();
   renderDashboardLowStock();
+  renderDashboardInsights();
   return true;
 }
 
@@ -1888,6 +1929,68 @@ function dashboardStockStatus(product) {
 
 function dashboardStockRangeText() {
   return lowStockThreshold === 1 ? "1 unit" : "1–" + lowStockThreshold.toLocaleString("en-PH") + " units";
+}
+
+function getDashboardPhilippineMonthBounds(referenceDate = new Date()) {
+  const dateText = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(referenceDate);
+  const [year, month] = dateText.split("-").map(Number);
+  return { start:new Date(Date.UTC(year, month - 1, 1) - 8 * 60 * 60 * 1000),
+    end:new Date(Date.UTC(year, month, 1) - 8 * 60 * 60 * 1000) };
+}
+
+function renderDashboardInsights() {
+  const topRows = document.getElementById("dashboardTopProducts");
+  const bounds = getDashboardPhilippineMonthBounds();
+  const paidOrders = dashboardOrders.filter(order => {
+    const created = new Date(order.created_at);
+    return created >= bounds.start && created < bounds.end && isDashboardPaidSale(order);
+  });
+  const paidOrderIds = new Set(paidOrders.map(order => order.id));
+  const monthPosSales = dashboardPOSSales.filter(sale => {
+    const created = new Date(sale.created_at);
+    return created >= bounds.start && created < bounds.end;
+  });
+  const successfulCount = paidOrders.length + monthPosSales.length;
+  const newCustomers = dashboardOrganizationCustomers.filter(customer => {
+    const created = new Date(customer.created_at);
+    return customer.created_at && created >= bounds.start && created < bounds.end;
+  }).length;
+  const setText = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+  setText("dashboardMonthlySuccessfulSales", successfulCount.toLocaleString("en-PH") + " Orders");
+  setText("dashboardMonthlyNewCustomers", newCustomers.toLocaleString("en-PH") + " Members");
+  if (!topRows) return;
+  if (!dashboardProductSalesAvailable) {
+    topRows.innerHTML = "<tr><td colspan='4'>Product sales could not be loaded. Refresh to try again.</td></tr>";
+    return;
+  }
+  const productsById = new Map(dashboardProducts.map(product => [product.id, product]));
+  const totals = new Map();
+  const addItem = (item, isOnline) => {
+    if (isOnline && !paidOrderIds.has(item.parent_id)) return;
+    const product = productsById.get(item.product_id);
+    const name = item.product_name || product?.product_name || "Unnamed product";
+    const key = item.product_id || name;
+    if (!totals.has(key)) totals.set(key, {name,category:product?.category || "—",unit:product?.unit || "units",quantity:0,revenue:0});
+    const total = totals.get(key);
+    total.quantity += Number(item.quantity || 0);
+    total.revenue += Number(item.revenue || 0);
+    if (total.category === "—" && product?.category) total.category = product.category;
+    if (total.unit === "units" && product?.unit) total.unit = product.unit;
+  };
+  dashboardOrderItems.forEach(item => addItem(item, true));
+  const posIds = new Set(monthPosSales.map(sale => sale.id));
+  dashboardPOSSaleItems.forEach(item => { if (posIds.has(item.parent_id)) addItem(item, false); });
+  const topProducts = Array.from(totals.values()).filter(p => p.quantity > 0)
+    .sort((a,b) => b.revenue-a.revenue || b.quantity-a.quantity).slice(0,5);
+  if (!topProducts.length) {
+    topRows.innerHTML = "<tr><td colspan='4'>No completed product sales recorded this month.</td></tr>";
+    return;
+  }
+  topRows.innerHTML = topProducts.map(product =>
+    "<tr><td>" + safeText(product.name) + "</td><td>" + safeText(product.category) +
+    "</td><td>" + product.quantity.toLocaleString("en-PH") + " " + safeText(product.unit) +
+    "</td><td class='dashboard-product-revenue'>" + safeText(money(product.revenue)) + "</td></tr>"
+  ).join("");
 }
 
 function renderDashboardSummary() {
