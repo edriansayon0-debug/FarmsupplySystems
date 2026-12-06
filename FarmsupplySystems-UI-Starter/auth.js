@@ -21,6 +21,12 @@ const forgotPassword = document.getElementById("forgotPassword");
 const customerSignupFields = document.getElementById("customerSignupFields");
 const customerSignupFullName = document.getElementById("customerSignupFullName");
 const authModeToggle = document.getElementById("authModeToggle");
+const passwordRecoveryForm = document.getElementById("passwordRecoveryForm");
+const recoveryNewPassword = document.getElementById("recoveryNewPassword");
+const recoveryConfirmPassword = document.getElementById("recoveryConfirmPassword");
+const recoverySubmit = document.getElementById("recoverySubmit");
+const recoveryMessage = document.getElementById("recoveryMessage");
+let passwordRecoveryPending = false;
 let authMode = "login";
 
 const loginTitle = document.getElementById("loginTitle");
@@ -117,6 +123,8 @@ function setAdminAvatar(element,name,url){if(!element)return;const initials=getA
 function clearAdminAvatars(){setAdminAvatar(document.getElementById("sidebarAvatar"),"ST",null);setAdminAvatar(document.getElementById("headerAvatar"),"ST",null);}
 
 function showLogin() {
+  if (loginForm) loginForm.hidden = false;
+  if (passwordRecoveryForm) passwordRecoveryForm.hidden = true;
   clearAdminAvatars();
   window.__stpbStaffMode = false;
   window.__stpbAuthRouting = false;
@@ -124,6 +132,23 @@ function showLogin() {
   app.style.display = "none";
   if (customerScreen) customerScreen.style.display = "none";
   if (staffScreen) staffScreen.style.display = "none";
+}
+
+function showPasswordRecovery() {
+  passwordRecoveryPending = true;
+  window.__stpbAuthRouting = true;
+  clearAdminAvatars();
+  if (app) app.style.display = "none";
+  if (customerScreen) customerScreen.style.display = "none";
+  if (staffScreen) staffScreen.style.display = "none";
+  authScreen.style.display = "grid";
+  loginForm.hidden = true;
+  passwordRecoveryForm.hidden = false;
+  recoveryMessage.textContent = "";
+  recoveryMessage.classList.remove("success");
+  recoveryNewPassword.value = "";
+  recoveryConfirmPassword.value = "";
+  recoveryNewPassword.focus();
 }
 
 function showDashboard(user, profile) {
@@ -2360,6 +2385,11 @@ async function checkSession() {
     return;
   }
 
+  if (passwordRecoveryPending) {
+    showPasswordRecovery();
+    return;
+  }
+
   if (data.session) {
     await loadUserAndOpenScreen(data.session.user);
   } else {
@@ -2509,6 +2539,11 @@ if (customerSignOut) {
 // ==========================================
 
 supabase.auth.onAuthStateChange((event) => {
+  if (event === "PASSWORD_RECOVERY") {
+    showPasswordRecovery();
+    return;
+  }
+
   if (event === "SIGNED_OUT") {
     customerCart.clear();
     currentCustomer = null;
@@ -2523,6 +2558,46 @@ supabase.auth.onAuthStateChange((event) => {
 // ==========================================
 // FORGOT PASSWORD
 // ==========================================
+
+passwordRecoveryForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const newPassword = recoveryNewPassword.value;
+  const confirmPassword = recoveryConfirmPassword.value;
+
+  if (newPassword.length < 8) {
+    recoveryMessage.textContent = "Use at least 8 characters for your new password.";
+    recoveryNewPassword.focus();
+    return;
+  }
+  if (newPassword !== confirmPassword) {
+    recoveryMessage.textContent = "The passwords do not match. Please try again.";
+    recoveryConfirmPassword.focus();
+    return;
+  }
+
+  recoverySubmit.disabled = true;
+  recoverySubmit.textContent = "Updating password...";
+  recoveryMessage.textContent = "Updating your password securely...";
+  recoveryMessage.classList.remove("success");
+
+  try {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+
+    passwordRecoveryPending = false;
+    await supabase.auth.signOut();
+    passwordRecoveryForm.reset();
+    showLogin();
+    loginForm.reset();
+    setAuthMode("login");
+    showMessage("Your password has been updated. Please sign in with your new password.", true);
+  } catch (error) {
+    recoveryMessage.textContent = error.message || "Unable to update your password. Please request a new reset link and try again.";
+  } finally {
+    recoverySubmit.disabled = false;
+    recoverySubmit.textContent = "Update password";
+  }
+});
 
 forgotPassword.addEventListener("click", async () => {
   const email = loginEmail.value.trim();
