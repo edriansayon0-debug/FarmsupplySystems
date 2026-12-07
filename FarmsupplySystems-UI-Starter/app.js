@@ -470,7 +470,7 @@ async function renderOrgAUsersPage() {
     document.getElementById("userAccountEditTitle").textContent = type === "staff" ? "Edit Staff Account" : "Edit Customer Account";
     document.getElementById("userAccountEditDescription").textContent = "Only the account status can be changed. Other account details are read-only.";
     editName.value = user.name || "";
-    editName.readOnly = type === "staff";
+    editName.readOnly = true;
     editEmail.value = user.email || "";
     editRoleLabel.hidden = type !== "staff";
     editPhoneLabel.hidden = type !== "customer";
@@ -865,7 +865,7 @@ async function renderProductsPage() {
   function generateNextProductCode() {
     const usedCodes = new Set(products.map(item => String(item.product_code || "").trim().toUpperCase()));
     let next = products.reduce((highest, item) => {
-      const match = String(item.product_code || "").trim().match(/^FS-(\\d+)$/i);
+      const match = String(item.product_code || "").trim().match(/^FS-(\d+)$/i);
       return match ? Math.max(highest, Number(match[1])) : highest;
     }, 0) + 1;
     let candidate = "FS-" + String(next).padStart(3, "0");
@@ -2136,83 +2136,52 @@ function dashboardSalesBetween(start, end) {
 }
 
 function renderDashboardSales() {
-  const select = document.getElementById("period");
-  const bars = document.getElementById("salesBars");
-  const axis = document.getElementById("salesAxis");
-  if (!select || !bars || !axis) return;
-
-  const now = new Date();
-  const key = select.value || "7months";
-  let start;
-  let previousStart;
-  const labels = [];
-  const values = [];
-
-  if (key === "30days") {
-    start = new Date(now.getTime() - 30 * 86400000);
-    previousStart = new Date(now.getTime() - 60 * 86400000);
-    const interval = (now.getTime() - start.getTime()) / 5;
-    for (let i = 0; i < 5; i++) {
-      const a = new Date(start.getTime() + interval * i);
-      const b = new Date(start.getTime() + interval * (i + 1));
-      labels.push("W" + (i + 1));
-      values.push(dashboardSalesBetween(a, b));
-    }
-  } else if (key === "year") {
-    start = new Date(now.getFullYear(), 0, 1);
-    previousStart = new Date(now.getFullYear() - 1, 0, 1);
-    for (let month = 0; month <= now.getMonth(); month++) {
-      const a = new Date(now.getFullYear(), month, 1);
-      const b = new Date(now.getFullYear(), month + 1, 1);
-      labels.push(a.toLocaleDateString("en-PH", { month: "short" }));
-      values.push(dashboardSalesBetween(a, b));
-    }
-  } else {
-    start = new Date(now.getFullYear(), now.getMonth() - 6, 1);
-    previousStart = new Date(now.getFullYear(), now.getMonth() - 13, 1);
-    for (let i = 0; i < 7; i++) {
-      const a = new Date(now.getFullYear(), now.getMonth() - 6 + i, 1);
-      const b = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
-      labels.push(a.toLocaleDateString("en-PH", { month: "short" }));
-      values.push(dashboardSalesBetween(a, b));
-    }
+  const chart = document.getElementById("salesCategoryBars");
+  if (!chart) return;
+  if (!dashboardProductSalesAvailable) {
+    chart.innerHTML = "<p class='category-sales-empty'>Product sales details could not be loaded. Refresh the dashboard to try again.</p>";
+    return;
   }
 
-  const current = dashboardSalesBetween(start, now);
-  const previous = dashboardSalesBetween(previousStart, start);
-  const max = Math.max(0, ...values);
-  let axisMax = 1;
-  if (max > 0) {
-    const magnitude = Math.pow(10, Math.floor(Math.log10(max)));
-    const scaled = max / magnitude;
-    axisMax = (scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 5 ? 5 : 10) * magnitude;
+  const paidOrderIds = new Set(dashboardOrders.filter(isDashboardPaidSale).map(order => String(order.id)));
+  const posSaleIds = new Set(dashboardPOSSales.map(sale => String(sale.id)));
+  const productsById = new Map(dashboardProducts.map(product => [String(product.id), product]));
+  const categoryTotals = new Map();
+
+  const addItem = (item, isOnlineOrder) => {
+    const parentId = String(item.parent_id || "");
+    if (isOnlineOrder && !paidOrderIds.has(parentId)) return;
+    if (!isOnlineOrder && !posSaleIds.has(parentId)) return;
+    const product = productsById.get(String(item.product_id || ""));
+    const category = String(product?.category || "Other / Uncategorized").trim() || "Other / Uncategorized";
+    if (!categoryTotals.has(category)) categoryTotals.set(category, 0);
+    categoryTotals.set(category, categoryTotals.get(category) + Number(item.revenue || 0));
+  };
+
+  dashboardOrderItems.forEach(item => addItem(item, true));
+  dashboardPOSSaleItems.forEach(item => addItem(item, false));
+
+  const ranked = Array.from(categoryTotals.entries())
+    .filter(([, revenue]) => Number.isFinite(revenue) && revenue > 0)
+    .sort((a, b) => b[1] - a[1]);
+
+  if (!ranked.length) {
+    chart.innerHTML = "<p class='category-sales-empty'>No paid product sales have been recorded by category yet.</p>";
+    return;
   }
 
-  axis.innerHTML = [1, .75, .5, .25, 0].map(f =>
-    "<span>" + compactPeso(axisMax * f) + "</span>"
-  ).join("");
-  bars.innerHTML = values.map((value, i) => {
-    const height = value / axisMax * 100;
-    return "<div title='" + safeText(labels[i]) + ": " + safeText(money(value)) +
-      "'><i class='" + (i === values.length - 1 ? "current" : "") +
-      "' style='height:" + height + "%'></i><small>" +
-      safeText(labels[i]) + "</small></div>";
+  const visible = ranked.slice(0, 8);
+  if (ranked.length > visible.length) {
+    const otherRevenue = ranked.slice(8).reduce((sum, item) => sum + item[1], 0);
+    visible.push(["Other Categories", otherRevenue]);
+  }
+  const maximum = Math.max(...visible.map(([, revenue]) => revenue), 1);
+  chart.innerHTML = visible.map(([category, revenue]) => {
+    const height = Math.max(4, revenue / maximum * 100);
+    return "<div class='category-sales-bar' title='" + safeText(category) + ": " + safeText(money(revenue)) + "'>" +
+      "<i style='height:" + height.toFixed(1) + "%'></i>" +
+      "<small>" + safeText(category) + "</small></div>";
   }).join("");
-
-  const totalEl = document.getElementById("salesPeriodTotal");
-  const compareEl = document.getElementById("salesPeriodCompare");
-  if (totalEl) totalEl.textContent = money(current);
-  if (compareEl) {
-    if (previous === 0 && current === 0) {
-      compareEl.textContent = "No paid sales in selected period";
-    } else if (previous === 0) {
-      compareEl.textContent = "Paid sales recorded this period";
-    } else {
-      const change = (current - previous) / previous * 100;
-      compareEl.textContent = (change >= 0 ? "↗ " : "↘ ") +
-        Math.abs(change).toFixed(1) + "% vs. previous period";
-    }
-  }
 }
 
 function renderDashboardRecentOrders() {
@@ -2363,11 +2332,8 @@ function bindDashboardControls() {
   if (refreshButton) {
     refreshButton.onclick = () => refreshDashboardData({ notifySuccess: true });
   }
-  const periodSelect = document.getElementById("period");
-  if (periodSelect) periodSelect.onchange = renderDashboardSales;
 }
 
-document.getElementById("period").onchange = renderDashboardSales;
 
 
 /* =========================================
