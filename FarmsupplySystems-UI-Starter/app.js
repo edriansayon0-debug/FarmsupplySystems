@@ -477,9 +477,6 @@ async function renderOrgAUsersPage() {
     editRole.value = user.role || "staff";
     editPhone.value = user.phone || "";
     editStatus.value = user.status || "active";
-    document.getElementById("userAccountEditNote").textContent = type === "staff"
-      ? "Organization Admins can assign Staff or Organization Admin. Super Admin is protected. At least one active Organization Admin must remain."
-      : "Inactive customers cannot sign in, place orders, or view account order history. Existing orders are retained.";
     document.getElementById("userAccountEditNote").textContent = "Only Account Status is editable here. Name, email, role, and phone details are read-only.";
     editMessage.textContent = "";
     editModal.hidden = false;
