@@ -2978,3 +2978,24 @@ body[data-auth-loading="true"]::before {
   font: 600 14px 'DM Sans', sans-serif;
   letter-spacing: .2px;
 }
+
+
+/* Dashboard — Sales by Crop Category */
+.sales-category-panel{min-width:0}
+.category-sales-chart{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));align-items:end;gap:12px;min-height:122px;margin-top:12px;padding:8px 4px 0;border-bottom:1px solid #e5e1d8}
+.category-sales-bar{height:112px;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px}
+.category-sales-bar i{display:block;width:min(28px,62%);min-height:3px;max-height:100%;background:#2d6a4f;border-radius:4px 4px 0 0}
+.category-sales-bar small{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:#73796f;font-size:9px;line-height:1.25}
+.category-sales-empty{grid-column:1/-1;align-self:center;margin:0;padding:18px 8px;color:#85877e;font-size:11px;text-align:center}
+
+/* Customer sidebar — visually separate each navigation section. */
+.shop-sidebar-divider{flex:0 0 1px}
+.shop-sidebar .shop-mobile-header+.shop-sidebar-divider{margin:18px 3px 22px}
+.shop-sidebar .shop-category-nav+.shop-sidebar-divider{margin:18px 3px 16px}
+
+/* Product Management — dropdown fields and filters. */
+.product-toolbar select{min-width:150px}
+.product-form select{width:100%;box-sizing:border-box;min-height:39px;border:1px solid #e1ddd5;border-radius:7px;background:#fff;padding:9px 11px;color:#26332a;font:400 12px "DM Sans",sans-serif;outline:none}
+.product-form select:focus{border-color:#2d6a4f;box-shadow:0 0 0 3px rgba(45,106,79,.1)}
+#userAccountEditForm select:disabled{opacity:1;background:#f5f7f3;color:#66756a;cursor:not-allowed}
+@media(max-width:760px){.category-sales-chart{gap:7px;grid-template-columns:repeat(auto-fit,minmax(42px,1fr))}.product-toolbar select{min-width:0;flex:1 1 145px}.product-toolbar{align-items:flex-start;flex-direction:column}}
