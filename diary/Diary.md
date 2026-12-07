@@ -183,3 +183,12 @@
 - Admin Dashboard chart is now titled “Sales by Crop Category” and groups paid online-order item revenue and POS item revenue by each product's saved category. The previous month/period revenue chart and period selector were removed from this dashboard card; the Inventory Status card remains unchanged.
 - Updated `FarmsupplySystems-UI-Starter/app.js`, `index.html`, `styles.css`, and this diary directly on `main`. JavaScript compilation and static markup/CSS checks passed. Live browser interaction checks are pending.
 - No database schema, RLS, Storage, Edge Function, customer checkout/order, staff permissions, or Production deployment changes were made. Production deployment requires separate approval.
+
+
+2026-12-08 — Customer Portal navigation views:
+- Separated the Customer Portal sidebar into a store group (Shop Collection, Saved Favorites, Browse Categories) and a distinct account group (My Order History, My Account Settings), with section dividers.
+- Shop Collection and Saved Favorites now use dedicated shopping view state. Favorites clears the prior search/category filter and presents the saved product list without the shop hero, category browsing panel, cart column, or footer.
+- My Order History and My Account Settings now open their own content views instead of appearing below the product list. The dynamically created order-history and account-profile sections are mounted in a separate account-view container and only the selected section is visible.
+- The topbar My Account Settings shortcut opens the account view. Category navigation returns to Shop Collection before applying a category filter. Mobile menu closes after selecting store or account navigation.
+- Updated `FarmsupplySystems-UI-Starter/index.html`, `auth.js`, `styles.css`, and this diary directly on `main`. JavaScript syntax, key navigation/view-state checks, and CSS brace balance passed. Full browser interaction checks are pending.
+- No customer data, order/checkout logic, database policies, admin/staff pages, or Production deployment changes were made.
