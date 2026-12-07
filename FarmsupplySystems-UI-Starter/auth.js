@@ -930,18 +930,7 @@ function renderRecentlyViewedProducts() {
     price.textContent = formatMoney(product.price);
     button.append(name, price);
     button.addEventListener("click", () => {
-      showFavoritesOnly = false;
-      if (customerSearch) customerSearch.value = "";
-      selectedCustomerCategory = "all";
-      document.querySelectorAll("[data-shop-filter]").forEach(filter => {
-        filter.classList.toggle("active", filter.dataset.shopFilter === "all");
-      });
-      document.querySelectorAll("[data-customer-view]").forEach(link => {
-        link.classList.toggle("active", link.dataset.customerView === "shop");
-      });
-      const heading = document.querySelector(".shop-products-heading h2");
-      if (heading) heading.textContent = "Available products";
-      applyCustomerProductView();
+      setCustomerProductMode("shop");
       const card = Array.from(grid.children).find(item =>
         String(item.dataset.productId) === String(product.id)
       );
@@ -1539,26 +1528,61 @@ function applyCustomerProductView() {
     emptyState.remove();
   }
 }
-function setCustomerProductMode(mode) {
-  showFavoritesOnly = mode === "favorites";
+function syncCustomerPortalView() {
+  const mode = customerScreen?.dataset.customerView || "shop";
+  const shopView = document.getElementById("customerShopView");
+  const accountViews = document.getElementById("customerAccountViews");
+  const orderHistory = document.getElementById("customerOrderHistory");
+  const accountProfile = document.getElementById("customerAccountProfile");
+  const isAccountView = mode === "orders" || mode === "account";
 
-  // Favorites should show every saved item regardless of the shop's prior filters.
+  if (shopView) shopView.hidden = isAccountView;
+  if (accountViews) accountViews.hidden = !isAccountView;
+  if (orderHistory) orderHistory.hidden = mode !== "orders";
+  if (accountProfile) accountProfile.hidden = mode !== "account";
+
+  document.querySelectorAll("[data-customer-view]").forEach(link => {
+    const active = link.dataset.customerView === mode;
+    link.classList.toggle("active", active);
+    link.setAttribute("aria-current", active ? "page" : "false");
+  });
+
+  const breadcrumb = document.querySelector(".shop-breadcrumb strong");
+  if (breadcrumb) {
+    const labels = { shop: "Shop collection", favorites: "Saved favorites", orders: "My Order History", account: "My Account Settings" };
+    breadcrumb.textContent = labels[mode] || labels.shop;
+  }
+
+  const heading = document.querySelector(".shop-products-heading h2");
+  if (heading) heading.textContent = mode === "favorites" ? "Saved favorites" : "Available products";
+
+  const search = document.querySelector(".shop-search");
+  if (search) search.hidden = isAccountView;
+}
+
+function setCustomerProductMode(mode) {
+  const nextMode = ["shop", "favorites", "orders", "account"].includes(mode) ? mode : "shop";
+  showFavoritesOnly = nextMode === "favorites";
+  if (customerScreen) customerScreen.dataset.customerView = nextMode;
+
+  // Favorites show all saved items, independent of the shop's prior filters.
   if (showFavoritesOnly) {
     if (customerSearch) customerSearch.value = "";
     selectedCustomerCategory = "all";
     document.querySelectorAll("[data-shop-filter]").forEach(button => {
-      button.classList.toggle("active", button.dataset.shopFilter === "all");
+      const active = button.dataset.shopFilter === "all";
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    document.querySelectorAll("[data-shop-category]").forEach(button => {
+      const active = button.dataset.shopCategory === "all";
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
     });
   }
 
-  document.querySelectorAll("[data-customer-view]").forEach(link => {
-    link.classList.toggle("active", link.dataset.customerView === mode);
-  });
-
-  const heading = document.querySelector(".shop-products-heading h2");
-  if (heading) heading.textContent = showFavoritesOnly ? "Saved favorites" : "Available products";
-
-  applyCustomerProductView();
+  syncCustomerPortalView();
+  if (nextMode === "shop" || nextMode === "favorites") applyCustomerProductView();
 }
 
 document.querySelectorAll("[data-customer-view]").forEach(link => {
@@ -1593,6 +1617,7 @@ document.querySelectorAll("[data-shop-category]").forEach(button => {
 });
 customerSearch?.addEventListener("input", applyCustomerProductView);
 document.getElementById("customerAccountButton")?.addEventListener("click", () => {
+  setCustomerProductMode("account");
   document.getElementById("customerAccountProfile")?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 function applyCustomerProductSort() {
@@ -1747,9 +1772,11 @@ function createCustomerAccountElements() {
         <div class="customer-account-profile-actions"><p id="customerPasswordMessage" role="status" aria-live="polite"></p><button type="submit" id="customerChangePassword" class="customer-account-profile-save">Update password</button></div>
       </form>
     </div>`;
+  section.hidden = true;
   const mount = document.getElementById("customerOrderHistoryMount");
   const history = document.getElementById("customerOrderHistory");
   if (mount) mount.insertBefore(section, history || null); else customerProducts.parentElement.appendChild(section);
+  syncCustomerPortalView();
 
   const topbarAvatar = document.getElementById("customerTopbarAvatar");
   if (topbarAvatar) topbarAvatar.addEventListener("click", () => document.getElementById("customerAccountButton")?.click());
@@ -1909,8 +1936,10 @@ function createOrderHistoryElements() {
     <div id="customerOrderHistoryList" style="margin-top:15px">Loading your orders...</div>
   `;
 
+  section.hidden = true;
   const historyMount = document.getElementById("customerOrderHistoryMount");
   (historyMount || customerProducts.parentElement).appendChild(section);
+  syncCustomerPortalView();
 
   document.getElementById("refreshCustomerOrders").addEventListener("click", loadCustomerOrderHistory);
   const search = document.getElementById("customerOrderSearch");
