@@ -1611,9 +1611,14 @@ document.querySelectorAll("[data-shop-filter]").forEach(button => {
 });
 document.querySelectorAll("[data-shop-category]").forEach(button => {
   button.addEventListener("click", () => {
+    setCustomerProductMode("shop");
     setCustomerCategory(button.dataset.shopCategory);
     document.getElementById("customerProducts")?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
+});
+
+document.querySelectorAll("[data-customer-open-shop]").forEach(link => {
+  link.addEventListener("click", () => setCustomerProductMode("shop"));
 });
 customerSearch?.addEventListener("input", applyCustomerProductView);
 document.getElementById("customerAccountButton")?.addEventListener("click", () => {
@@ -2647,7 +2652,7 @@ if (customerMobileMenu) {
     customerMobileMenu.textContent = open ? "×" : "☰";
   });
   customerScreen?.addEventListener("click", event => {
-    if (!event.target.closest(".shop-nav a, .shop-category-nav button")) return;
+    if (!event.target.closest(".shop-nav a, .shop-account-nav a, .shop-category-nav button")) return;
     customerScreen.classList.remove("customer-menu-open");
     customerMobileMenu.setAttribute("aria-expanded", "false");
     customerMobileMenu.setAttribute("aria-label", "Open customer menu");
