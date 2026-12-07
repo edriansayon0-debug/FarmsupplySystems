@@ -2444,26 +2444,31 @@ await loadCustomerOrderHistory();
 // ==========================================
 
 async function checkSession() {
-  showLogin();
+  // Keep every workspace hidden behind a neutral loading screen until Supabase
+  // has restored the saved session. Do not flash the login screen for signed-in users.
+  document.body.dataset.authLoading = "true";
 
-  const { data, error } = await supabase.auth.getSession();
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
 
-  if (error) {
-    showMessage(error.message);
-    return;
-  }
+    // A recovery redirect must never be routed through the normal customer/admin
+    // session flow. The URL marker is set when the reset email is requested.
+    if (passwordRecoveryPending) {
+      showPasswordRecovery();
+      return;
+    }
 
-  // A recovery redirect must never be routed through the normal customer/admin
-  // session flow. The URL marker is set when the reset email is requested.
-  if (passwordRecoveryPending) {
-    showPasswordRecovery();
-    return;
-  }
-
-  if (data.session) {
-    await loadUserAndOpenScreen(data.session.user);
-  } else {
+    if (data.session) {
+      await loadUserAndOpenScreen(data.session.user);
+    } else {
+      showLogin();
+    }
+  } catch (error) {
     showLogin();
+    showMessage(error?.message || "Unable to restore your session. Please sign in again.");
+  } finally {
+    document.body.dataset.authLoading = "false";
   }
 }
 
