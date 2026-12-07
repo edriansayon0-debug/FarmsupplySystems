@@ -297,7 +297,6 @@
       <a class="shop-nav-link active" href="#shopCollection" data-customer-view="shop">⌂ <span>Shop collection</span></a>
       <a class="shop-nav-link" href="#customerProducts" data-customer-view="favorites">♡ <span>Saved favorites</span></a>
       <a class="shop-nav-link" href="#shopCategoryNavigation">▦ <span>Browse categories</span></a>
-      <a class="shop-nav-link" href="#customerOrderHistory">▤ <span>My Order History</span></a>
     </nav>
     <div class="shop-sidebar-divider"></div>
     <p class="shop-nav-label">BROWSE CATEGORIES</p>
@@ -311,6 +310,12 @@
       <button type="button" data-shop-category="safety" aria-pressed="false">✓ <span>Safety Equipment</span></button>
       <button type="button" data-shop-category="agricultural-chemicals" aria-pressed="false">✧ <span>Agricultural Chemicals and Supplies</span></button>
       <button type="button" data-shop-category="additional" aria-pressed="false">＋ <span>Additional Product</span></button>
+    </nav>
+    <div class="shop-sidebar-divider" aria-hidden="true"></div>
+    <p class="shop-nav-label shop-account-nav-label">YOUR ACCOUNT</p>
+    <nav class="shop-account-nav" aria-label="Account navigation">
+      <a class="shop-nav-link" href="#customerOrderHistory" data-customer-view="orders">▤ <span>My Order History</span></a>
+      <a class="shop-nav-link" href="#customerAccountProfile" data-customer-view="account">⚙ <span>My Account Settings</span></a>
     </nav>
     <div class="shop-sidebar-divider" aria-hidden="true"></div>
     <div class="shop-help-card">
@@ -339,6 +344,7 @@
     </header>
 
     <main class="shop-workspace" id="shopCollection">
+      <div id="customerShopView" class="customer-shop-view">
       <div class="shop-page-heading">
         <div><p class="shop-eyebrow">S.T.P.B INTEGRATED FARMS CO. · ORGANIZATION A</p><h1>Farm supplies & equipment</h1><p>Reliable supplies and hardworking equipment for your farm.</p></div>
       </div>
@@ -373,11 +379,14 @@
         <section class="shop-product-column">
           <div class="shop-products-heading"><div><h2>Available products</h2><p id="customerProductCount">Browse our current selection.</p></div><label class="shop-sort">Sort by <select id="customerProductSort"><option value="stock-available" selected>Stock: Available first</option><option value="recommended">Recommended</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name: A to Z</option></select></label></div>
           <div id="customerProducts"><p class="shop-loading">Loading products...</p></div>
-          <div id="customerOrderHistoryMount"></div>
         </section>
         <aside class="shop-cart-column" id="customerCartMount" aria-label="Shopping cart"></aside>
       </div>
       <footer class="shop-footer">© 2026 S.T.P.B Integrated Farms Co. <span>Farm Supplies & Equipment · Organization A</span></footer>
+      </div>
+      <div id="customerAccountViews" class="customer-account-views">
+        <div id="customerOrderHistoryMount"></div>
+      </div>
     </main>
   </div>
 </section>
