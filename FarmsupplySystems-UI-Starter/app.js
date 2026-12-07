@@ -269,7 +269,7 @@ async function renderOrgAUsersPage() {
     '<div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th>Account status</th><th>Actions</th></tr></thead><tbody id="customerAccountRows"></tbody></table></div><p class="users-directory-count" id="customerAccountSummary"></p></section>',
     '<section class="card users-invitations-card"><div class="users-invitations-heading"><div><h3>Staff Invitations</h3><p>Track pending, accepted, expired, and cancelled Staff invitations.</p></div><span class="users-invitations-count" id="staffInvitationCount">Loading...</span></div><div class="users-directory-table-wrap"><table class="users-directory-table"><thead><tr><th>Staff member</th><th>Email</th><th>Status</th><th>Sent</th><th>Expires</th><th>Actions</th></tr></thead><tbody id="staffInvitationRows"><tr><td colspan="6">Loading invitations...</td></tr></tbody></table></div></section>',
     '<div class="staff-invite-modal" id="staffInviteModal" hidden><div class="staff-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="staffInviteTitle"><div class="staff-invite-dialog-heading"><div><h3 id="staffInviteTitle">Invite Staff Member</h3><p>Send a secure invitation to join Organization A.</p></div><button type="button" class="staff-invite-close" id="closeStaffInvite" aria-label="Close">×</button></div><form id="staffInviteForm"><label>Full name<input id="staffInviteName" type="text" maxlength="80" autocomplete="name" required></label><label>Email address<input id="staffInviteEmail" type="email" maxlength="254" autocomplete="email" required></label><label>Assigned role<input type="text" value="Staff" readonly></label><p class="staff-invite-note">The invited person confirms their email and creates their own password. Invitation links expire after 1 hour.</p><p id="staffInviteMessage" class="staff-invite-message" role="status" aria-live="polite"></p><div class="staff-invite-actions"><button type="button" class="secondary-btn" id="cancelStaffInvite">Cancel</button><button type="submit" class="primary-btn" id="sendStaffInvite">Send Invitation</button></div></form></div></div>',
-    '<div class="staff-invite-modal" id="userAccountEditModal" hidden><div class="staff-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="userAccountEditTitle"><div class="staff-invite-dialog-heading"><div><h3 id="userAccountEditTitle">Edit Account</h3><p id="userAccountEditDescription">Update account access and details.</p></div><button type="button" class="staff-invite-close" id="closeUserAccountEdit" aria-label="Close">×</button></div><form id="userAccountEditForm"><input id="userAccountEditId" type="hidden"><input id="userAccountEditType" type="hidden"><label>Full name<input id="userAccountEditName" type="text" maxlength="80" required></label><label>Email address<input id="userAccountEditEmail" type="email" readonly></label><label id="userAccountEditRoleLabel">Role<select id="userAccountEditRole"><option value="staff">Staff</option><option value="org_admin">Organization Admin</option></select></label><label id="userAccountEditPhoneLabel" hidden>Phone number<input id="userAccountEditPhone" type="tel" maxlength="20" placeholder="+63 9XX XXX XXXX"></label><label>Account status<select id="userAccountEditStatus"><option value="active">Active</option><option value="inactive">Inactive</option></select></label><p class="staff-invite-note" id="userAccountEditNote">Inactive accounts cannot sign in. Existing order history is retained.</p><p id="userAccountEditMessage" class="staff-invite-message" role="status" aria-live="polite"></p><div class="staff-invite-actions"><button type="button" class="secondary-btn" id="cancelUserAccountEdit">Cancel</button><button type="submit" class="primary-btn" id="saveUserAccountEdit">Save Changes</button></div></form></div></div>'
+    '<div class="staff-invite-modal" id="userAccountEditModal" hidden><div class="staff-invite-dialog" role="dialog" aria-modal="true" aria-labelledby="userAccountEditTitle"><div class="staff-invite-dialog-heading"><div><h3 id="userAccountEditTitle">Edit Account</h3><p id="userAccountEditDescription">Update account access and details.</p></div><button type="button" class="staff-invite-close" id="closeUserAccountEdit" aria-label="Close">×</button></div><form id="userAccountEditForm"><input id="userAccountEditId" type="hidden"><input id="userAccountEditType" type="hidden"><label>Full name<input id="userAccountEditName" type="text" maxlength="80" readonly aria-readonly="true"></label><label>Email address<input id="userAccountEditEmail" type="email" readonly aria-readonly="true"></label><label id="userAccountEditRoleLabel">Role<input id="userAccountEditRole" type="text" readonly aria-readonly="true"></label><label id="userAccountEditPhoneLabel" hidden>Phone number<input id="userAccountEditPhone" type="tel" maxlength="20" readonly aria-readonly="true"></label><label>Account status<select id="userAccountEditStatus"><option value="active">Active</option><option value="inactive">Inactive</option></select></label><p class="staff-invite-note" id="userAccountEditNote">Inactive accounts cannot sign in. Existing order history is retained.</p><p id="userAccountEditMessage" class="staff-invite-message" role="status" aria-live="polite"></p><div class="staff-invite-actions"><button type="button" class="secondary-btn" id="cancelUserAccountEdit">Cancel</button><button type="submit" class="primary-btn" id="saveUserAccountEdit">Save Changes</button></div></form></div></div>'
   ].join("");
 
   const message = document.getElementById("usersPageMessage");
@@ -468,9 +468,7 @@ async function renderOrgAUsersPage() {
     document.getElementById("userAccountEditId").value = user.id;
     document.getElementById("userAccountEditType").value = type;
     document.getElementById("userAccountEditTitle").textContent = type === "staff" ? "Edit Staff Account" : "Edit Customer Account";
-    document.getElementById("userAccountEditDescription").textContent = type === "staff"
-      ? "Change this Staff member's role and account access."
-      : "Update this Customer's profile and account access.";
+    document.getElementById("userAccountEditDescription").textContent = "Only the account status can be changed. Other account details are read-only.";
     editName.value = user.name || "";
     editName.readOnly = type === "staff";
     editEmail.value = user.email || "";
@@ -482,9 +480,10 @@ async function renderOrgAUsersPage() {
     document.getElementById("userAccountEditNote").textContent = type === "staff"
       ? "Organization Admins can assign Staff or Organization Admin. Super Admin is protected. At least one active Organization Admin must remain."
       : "Inactive customers cannot sign in, place orders, or view account order history. Existing orders are retained.";
+    document.getElementById("userAccountEditNote").textContent = "Only Account Status is editable here. Name, email, role, and phone details are read-only.";
     editMessage.textContent = "";
     editModal.hidden = false;
-    editName.focus();
+    editStatus.focus();
   };
 
   const handleAccountEditClick = event => {
@@ -675,7 +674,7 @@ async function renderProductsPage() {
 
   content.innerHTML =
     "<div class='product-page-heading'><div><span class='reports-kicker'>FARM SUPPLIES &amp; EQUIPMENT</span><h2>Product Master Database</h2><p>Manage your product catalog, prices, and availability</p></div><button class='product-primary-btn' id='productAddBtn'><span>＋</span> Add Product</button></div>" +
-    "<section class='product-toolbar'><div class='product-toolbar-left'><label class='product-search'><span>⌕</span><input id='productSearch' type='search' placeholder='Search products...' aria-label='Search products'></label><select id='productCategoryFilter' aria-label='Filter category'><option value='all'>Category: All Categories</option></select><select id='productStatusFilter' aria-label='Filter product status'><option value='active'>Status: Active</option><option value='archived'>Status: Archived</option><option value='all'>Status: All</option></select></div><span class='product-total' id='productTotal'>Loading products...</span></section>" +
+    "<section class='product-toolbar'><div class='product-toolbar-left'><label class='product-search'><span>⌕</span><input id='productSearch' type='search' placeholder='Search products...' aria-label='Search products'></label><select id='productNameFilter' aria-label='Filter product'><option value='all'>Product: All Products</option></select><select id='productCategoryFilter' aria-label='Filter category'><option value='all'>Category: All Categories</option></select><select id='productStatusFilter' aria-label='Filter product status'><option value='active'>Status: Active</option><option value='archived'>Status: Archived</option><option value='all'>Status: All</option></select></div><span class='product-total' id='productTotal'>Loading products...</span></section>" +
     "<section class='card product-table-card'><div class='product-table-wrap'><table class='product-table'><thead><tr><th>PRODUCT ID</th><th>PRODUCT NAME</th><th>CATEGORY</th><th>PRICE</th><th>STOCK</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody id='productRows'><tr><td colspan='7'>Loading products...</td></tr></tbody></table></div><div class='product-pagination' id='productPagination'></div></section>";
 
   let products = [];
@@ -683,6 +682,7 @@ async function renderProductsPage() {
   const pageSize = 8;
   let canManageProducts = false;
   const searchInput = document.getElementById("productSearch");
+  const productFilter = document.getElementById("productNameFilter");
   const categoryFilter = document.getElementById("productCategoryFilter");
   const statusFilter = document.getElementById("productStatusFilter");
   const rowsElement = document.getElementById("productRows");
@@ -702,12 +702,14 @@ async function renderProductsPage() {
       const matchesTerm = !term ||
         [product.product_code, product.product_name, product.category]
           .some(value => String(value || "").toLowerCase().includes(term));
+      const matchesProduct = productFilter.value === "all" ||
+        String(product.id) === productFilter.value;
       const matchesCategory = categoryFilter.value === "all" ||
         product.category === categoryFilter.value;
       const matchesStatus = statusFilter.value === "all" ||
         (statusFilter.value === "active" && product.is_active) ||
         (statusFilter.value === "archived" && !product.is_active);
-      return matchesTerm && matchesCategory && matchesStatus;
+      return matchesTerm && matchesProduct && matchesCategory && matchesStatus;
     });
   }
 
@@ -778,9 +780,17 @@ async function renderProductsPage() {
       .order("created_at", { ascending: false });
     if (error) throw error;
     products = data || [];
+    const selectedProduct = productFilter.value;
+    const selectedCategory = categoryFilter.value;
     const categories = [...new Set(products.map(product => product.category).filter(Boolean))].sort();
+    productFilter.innerHTML = "<option value='all'>Product: All Products</option>" +
+      [...products].sort((a,b) => String(a.product_name || "").localeCompare(String(b.product_name || ""))).map(product =>
+        "<option value='" + safeText(product.id) + "'>" + safeText(product.product_name || "Unnamed product") + "</option>"
+      ).join("");
     categoryFilter.innerHTML = "<option value='all'>Category: All Categories</option>" +
       categories.map(category => "<option value='" + safeText(category) + "'>" + safeText(category) + "</option>").join("");
+    if ([...productFilter.options].some(option => option.value === selectedProduct)) productFilter.value = selectedProduct;
+    if ([...categoryFilter.options].some(option => option.value === selectedCategory)) categoryFilter.value = selectedCategory;
     renderRows();
   }
 
@@ -852,6 +862,20 @@ async function renderProductsPage() {
     bindProductModalClose(modal);
   }
 
+  function generateNextProductCode() {
+    const usedCodes = new Set(products.map(item => String(item.product_code || "").trim().toUpperCase()));
+    let next = products.reduce((highest, item) => {
+      const match = String(item.product_code || "").trim().match(/^FS-(\\d+)$/i);
+      return match ? Math.max(highest, Number(match[1])) : highest;
+    }, 0) + 1;
+    let candidate = "FS-" + String(next).padStart(3, "0");
+    while (usedCodes.has(candidate.toUpperCase())) {
+      next += 1;
+      candidate = "FS-" + String(next).padStart(3, "0");
+    }
+    return candidate;
+  }
+
   function openProductForm(product) {
     if (!canManageProducts) {
       notify("Only organization administrators can manage products.");
@@ -865,9 +889,9 @@ async function renderProductsPage() {
       "<section class='product-modal-panel product-form-panel' role='dialog' aria-modal='true' aria-labelledby='productFormTitle'>" +
       "<div class='product-modal-heading'><div><span class='reports-kicker'>" + (editing ? "EDIT PRODUCT" : "NEW PRODUCT") + "</span><h3 id='productFormTitle'>" + (editing ? "Edit Product" : "Add Product") + "</h3><p>Maintain product information for your catalog</p></div><button type='button' class='product-modal-close' aria-label='Close'>×</button></div>" +
       "<form id='productForm' class='product-form'>" +
-      "<label>Product Code<input name='product_code' required maxlength='40' placeholder='e.g. FS-051' value='" + safeText(product?.product_code || "") + "'></label>" +
+      "<label>Product Code<input name='product_code' required maxlength='40' readonly aria-readonly='true' value='" + safeText(product?.product_code || generateNextProductCode()) + "'><small>Generated automatically. Product codes cannot be edited.</small></label>" +
       "<label>Product Name<input name='product_name' required maxlength='160' placeholder='Enter product name' value='" + safeText(product?.product_name || "") + "'></label>" +
-      "<label>Category<input name='category' required maxlength='100' list='productCategoryOptions' placeholder='Select or type a category' value='" + safeText(product?.category || "") + "'><datalist id='productCategoryOptions'>" + [...new Set(products.map(item => item.category).filter(Boolean))].map(category => "<option value='" + safeText(category) + "'>").join("") + "</datalist></label>" +
+      "<label>Category<select name='category' required><option value=''>Select a category</option>" + [...new Set(products.map(item => item.category).filter(Boolean))].sort().map(category => "<option value='" + safeText(category) + "'" + (product?.category === category ? " selected" : "") + ">" + safeText(category) + "</option>").join("") + "</select></label>" +
       "<label>Description<textarea name='description' rows='3' maxlength='1000' placeholder='Optional product description'>" + safeText(product?.description || "") + "</textarea></label>" +
       "<div class='product-form-two'><label>Price (PHP)<input name='price' type='number' min='0' step='0.01' required value='" + (product ? Number(product.price || 0) : "") + "' placeholder='0.00'></label>" +
       "<label>Unit<input name='unit' required maxlength='40' value='" + safeText(product?.unit || "piece") + "' placeholder='piece, set, bag...'></label></div>" +
@@ -966,6 +990,7 @@ async function renderProductsPage() {
 
   document.getElementById("productAddBtn").addEventListener("click", () => openProductForm(null));
   searchInput.addEventListener("input", () => { currentPage = 1; renderRows(); });
+  productFilter.addEventListener("change", () => { currentPage = 1; renderRows(); });
   categoryFilter.addEventListener("change", () => { currentPage = 1; renderRows(); });
   statusFilter.addEventListener("change", () => { currentPage = 1; renderRows(); });
 
