@@ -2644,19 +2644,28 @@ if (customerSignOut) {
 }
 
 const customerMobileMenu = document.getElementById("customerMobileMenu");
+const customerMobileMenuClose = document.getElementById("customerMobileMenuClose");
+const setCustomerMobileMenuOpen = open => {
+  customerScreen?.classList.toggle("customer-menu-open", open);
+  document.body.classList.toggle("customer-menu-open", open);
+  customerMobileMenu?.setAttribute("aria-expanded", String(open));
+  customerMobileMenu?.setAttribute("aria-label", open ? "Close customer menu" : "Open customer menu");
+  if (customerMobileMenu) customerMobileMenu.textContent = open ? "×" : "☰";
+};
 if (customerMobileMenu) {
   customerMobileMenu.addEventListener("click", () => {
-    const open = customerScreen.classList.toggle("customer-menu-open");
-    customerMobileMenu.setAttribute("aria-expanded", String(open));
-    customerMobileMenu.setAttribute("aria-label", open ? "Close customer menu" : "Open customer menu");
-    customerMobileMenu.textContent = open ? "×" : "☰";
+    setCustomerMobileMenuOpen(!customerScreen.classList.contains("customer-menu-open"));
   });
+  customerMobileMenuClose?.addEventListener("click", () => setCustomerMobileMenuOpen(false));
   customerScreen?.addEventListener("click", event => {
-    if (!event.target.closest(".shop-nav a, .shop-account-nav a, .shop-category-nav button")) return;
-    customerScreen.classList.remove("customer-menu-open");
-    customerMobileMenu.setAttribute("aria-expanded", "false");
-    customerMobileMenu.setAttribute("aria-label", "Open customer menu");
-    customerMobileMenu.textContent = "☰";
+    if (event.target.closest(".shop-nav a, .shop-account-nav a, .shop-category-nav button")) {
+      setCustomerMobileMenuOpen(false);
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && customerScreen?.classList.contains("customer-menu-open")) {
+      setCustomerMobileMenuOpen(false);
+    }
   });
 }
 
