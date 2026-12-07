@@ -192,3 +192,10 @@
 - The topbar My Account Settings shortcut opens the account view. Category navigation returns to Shop Collection before applying a category filter. Mobile menu closes after selecting store or account navigation.
 - Updated `FarmsupplySystems-UI-Starter/index.html`, `auth.js`, `styles.css`, and this diary directly on `main`. JavaScript syntax, key navigation/view-state checks, and CSS brace balance passed. Full browser interaction checks are pending.
 - No customer data, order/checkout logic, database policies, admin/staff pages, or Production deployment changes were made.
+
+
+2026-12-08 — Customer mobile navigation scroll fix:
+- Reviewed the customer-provided 14.9-second mobile recording. The mobile menu expanded in document flow, so it scrolled away with the page and forced customers to return to the top to choose another navigation item.
+- Updated the mobile menu to open as a fixed full-screen sidebar with its own vertical scrolling and safe-area padding. The page behind the menu is locked against scrolling while the menu is open.
+- Added a visible close control in the menu header; selecting a store/category/account destination or pressing Escape closes the menu and restores page scrolling. The existing topbar menu button and ARIA expanded state remain synchronized.
+- Updated `index.html`, `auth.js`, `styles.css`, and this diary directly on `main`. Static validation is pending. No Customer Portal data, checkout, orders, or database logic was changed. Production deployment has not been performed.
