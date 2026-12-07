@@ -174,3 +174,12 @@
 - Updated the initial HTML body state and startup session restoration to keep a neutral loading overlay visible from the first page paint until Supabase resolves the saved session, preventing the login form from flashing for an already-authenticated user.
 - Hardened repository ignore rules for local environment files, private keys, and local test configuration.
 - Production deployment not performed. Final browser/session regression tests and deployment approval remain pending.
+
+
+2026-12-08 — Organization A usability updates on `main`:
+- Customer Portal sidebar now has distinct separators between the brand, store navigation, category navigation, and support/account area; existing destinations and responsive menu behavior are retained.
+- Admin Product Management now has separate Product and Category dropdown filters that combine with the existing search and status filters. The product form uses a Category dropdown and generates the next unused `FS-###` product code automatically; generated codes are read-only and duplicate validation remains in place.
+- Admin Account Management edit dialogs now show account details as read-only and allow changes only to Account Status. Existing protected account-update service and role checks are retained; name/email/role/phone values are submitted unchanged where the existing service requires them.
+- Admin Dashboard chart is now titled “Sales by Crop Category” and groups paid online-order item revenue and POS item revenue by each product's saved category. The previous month/period revenue chart and period selector were removed from this dashboard card; the Inventory Status card remains unchanged.
+- Updated `FarmsupplySystems-UI-Starter/app.js`, `index.html`, `styles.css`, and this diary directly on `main`. JavaScript compilation and static markup/CSS checks passed. Live browser interaction checks are pending.
+- No database schema, RLS, Storage, Edge Function, customer checkout/order, staff permissions, or Production deployment changes were made. Production deployment requires separate approval.
