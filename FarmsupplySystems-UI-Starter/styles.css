@@ -2962,3 +2962,19 @@ body.signout-dialog-open { overflow: hidden; }
   .customer-portal.customer-menu-open .shop-signout-label{display:inline}
   .customer-portal.customer-menu-open .shop-signout-icon{display:none}
 }
+
+
+/* Prevent the login screen from flashing before the saved Supabase session is restored. */
+body[data-auth-loading="true"]::before {
+  content: "Checking your session...";
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f5f3eb;
+  color: #1b4332;
+  font: 600 14px 'DM Sans', sans-serif;
+  letter-spacing: .2px;
+}
