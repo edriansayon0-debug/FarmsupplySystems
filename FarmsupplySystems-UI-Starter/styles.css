@@ -2999,3 +2999,39 @@ body[data-auth-loading="true"]::before {
 .product-form select:focus{border-color:#2d6a4f;box-shadow:0 0 0 3px rgba(45,106,79,.1)}
 #userAccountEditForm select:disabled{opacity:1;background:#f5f7f3;color:#66756a;cursor:not-allowed}
 @media(max-width:760px){.category-sales-chart{gap:7px;grid-template-columns:repeat(auto-fit,minmax(42px,1fr))}.product-toolbar select{min-width:0;flex:1 1 145px}.product-toolbar{align-items:flex-start;flex-direction:column}}
+
+
+/* Customer Portal — separate Shop, Favorites, Orders, and Account views. */
+#customerShopView[hidden],
+#customerAccountViews[hidden],
+#customerOrderHistory[hidden],
+#customerAccountProfile[hidden]{display:none!important}
+.shop-account-nav{display:grid;gap:5px}
+.shop-account-nav .shop-nav-link{display:flex;align-items:center;gap:12px;padding:10px 11px;border:0;border-radius:8px;background:transparent;color:#c6d4c8;text-decoration:none;text-align:left;font:500 11px 'DM Sans',sans-serif}
+.shop-account-nav .shop-nav-link.active,
+.shop-account-nav .shop-nav-link:hover{background:#2e654b;color:#fff}
+.shop-account-nav-label{margin-top:0}
+.shop-account-nav+.shop-sidebar-divider{margin:18px 3px 16px}
+.customer-account-views{min-height:60vh}
+.customer-account-views #customerOrderHistory,
+.customer-account-views #customerAccountProfile{margin:0}
+.customer-portal[data-customer-view="favorites"] .shop-page-heading,
+.customer-portal[data-customer-view="favorites"] .shop-hero,
+.customer-portal[data-customer-view="favorites"] .shop-category-section,
+.customer-portal[data-customer-view="favorites"] .shop-cart-column,
+.customer-portal[data-customer-view="favorites"] .shop-footer{display:none!important}
+.customer-portal[data-customer-view="favorites"] .shop-content-layout{grid-template-columns:minmax(0,1fr)}
+.customer-portal[data-customer-view="favorites"] .shop-product-column{min-width:0}
+.customer-portal[data-customer-view="favorites"] .shop-products-heading{margin-bottom:18px}
+.customer-portal[data-customer-view="orders"] .shop-search,
+.customer-portal[data-customer-view="account"] .shop-search{visibility:hidden}
+@media(max-width:680px){
+  .customer-portal .shop-sidebar>.shop-account-nav,
+  .customer-portal .shop-sidebar>.shop-account-nav-label{display:none}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-account-nav{display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1fr);gap:5px;width:100%}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-account-nav-label{display:block;grid-column:1/-1;margin:14px 2px 8px;line-height:1.4}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-account-nav .shop-nav-link{display:flex;align-items:center;width:100%;min-width:0;min-height:40px;box-sizing:border-box;padding:10px 11px;gap:10px;font-size:11px;line-height:1.35;white-space:normal}
+  .customer-portal.customer-menu-open .shop-sidebar>.shop-account-nav+.shop-sidebar-divider{display:block;width:100%;height:1px;margin:12px 0 2px}
+  .customer-portal[data-customer-view="favorites"] .shop-workspace{padding-top:18px}
+  .customer-account-views{min-height:50vh}
+}
