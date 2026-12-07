@@ -100,9 +100,8 @@
 <article class="card stat"><div>Low Stock Items <span class="ico red">!</span></div><strong id="lowStockValue">—</strong><small><b class="danger">Needs attention</b> · <span id="dashboardLowStockRange">Loading...</span></small></article>
 </section>
 <section class="grid">
-<article class="card panel"><div class="panelhead"><div><h3>Sales Performance</h3><p>Paid order revenue</p></div><select id="period"><option value="7months">Last 7 months</option><option value="30days">Last 30 days</option><option value="year">This year</option></select></div>
-<div class="sum"><strong id="salesPeriodTotal">—</strong><em id="salesPeriodCompare">Loading paid sales...</em></div>
-<div class="chart"><div class="yaxis" id="salesAxis"><span>—</span><span>—</span><span>—</span><span>—</span><span>₱0</span></div><div class="bars" id="salesBars"></div></div></article>
+<article class="card panel sales-category-panel"><div class="panelhead"><div><h3>Sales by Crop Category</h3><p>Paid sales grouped by product category</p></div></div>
+<div class="category-sales-chart" id="salesCategoryBars" aria-label="Sales by crop category chart"><p class="category-sales-empty">Loading category sales...</p></div></article>
 <article class="card panel stock"><div class="panelhead"><div><h3>Inventory Status</h3><p>Active products by stock quantity</p></div><button class="link" data-goto="inventory">View inventory →</button></div>
 <div class="donut" id="inventoryDonut"><div><b id="inventoryTotalValue">—</b><small>Total products</small></div></div>
 <div class="legend"><p><i class="in"></i><span id="inventoryInStockLabel">Loading...</span> <b id="inventoryInStock">—</b></p><p><i class="low"></i><span id="inventoryLowStockLabel">Loading...</span> <b id="inventoryLowStock">—</b></p><p><i class="out"></i><span>Out of stock (0)</span> <b id="inventoryOutStock">—</b></p></div></article>
@@ -292,6 +291,7 @@
         <span><strong>S.T.P.B Farm Supplies</strong><small>FARM SUPPLY & EQUIPMENT</small></span>
       </a>
     </div>
+    <div class="shop-sidebar-divider" aria-hidden="true"></div>
     <p class="shop-nav-label">YOUR STORE</p>
     <nav class="shop-nav" aria-label="Customer navigation">
       <a class="shop-nav-link active" href="#shopCollection" data-customer-view="shop">⌂ <span>Shop collection</span></a>
@@ -312,6 +312,7 @@
       <button type="button" data-shop-category="agricultural-chemicals" aria-pressed="false">✧ <span>Agricultural Chemicals and Supplies</span></button>
       <button type="button" data-shop-category="additional" aria-pressed="false">＋ <span>Additional Product</span></button>
     </nav>
+    <div class="shop-sidebar-divider" aria-hidden="true"></div>
     <div class="shop-help-card">
       <span class="shop-help-icon">✦</span>
       <strong>Need farming advice?</strong>
