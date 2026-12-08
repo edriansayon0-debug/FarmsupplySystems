@@ -3177,3 +3177,51 @@ body[data-auth-loading="true"]::before {
     margin-left: auto;
   }
 }
+
+
+/* Customer My Orders — expandable live-status tracking timeline */
+.customer-order-card{padding:0;overflow:hidden;border-radius:16px}
+.customer-order-card-header{padding:15px 16px 0}
+.customer-order-identity h3{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#2d6a4f}
+.customer-order-identity p{margin-top:5px;font-size:10px;letter-spacing:.06em}
+.customer-order-summary{padding:8px 16px 14px}
+.customer-order-summary>strong{display:block;color:#26382d;font-size:13px;font-weight:750}
+.customer-order-summary>p{margin:5px 0 0;color:#748177;font-size:11px;line-height:1.5}
+.customer-order-card-footer{margin:0;padding:0 16px 13px;border:0}
+.customer-order-card-footer span{font-size:10px}
+.customer-order-card-footer strong{font-size:13px}
+.customer-order-card>.customer-order-details-toggle{display:flex;justify-content:flex-start;width:100%;min-height:38px;margin:0;padding:10px 15px;border:0;border-top:1px solid #e4eae4;border-radius:0;background:#fff;color:#26382d;text-align:left;font-size:11px}
+.customer-order-card>.customer-order-details-toggle:hover{background:#f7faf7}
+.customer-order-tracking-panel{margin:0;padding:14px 15px 15px;border:0;border-top:1px solid #e4eae4;border-radius:0;background:#fff}
+.customer-order-tracking-header{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.customer-order-tracking-header span{color:#7b877d;font-size:9px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.customer-order-tracking-header strong{color:#2d6a4f;font-size:12px;font-weight:750}
+.customer-order-tracking-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;list-style:none;margin:0 0 17px;padding:0}
+.customer-order-tracking-step{position:relative;display:flex;min-width:0;flex-direction:column;align-items:center;gap:7px;text-align:center}
+.customer-order-tracking-step:not(:last-child)::after{position:absolute;z-index:0;top:11px;left:calc(50% + 12px);width:calc(100% - 24px);height:2px;background:#e0e8e1;content:""}
+.customer-order-tracking-step.is-complete:not(:last-child)::after{background:#4c8969}
+.customer-order-tracking-marker{position:relative;z-index:1;display:grid;width:23px;height:23px;place-items:center;border:1px solid #dce6dd;border-radius:50%;background:#fff;color:#77847a;font-size:9px;font-weight:750}
+.customer-order-tracking-step.is-complete .customer-order-tracking-marker,
+.customer-order-tracking-step.is-current .customer-order-tracking-marker{border-color:#4c8969;background:#4c8969;color:#fff}
+.customer-order-tracking-step small{max-width:100%;color:#758078;font-size:8px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.customer-order-tracking-step.is-current small{color:#26382d;font-weight:800}
+.customer-order-tracking-terminal{margin:0 0 12px;padding:11px 12px;border-radius:9px;background:#fff2f0;color:#a13b36;font-size:11px;font-weight:700}
+.customer-order-tracking-panel .customer-order-meta-grid{margin-top:12px}
+.customer-order-tracking-panel .customer-order-items-section{margin-top:13px;padding-top:12px}
+.customer-order-tracking-extra{margin-top:14px;padding-top:12px;border-top:1px solid #edf0ec}
+.customer-order-tracking-panel .customer-order-details-grid .customer-order-meta{padding:9px 10px}
+.customer-order-status-processing,
+.customer-order-status-out_for_delivery{background:#e8f3ed;color:#2d6a4f}
+@media(max-width:560px){
+  .customer-order-card-header{padding:13px 12px 0}
+  .customer-order-summary{padding:7px 12px 12px}
+  .customer-order-card-footer{padding:0 12px 11px}
+  .customer-order-tracking-panel{padding:12px 10px}
+  .customer-order-tracking-step small{font-size:7px}
+  .customer-order-tracking-marker{width:21px;height:21px}
+  .customer-order-tracking-step:not(:last-child)::after{top:10px;left:calc(50% + 11px);width:calc(100% - 22px)}
+}
+
+/* Product unit dropdown uses the same visual treatment as other form controls. */
+.product-form select[name="unit"]{width:100%;min-height:40px;box-sizing:border-box;border:1px solid #e1ddd5;border-radius:8px;background:#fff;padding:9px 11px;color:#26332a;font:400 12px "DM Sans",sans-serif;outline:none}
+.product-form select[name="unit"]:focus{border-color:#2d6a4f;box-shadow:0 0 0 3px rgba(45,106,79,.1)}
