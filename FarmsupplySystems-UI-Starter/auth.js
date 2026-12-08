@@ -1262,7 +1262,7 @@ async function loadCustomerOrderHistory() {
       orderItemsForCard.forEach(item => {
         const listItem = document.createElement("li");
         const itemName = document.createElement("span");
-        itemName.textContent = item.product_name + " · " + item.quantity + " pcs";
+        itemName.textContent = item.product_name + " · Qty: " + item.quantity;
         const itemSubtotal = document.createElement("strong");
         itemSubtotal.textContent = formatMoney(item.subtotal);
         listItem.append(itemName, itemSubtotal);
