@@ -940,6 +940,68 @@ function renderRecentlyViewedProducts() {
   });
 }
 
+function createCustomerOrderTracking(order) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "customer-order-tracking";
+
+  const status = String(order.order_status || "pending").toLowerCase();
+  const isPickup = String(order.fulfillment_method || "delivery").toLowerCase() === "pickup";
+  const terminalLabel = status === "cancelled" ? "This order was cancelled." :
+    status === "rejected" ? "This order was not approved." : "";
+
+  if (terminalLabel) {
+    const message = document.createElement("p");
+    message.className = "customer-order-tracking-terminal";
+    message.textContent = terminalLabel;
+    wrapper.appendChild(message);
+    return wrapper;
+  }
+
+  const deliverySteps = [
+    { label: "Order placed", statuses: ["pending"] },
+    { label: "Order confirmed", statuses: ["approved"] },
+    { label: "Order shipped", statuses: ["processing"] },
+    { label: "Out for delivery", statuses: ["out_for_delivery"] },
+    { label: "Delivered", statuses: ["completed"] }
+  ];
+  const pickupSteps = [
+    { label: "Order placed", statuses: ["pending"] },
+    { label: "Order confirmed", statuses: ["approved"] },
+    { label: "Preparing order", statuses: ["processing"] },
+    { label: "Ready for pickup", statuses: ["ready_for_pickup"] },
+    { label: "Picked up", statuses: ["completed"] }
+  ];
+  const steps = isPickup ? pickupSteps : deliverySteps;
+  const currentIndex = steps.findIndex(step => step.statuses.includes(status));
+
+  if (currentIndex < 0) {
+    const message = document.createElement("p");
+    message.className = "customer-order-tracking-terminal";
+    message.textContent = "Tracking details are not available for this order status yet.";
+    wrapper.appendChild(message);
+    return wrapper;
+  }
+
+  const list = document.createElement("ol");
+  list.className = "customer-order-tracking-steps";
+  steps.forEach((step, index) => {
+    const item = document.createElement("li");
+    item.className = "customer-order-tracking-step";
+    if (index < currentIndex) item.classList.add("is-complete");
+    if (index === currentIndex) item.classList.add("is-current");
+
+    const marker = document.createElement("span");
+    marker.className = "customer-order-tracking-marker";
+    marker.textContent = index < currentIndex ? "✓" : String(index + 1);
+    const label = document.createElement("small");
+    label.textContent = step.label;
+    item.append(marker, label);
+    list.appendChild(item);
+  });
+  wrapper.appendChild(list);
+  return wrapper;
+}
+
 function customerOrderStatusLabel(status) {
   const labels = {
     pending: "Awaiting Review",
@@ -1116,6 +1178,7 @@ async function loadCustomerOrderHistory() {
     });
 
     orders.forEach(order => {
+      const orderItemsForCard = itemsByOrder.get(order.id) || [];
       const card = document.createElement("article");
       card.className = "customer-order-card";
       card.dataset.orderNumber = String(order.order_number || order.id);
@@ -1130,10 +1193,11 @@ async function loadCustomerOrderHistory() {
       const heading = document.createElement("h3");
       heading.textContent = order.order_number || order.id;
       const date = document.createElement("p");
-      date.textContent = new Date(order.created_at).toLocaleString("en-PH", {
-        dateStyle: "medium",
-        timeStyle: "short"
-      });
+      date.textContent = new Date(order.created_at).toLocaleDateString("en-PH", {
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+      }).toUpperCase();
       identity.append(heading, date);
 
       const status = document.createElement("span");
@@ -1143,6 +1207,38 @@ async function loadCustomerOrderHistory() {
       status.textContent = customerOrderStatusLabel(statusKey);
       header.append(identity, status);
 
+      const summary = document.createElement("div");
+      summary.className = "customer-order-summary";
+      const summaryTitle = document.createElement("strong");
+      summaryTitle.textContent = orderItemsForCard[0]?.product_name || "Customer order";
+      const summaryMeta = document.createElement("p");
+      const paymentText = customerPaymentMethodLabel(order.payment_method);
+      const paymentStatusText = customerPaymentStatusLabel(order.payment_status);
+      summaryMeta.textContent = "Order total " + formatMoney(order.total_amount) +
+        " · " + paymentText + " · " + paymentStatusText;
+      summary.append(summaryTitle, summaryMeta);
+
+      const trackingButton = document.createElement("button");
+      trackingButton.type = "button";
+      trackingButton.className = "customer-order-details-toggle";
+      trackingButton.textContent = "Track order & view details →";
+      trackingButton.setAttribute("aria-expanded", "false");
+
+      const trackingPanel = document.createElement("section");
+      trackingPanel.className = "customer-order-details-panel customer-order-tracking-panel";
+      trackingPanel.hidden = true;
+      trackingPanel.setAttribute("aria-label", "Order tracking and details");
+
+      const trackingHeader = document.createElement("div");
+      trackingHeader.className = "customer-order-tracking-header";
+      const etaLabel = document.createElement("span");
+      etaLabel.textContent = "Estimated arrival";
+      const etaValue = document.createElement("strong");
+      etaValue.textContent = "To be confirmed";
+      trackingHeader.append(etaLabel, etaValue);
+      trackingPanel.appendChild(trackingHeader);
+      trackingPanel.appendChild(createCustomerOrderTracking(order));
+
       const metadata = document.createElement("div");
       metadata.className = "customer-order-meta-grid";
       metadata.append(
@@ -1150,16 +1246,11 @@ async function loadCustomerOrderHistory() {
           "Fulfillment",
           order.fulfillment_method === "pickup" ? "Pickup" : "Delivery"
         ),
-        createCustomerOrderMeta(
-          "Payment",
-          customerPaymentMethodLabel(order.payment_method)
-        ),
-        createCustomerOrderMeta(
-          "Payment Status",
-          customerPaymentStatusLabel(order.payment_status)
-        )
+        createCustomerOrderMeta("Payment", paymentText),
+        createCustomerOrderMeta("Payment Status", paymentStatusText)
       );
       if (order.payment_reference) metadata.append(createCustomerOrderMeta("Payment Reference", order.payment_reference));
+      trackingPanel.appendChild(metadata);
 
       const itemsSection = document.createElement("div");
       itemsSection.className = "customer-order-items-section";
@@ -1168,17 +1259,36 @@ async function loadCustomerOrderHistory() {
       const itemList = document.createElement("ul");
       itemList.className = "customer-order-items";
 
-      (itemsByOrder.get(order.id) || []).forEach(item => {
+      orderItemsForCard.forEach(item => {
         const listItem = document.createElement("li");
         const itemName = document.createElement("span");
-        itemName.textContent = `${item.product_name} × ${item.quantity}`;
+        itemName.textContent = item.product_name + " · " + item.quantity + " pcs";
         const itemSubtotal = document.createElement("strong");
         itemSubtotal.textContent = formatMoney(item.subtotal);
         listItem.append(itemName, itemSubtotal);
         itemList.appendChild(listItem);
       });
-
       itemsSection.append(itemsTitle, itemList);
+      trackingPanel.appendChild(itemsSection);
+
+      const detailGrid = document.createElement("div");
+      detailGrid.className = "customer-order-details-grid customer-order-tracking-extra";
+      detailGrid.append(
+        createCustomerOrderMeta("Order reference", order.id),
+        createCustomerOrderMeta("Subtotal", formatMoney(order.subtotal))
+      );
+      if (order.fulfillment_method === "delivery" && order.delivery_address) {
+        detailGrid.append(createCustomerOrderMeta("Delivery address", order.delivery_address));
+      }
+      if (order.customer_notes) detailGrid.append(createCustomerOrderMeta("Order notes", order.customer_notes));
+      trackingPanel.appendChild(detailGrid);
+
+      trackingButton.addEventListener("click", () => {
+        const isOpen = !trackingPanel.hidden;
+        trackingPanel.hidden = isOpen;
+        trackingButton.textContent = isOpen ? "Track order & view details →" : "Hide order details ↑";
+        trackingButton.setAttribute("aria-expanded", String(!isOpen));
+      });
 
       const footer = document.createElement("div");
       footer.className = "customer-order-card-footer";
@@ -1188,64 +1298,15 @@ async function loadCustomerOrderHistory() {
       total.textContent = formatMoney(order.total_amount);
       footer.append(totalLabel, total);
 
-      const detailsButton = document.createElement('button');
-      detailsButton.type = 'button';
-      detailsButton.className = 'customer-order-details-toggle';
-      detailsButton.textContent = 'View details';
-      detailsButton.setAttribute('aria-expanded', 'false');
-
-      const detailsPanel = document.createElement('section');
-      detailsPanel.className = 'customer-order-details-panel';
-      detailsPanel.hidden = true;
-      detailsPanel.setAttribute('aria-label', 'Full order details');
-
-      const detailGrid = document.createElement('div');
-      detailGrid.className = 'customer-order-details-grid';
-      detailGrid.append(
-        createCustomerOrderMeta('Order reference', order.id),
-        createCustomerOrderMeta('Subtotal', formatMoney(order.subtotal))
-      );
-
-      if (order.fulfillment_method === 'delivery' && order.delivery_address) {
-        detailGrid.append(createCustomerOrderMeta('Delivery address', order.delivery_address));
-      }
-      if (order.customer_notes) {
-        detailGrid.append(createCustomerOrderMeta('Order notes', order.customer_notes));
-      }
-
-      const detailItemsTitle = document.createElement('h4');
-      detailItemsTitle.className = 'customer-order-details-title';
-      detailItemsTitle.textContent = 'Item price breakdown';
-      const detailItems = document.createElement('ul');
-      detailItems.className = 'customer-order-details-items';
-
-      (itemsByOrder.get(order.id) || []).forEach(item => {
-        const detailItem = document.createElement('li');
-        const detailName = document.createElement('span');
-        detailName.textContent = item.product_name + ' · ' + item.quantity + ' × ' + formatMoney(item.unit_price);
-        const detailSubtotal = document.createElement('strong');
-        detailSubtotal.textContent = formatMoney(item.subtotal);
-        detailItem.append(detailName, detailSubtotal);
-        detailItems.appendChild(detailItem);
+      const buyAgainButton = document.createElement("button");
+      buyAgainButton.type = "button";
+      buyAgainButton.className = "customer-order-buy-again";
+      buyAgainButton.textContent = "Buy Again";
+      buyAgainButton.addEventListener("click", () => {
+        addPreviousOrderToCart(orderItemsForCard);
       });
 
-      detailsPanel.append(detailGrid, detailItemsTitle, detailItems);
-      detailsButton.addEventListener('click', () => {
-        const isOpen = !detailsPanel.hidden;
-        detailsPanel.hidden = isOpen;
-        detailsButton.textContent = isOpen ? 'View details' : 'Hide details';
-        detailsButton.setAttribute('aria-expanded', String(!isOpen));
-      });
-
-      const buyAgainButton = document.createElement('button');
-      buyAgainButton.type = 'button';
-      buyAgainButton.className = 'customer-order-buy-again';
-      buyAgainButton.textContent = 'Buy Again';
-      buyAgainButton.addEventListener('click', () => {
-        addPreviousOrderToCart(itemsByOrder.get(order.id) || []);
-      });
-
-      card.append(header, metadata, itemsSection, footer, detailsButton, detailsPanel, buyAgainButton);
+      card.append(header, summary, footer, trackingButton, trackingPanel, buyAgainButton);
       container.appendChild(card);
     });
     applyCustomerOrderFilters();
