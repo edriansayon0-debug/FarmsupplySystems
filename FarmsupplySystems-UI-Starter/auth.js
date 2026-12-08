@@ -1005,9 +1005,11 @@ function createCustomerOrderTracking(order) {
 function customerOrderStatusLabel(status) {
   const labels = {
     pending: "Awaiting Review",
-    approved: "Approved",
+    approved: "Confirmed",
+    processing: "Shipped",
+    out_for_delivery: "Out for Delivery",
     ready_for_pickup: "Ready for Pickup",
-    completed: "Completed",
+    completed: "Delivered",
     cancelled: "Cancelled",
     rejected: "Not Approved"
   };
