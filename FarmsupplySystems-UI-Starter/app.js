@@ -880,6 +880,11 @@ async function renderProductsPage() {
     }
     closeProductModal();
     const editing = Boolean(product);
+    const unitChoices = ["piece", "pair", "set", "pack", "box", "bag", "sack", "bottle", "can", "roll", "bundle", "bale", "meter", "kilogram", "gram", "liter", "milliliter", "gallon", "sheet", "length"];
+    const selectedUnit = String(product?.unit || "piece");
+    const unitOptions = [...new Set([...unitChoices, selectedUnit])].map(unit =>
+      "<option value='" + safeText(unit) + "'" + (unit === selectedUnit ? " selected" : "") + ">" + safeText(unit) + "</option>"
+    ).join("");
     const modal = document.createElement("div");
     modal.className = "product-modal";
     modal.innerHTML =
@@ -891,7 +896,7 @@ async function renderProductsPage() {
       "<label>Category<select name='category' required><option value=''>Select a category</option>" + [...new Set(products.map(item => item.category).filter(Boolean))].sort().map(category => "<option value='" + safeText(category) + "'" + (product?.category === category ? " selected" : "") + ">" + safeText(category) + "</option>").join("") + "</select></label>" +
       "<label>Description<textarea name='description' rows='3' maxlength='1000' placeholder='Optional product description'>" + safeText(product?.description || "") + "</textarea></label>" +
       "<div class='product-form-two'><label>Price (PHP)<input name='price' type='number' min='0' step='0.01' required value='" + (product ? Number(product.price || 0) : "") + "' placeholder='0.00'></label>" +
-      "<label>Unit<input name='unit' required maxlength='40' value='" + safeText(product?.unit || "piece") + "' placeholder='piece, set, bag...'></label></div>" +
+      "<label>Unit<select name='unit' required><option value=''>Select unit</option>" + unitOptions + "</select></label></div>" +
       (editing
         ? "<label>Current Stock<input type='number' value='" + Number(product.stock_quantity || 0) + "' readonly><small>Use Inventory Management to record stock-in or stock-out.</small></label>"
         : "<label>Opening Stock<input name='stock_quantity' type='number' min='0' step='1' required value='0'><small>Initial stock for this new product.</small></label>") +
