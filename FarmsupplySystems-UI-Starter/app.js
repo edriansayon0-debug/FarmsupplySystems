@@ -67,6 +67,26 @@ function notify(message) {
   }, 2300);
 }
 
+function formatDate(value) {
+  if (!value) return "—";
+  const text = String(value).trim();
+  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(text);
+  let date;
+  if (isDateOnly) {
+    const [year, month, day] = text.split("-").map(Number);
+    date = new Date(year, month - 1, day);
+  } else {
+    date = new Date(text);
+  }
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-PH", {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    ...(isDateOnly ? {} : { timeZone: "Asia/Manila" })
+  });
+}
+
 function money(value) {
   return "₱" + Number(value || 0).toLocaleString("en-PH", {
     minimumFractionDigits: 2,
