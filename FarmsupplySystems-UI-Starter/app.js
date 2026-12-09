@@ -2103,6 +2103,15 @@ function renderDashboardSummary() {
       donut.style.background = "conic-gradient(#397b55 0 " + a +
         "%,#e6bd59 " + a + "% " + b + "%,#d97970 " + b + "% 100%)";
     }
+    donut.classList.remove("inventory-donut-animate");
+    void donut.offsetWidth;
+    donut.classList.add("inventory-donut-animate");
+    const legend = donut.closest(".inventory-overview-body")?.querySelector(".legend");
+    if (legend) {
+      legend.classList.remove("inventory-legend-animate");
+      void legend.offsetWidth;
+      legend.classList.add("inventory-legend-animate");
+    }
   }
 }
 
@@ -2240,6 +2249,9 @@ function renderDashboardSales() {
       "<i style='height:" + height.toFixed(1) + "%'></i>" +
       "<small>" + safeText(category) + "</small></div>";
   }).join("");
+  chart.classList.remove("sales-chart-animate");
+  void chart.offsetWidth;
+  chart.classList.add("sales-chart-animate");
 }
 
 function renderDashboardRecentOrders() {
