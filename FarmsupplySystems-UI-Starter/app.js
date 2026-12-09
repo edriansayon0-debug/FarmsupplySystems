@@ -943,12 +943,12 @@ async function renderSuppliersPage() {
   location.hash="suppliers";
   document.getElementById("sidebar")?.classList.remove("open");
   content.innerHTML=[
-    '<div class="suppliers-page-heading"><div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORDS</span><h2>Supplier Directory</h2><p>Keep supplier reference details in one place. Records are not verified or connected to external services.</p></div><button class="supplier-btn supplier-btn-primary" id="supplierAddButton" type="button">+ Add Supplier</button></div>',
-    '<div class="suppliers-safety-note" role="note"><strong>Demo Record – Not Verified</strong><span>Internal record-keeping only. No calls, emails, messages, purchase orders, payments, or automatic inventory updates are connected.</span></div>',
+    '<div class="suppliers-page-heading"><div><span class="reports-kicker">ORGANIZATION A · SUPPLIER MANAGEMENT</span><h2>Supplier Directory</h2><p>Manage the five approved supplier records and their internal purchasing references.</p></div><button class="supplier-btn supplier-btn-primary" id="supplierAddButton" type="button">+ Add Supplier</button></div>',
+    '<div class="suppliers-safety-note" role="note"><strong>Internal records only</strong><span>Purchase Orders and receiving are recorded inside this system. No supplier calls, emails, messages, external order submissions, or payments are made.</span></div>',
     '<section class="suppliers-summary" aria-label="Supplier record summary"><article class="card suppliers-summary-card"><small>Total Records</small><strong id="supplierTotalCount">—</strong></article><article class="card suppliers-summary-card"><small>Active Records</small><strong id="supplierActiveCount">—</strong></article><article class="card suppliers-summary-card"><small>Inactive Records</small><strong id="supplierInactiveCount">—</strong></article></section>',
     '<section class="suppliers-toolbar"><label class="suppliers-search"><span aria-hidden="true">⌕</span><input id="supplierSearch" type="search" placeholder="Search supplier name or saved contact details..." aria-label="Search supplier records"></label><span class="suppliers-record-count" id="supplierRecordCount">Loading supplier records...</span></section>',
-    '<section class="card suppliers-table-card"><div class="suppliers-table-wrap"><table class="suppliers-table"><thead><tr><th>SUPPLIER NAME</th><th>CONTACT PERSON</th><th>EMAIL</th><th>PHONE</th><th>STATUS</th><th>RECORD TYPE</th><th>ACTIONS</th></tr></thead><tbody id="supplierRows"><tr><td colspan="7">Loading supplier records...</td></tr></tbody></table></div></section>',
-    '<p class="suppliers-footnote">Only manually entered reference details are stored. Each row is a demo record and does not establish a real supplier relationship.</p>',
+    '<section class="card suppliers-table-card"><div class="suppliers-table-wrap"><table class="suppliers-table"><thead><tr><th>SUPPLIER NO.</th><th>SUPPLIER NAME</th><th>CONTACT PERSON</th><th>EMAIL</th><th>PHONE</th><th>STATUS</th><th>RECORD TYPE</th><th>ACTIONS</th></tr></thead><tbody id="supplierRows"><tr><td colspan="8">Loading supplier records...</td></tr></tbody></table></div></section>',
+    '<p class="suppliers-footnote">Supplier numbers are internal identifiers, not DTI or SEC registration numbers. Verify legal registration details from official supplier documents before recording them.</p>',
     '<div class="supplier-modal-backdrop" id="supplierModal" hidden></div>'
   ].join("");
   const tbody=document.getElementById("supplierRows"),search=document.getElementById("supplierSearch");
@@ -960,9 +960,9 @@ async function renderSuppliersPage() {
   function closeSupplierModal(){modal.hidden=true;modal.replaceChildren();}
 
   function showSupplierView(record){
-    modal.innerHTML='<section class="supplier-modal" role="dialog" aria-modal="true" aria-labelledby="supplierModalTitle"><header class="supplier-modal-header"><div><span class="reports-kicker">DEMO RECORD · NOT VERIFIED</span><h3 id="supplierModalTitle"></h3></div><button class="supplier-modal-close" type="button" aria-label="Close">×</button></header><div class="supplier-modal-body"><dl class="supplier-detail-grid" id="supplierDetailGrid"></dl></div><footer class="supplier-modal-footer"><button class="supplier-btn supplier-btn-light" type="button" data-modal-close>Close</button><button class="supplier-btn supplier-btn-primary" type="button" id="supplierViewEdit">Edit Record</button></footer></section>';
+    modal.innerHTML='<section class="supplier-modal" role="dialog" aria-modal="true" aria-labelledby="supplierModalTitle"><header class="supplier-modal-header"><div><span class="reports-kicker">SUPPLIER DETAILS</span><h3 id="supplierModalTitle"></h3></div><button class="supplier-modal-close" type="button" aria-label="Close">×</button></header><div class="supplier-modal-body"><dl class="supplier-detail-grid" id="supplierDetailGrid"></dl></div><footer class="supplier-modal-footer"><button class="supplier-btn supplier-btn-light" type="button" data-modal-close>Close</button><button class="supplier-btn supplier-btn-primary" type="button" id="supplierViewEdit">Edit Record</button></footer></section>';
     modal.hidden=false;modal.querySelector("#supplierModalTitle").textContent=record.supplier_name;
-    const fields=[["Contact Person",record.contact_person],["Email",record.email],["Phone",record.phone],["Address",record.address],["Registration Number",record.registration_number],["Payment Terms",record.payment_terms],["Status",record.status==="active"?"Active":"Inactive"],["Notes",record.notes]];
+    const fields=[["Supplier No.",record.supplier_code],["Record Type",record.record_type],["Contact Person",record.contact_person],["Email",record.email],["Phone",record.phone],["Address",record.address],["Legal Registration Number",record.registration_number],["Payment Terms",record.payment_terms],["Status",record.status==="active"?"Active":"Inactive"],["Notes",record.notes]];
     const grid=modal.querySelector("#supplierDetailGrid");
     fields.forEach(([label,value])=>{const item=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"Not provided";item.append(dt,dd);grid.appendChild(item);});
     modal.querySelector(".supplier-modal-close").addEventListener("click",closeSupplierModal);
@@ -974,10 +974,10 @@ async function renderSuppliersPage() {
 
   function showSupplierForm(record=null){
     const editing=Boolean(record);
-    modal.innerHTML='<section class="supplier-modal supplier-modal-wide" role="dialog" aria-modal="true" aria-labelledby="supplierModalTitle"><header class="supplier-modal-header"><div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORD</span><h3 id="supplierModalTitle">'+(editing?"Edit Supplier Record":"Add Supplier Record")+'</h3></div><button class="supplier-modal-close" type="button" aria-label="Close">×</button></header><form id="supplierForm" novalidate><div class="supplier-modal-body"><div class="supplier-form-notice"><strong>Demo Record – Not Verified</strong><span>Enter only reference details you want to store internally. Saving does not contact the named supplier.</span></div><div class="supplier-form-grid"><label class="supplier-field supplier-field-full">Supplier Name <span>*</span><input name="supplier_name" type="text" minlength="2" maxlength="160" required autocomplete="off" placeholder="Enter supplier name"></label><label class="supplier-field">Contact Person<input name="contact_person" type="text" maxlength="160" autocomplete="off" placeholder="Optional"></label><label class="supplier-field">Email<input name="email" type="email" maxlength="254" autocomplete="off" placeholder="Optional"></label><label class="supplier-field">Phone<input name="phone" type="tel" maxlength="60" autocomplete="off" placeholder="Optional"></label><label class="supplier-field">Registration Number<input name="registration_number" type="text" maxlength="120" autocomplete="off" placeholder="Optional"></label><label class="supplier-field supplier-field-full">Address<textarea name="address" rows="2" maxlength="500" placeholder="Optional"></textarea></label><label class="supplier-field supplier-field-full">Payment Terms<input name="payment_terms" type="text" maxlength="160" autocomplete="off" placeholder="Optional reference only"></label><label class="supplier-field">Status<select name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select></label><label class="supplier-field supplier-field-full">Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Optional internal notes"></textarea></label></div></div><footer class="supplier-modal-footer"><button class="supplier-btn supplier-btn-light" type="button" data-modal-cancel>Cancel</button><button class="supplier-btn supplier-btn-primary" id="supplierSaveButton" type="submit">'+(editing?"Save Changes":"Add Supplier")+'</button></footer></form></section>';
+    modal.innerHTML='<section class="supplier-modal supplier-modal-wide" role="dialog" aria-modal="true" aria-labelledby="supplierModalTitle"><header class="supplier-modal-header"><div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORD</span><h3 id="supplierModalTitle">'+(editing?"Edit Supplier Record":"Add Supplier Record")+'</h3></div><button class="supplier-modal-close" type="button" aria-label="Close">×</button></header><form id="supplierForm" novalidate><div class="supplier-modal-body"><div class="supplier-form-notice"><strong>Internal supplier record</strong><span>The Supplier No. is generated by the system. Legal registration details should only be entered from verified documents.</span></div><div class="supplier-form-grid"><label class="supplier-field">Supplier No.<input name="supplier_code" type="text" readonly placeholder="Assigned automatically"></label><label class="supplier-field">Record Type<select name="record_type"><option value="Equipment Supplier">Equipment Supplier</option><option value="Agricultural Supplies Supplier">Agricultural Supplies Supplier</option><option value="Feeds Supplier">Feeds Supplier</option><option value="Fertilizer and Chemicals Supplier">Fertilizer and Chemicals Supplier</option><option value="Seeds and Planting Materials Supplier">Seeds and Planting Materials Supplier</option><option value="General Agricultural Supplier">General Agricultural Supplier</option></select></label><label class="supplier-field supplier-field-full">Supplier Name <span>*</span><input name="supplier_name" type="text" minlength="2" maxlength="160" required autocomplete="off" placeholder="Enter supplier name"></label><label class="supplier-field">Contact Person<input name="contact_person" type="text" maxlength="160" autocomplete="off" placeholder="Optional"></label><label class="supplier-field">Email<input name="email" type="email" maxlength="254" autocomplete="off" placeholder="Optional"></label><label class="supplier-field">Phone<input name="phone" type="tel" maxlength="60" autocomplete="off" placeholder="Optional"></label><label class="supplier-field">Legal Registration Number<input name="registration_number" type="text" maxlength="120" autocomplete="off" placeholder="Enter only if verified"></label><label class="supplier-field supplier-field-full">Address<textarea name="address" rows="2" maxlength="500" placeholder="Optional"></textarea></label><label class="supplier-field supplier-field-full">Payment Terms<input name="payment_terms" type="text" maxlength="160" autocomplete="off" placeholder="Optional reference only"></label><label class="supplier-field">Status<select name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select></label><label class="supplier-field supplier-field-full">Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Optional internal notes"></textarea></label></div></div><footer class="supplier-modal-footer"><button class="supplier-btn supplier-btn-light" type="button" data-modal-cancel>Cancel</button><button class="supplier-btn supplier-btn-primary" id="supplierSaveButton" type="submit">'+(editing?"Save Changes":"Add Supplier")+'</button></footer></form></section>';
     modal.hidden=false;
     const form=modal.querySelector("#supplierForm"),values=record||{status:"active"};
-    ["supplier_name","contact_person","email","phone","address","registration_number","payment_terms","status","notes"].forEach(key=>{if(values[key]!==undefined&&values[key]!==null)form.elements[key].value=values[key];});
+    ["supplier_code","record_type","supplier_name","contact_person","email","phone","address","registration_number","payment_terms","status","notes"].forEach(key=>{if(values[key]!==undefined&&values[key]!==null)form.elements[key].value=values[key];});
     modal.querySelector(".supplier-modal-close").addEventListener("click",closeSupplierModal);
     modal.querySelector("[data-modal-cancel]").addEventListener("click",closeSupplierModal);
     modal.addEventListener("click",event=>{if(event.target===modal)closeSupplierModal();},{once:true});
@@ -989,7 +989,7 @@ async function renderSuppliersPage() {
       const email=form.elements.email.value.trim().toLowerCase();
       if(email&&!form.elements.email.checkValidity()){form.elements.email.reportValidity();return;}
       const payload={
-        supplier_name:name,contact_person:form.elements.contact_person.value.trim()||null,email:email||null,
+        supplier_name:name,record_type:form.elements.record_type.value,supplier_code:editing?record.supplier_code:null,contact_person:form.elements.contact_person.value.trim()||null,email:email||null,
         phone:form.elements.phone.value.trim()||null,address:form.elements.address.value.trim()||null,
         registration_number:form.elements.registration_number.value.trim()||null,payment_terms:form.elements.payment_terms.value.trim()||null,
         status:form.elements.status.value,notes:form.elements.notes.value.trim()||null,is_demo_record:true,updated_at:new Date().toISOString()
@@ -1001,7 +1001,7 @@ async function renderSuppliersPage() {
         payload.updated_by=authData.user.id;
         let result;
         if(editing)result=await supabase.from("suppliers").update(payload).eq("id",record.id).eq("organization_id",ORG_ID).select("id").maybeSingle();
-        else{payload.organization_id=ORG_ID;payload.created_by=authData.user.id;result=await supabase.from("suppliers").insert(payload).select("id").single();}
+        else{const lastNumber=records.reduce((max,row)=>{const match=String(row.supplier_code||"").match(/^SUP-A-(\d+)$/);return match?Math.max(max,Number(match[1])):max;},0);payload.supplier_code="SUP-A-"+String(lastNumber+1).padStart(4,"0");payload.organization_id=ORG_ID;payload.created_by=authData.user.id;result=await supabase.from("suppliers").insert(payload).select("id").single();}
         if(result.error)throw result.error;if(!result.data?.id)throw new Error("No supplier record was changed. Check your access and try again.");
         closeSupplierModal();notify(editing?"Supplier record updated.":"Supplier record added.");await loadSupplierRecords();
       }catch(error){notify("Unable to save supplier record: "+(error.message||"Please try again."));save.disabled=false;save.textContent=editing?"Save Changes":"Add Supplier";}
@@ -1010,8 +1010,8 @@ async function renderSuppliersPage() {
   }
 
   async function loadSupplierRecords(){
-    tbody.innerHTML="<tr><td colspan='7'>Loading supplier records...</td></tr>";
-    const{data,error}=await supabase.from("suppliers").select("id,supplier_name,contact_person,email,phone,address,registration_number,payment_terms,status,notes,is_demo_record").eq("organization_id",ORG_ID).order("supplier_name",{ascending:true});
+    tbody.innerHTML="<tr><td colspan='8'>Loading supplier records...</td></tr>";
+    const{data,error}=await supabase.from("suppliers").select("id,supplier_code,record_type,supplier_name,contact_person,email,phone,address,registration_number,payment_terms,status,notes").eq("organization_id",ORG_ID).order("supplier_name",{ascending:true});
     if(error){records=[];total.textContent=active.textContent=inactive.textContent="—";count.textContent="Unable to load supplier records.";tbody.innerHTML="<tr><td colspan='7'>Unable to load supplier records. Please refresh and try again.</td></tr>";notify("Unable to load supplier records: "+error.message);return;}
     records=Array.isArray(data)?data:[];total.textContent=String(records.length);
     active.textContent=String(records.filter(row=>row.status==="active").length);
@@ -1022,15 +1022,15 @@ async function renderSuppliersPage() {
     const term=search.value.trim().toLowerCase();
     const filtered=records.filter(row=>[row.supplier_name,row.contact_person,row.email,row.phone,row.address,row.registration_number,row.payment_terms,row.notes].some(value=>String(value||"").toLowerCase().includes(term)));
     count.textContent=filtered.length+(filtered.length===1?" matching record":" matching records");tbody.replaceChildren();
-    if(!filtered.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.textContent="No supplier records match your search.";tr.appendChild(td);tbody.appendChild(tr);return;}
+    if(!filtered.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="No supplier records match your search.";tr.appendChild(td);tbody.appendChild(tr);return;}
     filtered.forEach(row=>{
       const tr=document.createElement("tr");
-      [["Supplier Name",row.supplier_name,"suppliers-name-cell"],["Contact Person",row.contact_person||"Not provided",""],["Email",row.email||"Not provided",""],["Phone",row.phone||"Not provided",""]].forEach(([label,value,className])=>{const td=document.createElement("td");td.dataset.label=label;td.textContent=value;if(className)td.className=className;tr.appendChild(td);});
+      [["Supplier No.",row.supplier_code||"—","suppliers-code-cell"],["Supplier Name",row.supplier_name,"suppliers-name-cell"],["Contact Person",row.contact_person||"Not provided",""],["Email",row.email||"Not provided",""],["Phone",row.phone||"Not provided",""]].forEach(([label,value,className])=>{const td=document.createElement("td");td.dataset.label=label;td.textContent=value;if(className)td.className=className;tr.appendChild(td);});
       const statusCell=document.createElement("td"),status=document.createElement("span");statusCell.dataset.label="Status";status.className="suppliers-status "+(row.status==="active"?"is-active":"is-inactive");status.textContent=row.status==="active"?"Active":"Inactive";statusCell.appendChild(status);tr.appendChild(statusCell);
-      const typeCell=document.createElement("td"),type=document.createElement("span");typeCell.dataset.label="Record Type";type.className="suppliers-demo-tag";type.textContent=row.is_demo_record?"Demo · Not Verified":"Unverified";typeCell.appendChild(type);tr.appendChild(typeCell);
+      const typeCell=document.createElement("td"),type=document.createElement("span");typeCell.dataset.label="Record Type";type.className="suppliers-record-type";type.textContent=row.record_type||"General Agricultural Supplier";typeCell.appendChild(type);tr.appendChild(typeCell);
       const actions=document.createElement("td");actions.dataset.label="Actions";actions.className="supplier-actions-cell";
       const actionWrap=document.createElement("div");actionWrap.className="supplier-actions-wrap";
-      [["View","view",""],["Edit","edit",""],[row.status==="active"?"Deactivate":"Reactivate",row.status==="active"?"deactivate":"reactivate","supplier-btn-light"],["Delete","delete","supplier-btn-danger"]].forEach(([label,action,extra])=>{const button=document.createElement("button");button.type="button";button.className="supplier-btn-small "+extra;button.dataset.action=action;button.dataset.supplierId=row.id;button.textContent=label;button.disabled=actionInProgress;actionWrap.appendChild(button);});
+      [["View","view",""],["Edit","edit",""],["Deactivate","deactivate","supplier-btn-light"]].forEach(([label,action,extra])=>{const button=document.createElement("button");button.type="button";button.className="supplier-btn-small "+extra;button.dataset.action=action;button.dataset.supplierId=row.id;button.textContent=label;button.disabled=actionInProgress||(action==="deactivate"&&row.status!=="active");actionWrap.appendChild(button);});
       actions.appendChild(actionWrap);tr.appendChild(actions);tbody.appendChild(tr);
     });
   }
@@ -1048,17 +1048,7 @@ async function renderSuppliersPage() {
     finally{actionInProgress=false;renderSupplierRows();}
   }
 
-  async function deleteSupplier(record){
-    if(actionInProgress)return;
-    if(!confirm("Permanently delete the demo supplier record “"+record.supplier_name+"”? This cannot be undone."))return;
-    actionInProgress=true;
-    try{
-      const{data,error}=await supabase.from("suppliers").delete().eq("id",record.id).eq("organization_id",ORG_ID).select("id").maybeSingle();
-      if(error)throw error;if(!data?.id)throw new Error("No supplier record was deleted. Check your access and try again.");
-      notify("Supplier record deleted.");await loadSupplierRecords();
-    }catch(error){notify("Unable to delete supplier record: "+(error.message||"Please try again."));}
-    finally{actionInProgress=false;renderSupplierRows();}
-  }
+
 
   document.getElementById("supplierAddButton").addEventListener("click",()=>showSupplierForm());
   search.addEventListener("input",renderSupplierRows);
@@ -1069,8 +1059,7 @@ async function renderSuppliersPage() {
       case "view":showSupplierView(record);break;
       case "edit":showSupplierForm(record);break;
       case "deactivate":updateSupplierStatus(record,"inactive");break;
-      case "reactivate":updateSupplierStatus(record,"active");break;
-      case "delete":deleteSupplier(record);break;
+      
     }
   });
   await loadSupplierRecords();
