@@ -316,3 +316,13 @@
 - Preserved Customer Accounts & Orders, customer profile/detail access, and customer order information shown through the Transactions workflow. No customer orders, profiles, or sales records were deleted.
 - Updated `FarmsupplySystems-UI-Starter/app.js` directly on `main`; no database, RLS, Edge Function, Customer Shopping Portal, Staff page, or Production deployment changes were made.
 - Production deployment and live browser regression checks remain pending.
+
+
+## 2026-12-09 — Supplier Directory Phase 1 (internal demo records)
+- Added an Organization A-only Suppliers navigation entry and read-only Supplier Directory page.
+- Created the separate `public.suppliers` table with organization scoping, demo-only record constraint, timestamps, optional reference fields, and organization-admin/Super Admin RLS. Anonymous access is revoked; authenticated access remains RLS-protected.
+- Seeded the ten supplier names provided by the user as demo records only. Contact details, registration numbers, addresses, and payment terms were left blank; no details were fabricated.
+- The page displays total/active/inactive counts, a local search field, status, and the fixed “Demo · Not Verified” label.
+- Explicitly excluded calls, email/SMS, messaging, purchasing, purchase orders, payment handling, external APIs, and automatic inventory changes.
+- No Customer Shopping Portal, Staff workspace, Transactions, Products, Inventory, or authentication code was changed.
+- Phase 1 is a directory foundation only. Add/Edit/Deactivate/Reactivate/Delete actions and form validation remain for Phase 2; functional verification remains for Phase 3.
