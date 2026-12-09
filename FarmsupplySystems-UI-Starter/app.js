@@ -1830,10 +1830,14 @@ async function fetchDashboardOrders(startDate) {
   const size = 500;
   let rows = [];
   for (let from = 0; ; from += size) {
+    const todayDateText = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Manila"
+    }).format(new Date());
+    const todayStart = new Date(todayDateText + "T00:00:00+08:00");
     const { data, error } = await supabase.from("customer_orders")
-      .select("id, order_number, customer_id, total_amount, order_status, payment_status, created_at")
+      .select("id, order_number, customer_id, total_amount, order_status, payment_status, created_at, paid_at")
       .eq("organization_id", ORG_ID)
-      .gte("created_at", startDate.toISOString())
+      .or("created_at.gte." + startDate.toISOString() + ",paid_at.gte." + todayStart.toISOString())
       .order("created_at", { ascending: false })
       .range(from, from + size - 1);
     if (error) throw error;
@@ -2037,8 +2041,8 @@ function renderDashboardSummary() {
   const start = new Date(philippineDate + "T00:00:00+08:00");
   const end = new Date(start.getTime() + 86400000);
   const onlineToday = dashboardOrders.filter(order => {
-    const created = new Date(order.created_at);
-    return isDashboardPaidSale(order) && created >= start && created < end;
+    const paidAt = new Date(order.paid_at || order.created_at);
+    return isDashboardPaidSale(order) && paidAt >= start && paidAt < end;
   }).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
   const posToday = dashboardPOSSales.filter(sale => {
     const created = new Date(sale.created_at);
