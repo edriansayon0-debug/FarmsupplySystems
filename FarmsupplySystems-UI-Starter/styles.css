@@ -3528,3 +3528,26 @@ body[data-auth-loading="true"]::before {
  .supplier-form-grid,.supplier-detail-grid{grid-template-columns:1fr}.supplier-field-full{grid-column:auto}
  .supplier-btn-small{min-height:30px;padding:0 8px}
 }
+
+/* PURCHASING — PHASE 1 FOUNDATION */
+.purchasing-page-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:2px 0 18px}
+.purchasing-page-heading h2{margin:4px 0 5px;color:#183f2e;font-family:Outfit,sans-serif;font-size:24px;letter-spacing:-.5px}
+.purchasing-page-heading p,.purchasing-orders-heading p{margin:0;color:#7c887e;font-size:12px}
+.purchasing-page-heading button:disabled{opacity:.55;cursor:not-allowed}
+.purchasing-safety-note{margin-bottom:16px}
+.purchasing-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.purchasing-summary-card{padding:17px;border:1px solid #e8e7df;border-radius:10px;background:#fff;display:grid;gap:7px}
+.purchasing-summary-card small{color:#768177;font-size:10px;font-weight:600}
+.purchasing-summary-card strong{color:#183f2e;font:700 25px Outfit,sans-serif}
+.purchasing-summary-card span{color:#92948b;font-size:10px}
+.purchasing-orders-card{padding:20px;border:1px solid #e8e7df;border-radius:10px;background:#fff}
+.purchasing-orders-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.purchasing-orders-heading h3{margin:0 0 5px;color:#183f2e;font:600 16px Outfit,sans-serif}
+.purchasing-phase-label{flex:0 0 auto;padding:6px 9px;border-radius:20px;background:#edf5ef;color:#2d6a4f;font-size:9px;font-weight:800;letter-spacing:.6px}
+.purchasing-empty-state{display:grid;justify-items:center;text-align:center;padding:48px 20px 42px}
+.purchasing-empty-icon{display:grid;place-items:center;width:54px;height:54px;margin-bottom:14px;border-radius:14px;background:#edf5ef;color:#2d6a4f;font-size:26px}
+.purchasing-empty-state h3{margin:0 0 8px;color:#183f2e;font:600 16px Outfit,sans-serif}
+.purchasing-empty-state p{max-width:520px;margin:0 0 18px;color:#7c887e;font-size:11px;line-height:1.7}
+.purchasing-footnote{margin:12px 2px 0;color:#92948b;font-size:10px;line-height:1.6}
+@media(max-width:900px){.purchasing-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.purchasing-page-heading{align-items:flex-start;flex-direction:column}.purchasing-page-heading button{width:100%}.purchasing-orders-card{padding:15px}.purchasing-orders-heading{align-items:flex-start;flex-direction:column}.purchasing-empty-state{padding:36px 8px}}
