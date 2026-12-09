@@ -275,3 +275,11 @@
 - Added a replayable reveal animation to the Inventory Status donut and staggered entrance/count-pop effects for its three stock-status legend rows whenever dashboard inventory data refreshes.
 - Preserved sales calculations, category ordering, inventory values, stock thresholds, colors, and navigation. Added reduced-motion overrides for accessibility.
 - Scope: `FarmsupplySystems-UI-Starter/app.js` and `FarmsupplySystems-UI-Starter/styles.css` plus this diary entry only. No database, Customer page, or Staff page changes. Production deployment not performed.
+
+
+## 2026-12-09 — Customer account status consistency hardening (source updated on main; deployment pending)
+- Customer account updates now require a returned `customer_profiles` row whose `is_active` value matches the requested status before reporting success.
+- The handler now enforces the matching Supabase Auth ban/unban state on every save, even when the profile status already matches, and reads the Auth user back to verify sign-in restriction state.
+- If Auth update or verification fails, the handler attempts to restore the previous profile status and corresponding Auth access, and returns an error instead of a misleading success message.
+- Customer account list continues to display status from `customer_profiles.is_active`, the same field checked by Customer Portal sign-in. No customer records were changed during implementation.
+- Scope: `supabase/functions/manage-user-accounts/index.ts` and this diary only. No Customer Portal UI, Admin layout, Staff page, database schema, or existing account data changed. Supabase Edge Function deployment and Vercel Production deployment are pending explicit approval.
