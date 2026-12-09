@@ -3377,3 +3377,22 @@ body[data-auth-loading="true"]::before {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Dashboard: pair the inventory overview with its actionable attention list. */
+.inventory-attention-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:stretch}
+.inventory-attention-grid>.panel{min-width:0}
+.inventory-attention-grid .stock{display:flex;flex-direction:column}
+.inventory-overview-body{display:grid;grid-template-columns:minmax(130px, .85fr) minmax(0,1.15fr);align-items:center;gap:12px;flex:1}
+.inventory-overview-body .donut{margin:14px auto;width:132px;height:132px}
+.inventory-overview-body .donut:before{width:88px;height:88px}
+.inventory-overview-body .legend{gap:13px;padding:8px 4px}
+.inventory-overview-body .legend p{font-size:11px;gap:9px}
+.inventory-overview-body .legend b{font-size:12px}
+.inventory-attention-grid .alerts .alert{padding:14px 0;grid-template-columns:40px minmax(0,1fr) auto;gap:11px}
+.inventory-attention-grid .alerts .alert-product-image,.inventory-attention-grid .alerts .alert-image-fallback{width:40px;height:40px}
+.inventory-attention-grid .alerts .alert-status{font-size:9px;font-weight:700;padding:5px 8px;border-radius:20px;background:#fff3d9;color:#987018;white-space:nowrap}
+.inventory-attention-grid .alerts .alert-status.is-out{background:#fdeaea;color:#bd4646}
+.inventory-attention-grid .alerts .full{margin-top:auto}
+@media(max-width:900px){.inventory-attention-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.inventory-overview-body{grid-template-columns:1fr;gap:4px}.inventory-overview-body .donut{margin:12px auto}.inventory-overview-body .legend{padding:4px 2px 8px}}

@@ -102,16 +102,20 @@
 <section class="grid">
 <article class="card panel sales-category-panel"><div class="panelhead"><div><h3>Sales by Product Category</h3><p>Paid sales grouped by product category</p></div></div>
 <div class="category-sales-chart" id="salesCategoryBars" aria-label="Sales by crop category chart"><p class="category-sales-empty">Loading category sales...</p></div></article>
+
+</section>
+<section class="inventory-attention-grid">
 <article class="card panel stock"><div class="panelhead"><div><h3>Inventory Status</h3><p>Active products by stock quantity</p></div><button class="link" data-goto="inventory">View inventory →</button></div>
-<div class="donut" id="inventoryDonut"><div><b id="inventoryTotalValue">—</b><small>Total products</small></div></div>
-<div class="legend"><p><i class="in"></i><span id="inventoryInStockLabel">Loading...</span> <b id="inventoryInStock">—</b></p><p><i class="low"></i><span id="inventoryLowStockLabel">Loading...</span> <b id="inventoryLowStock">—</b></p><p><i class="out"></i><span id="inventoryOutStockLabel">Out of stock</span> <b id="inventoryOutStock">—</b></p></div></article>
+<div class="inventory-overview-body"><div class="donut" id="inventoryDonut"><div><b id="inventoryTotalValue">—</b><small>Total products</small></div></div>
+<div class="legend"><p><i class="in"></i><span id="inventoryInStockLabel">Loading...</span> <b id="inventoryInStock">—</b></p><p><i class="low"></i><span id="inventoryLowStockLabel">Loading...</span> <b id="inventoryLowStock">—</b></p><p><i class="out"></i><span id="inventoryOutStockLabel">Out of stock</span> <b id="inventoryOutStock">—</b></p></div></div></article>
+<article class="card panel alerts"><div class="panelhead"><div><h3>Stock Requiring Attention</h3><p id="dashboardLowStockDescription">Loading saved threshold...</p></div><span class="count" id="lowStockAlertCount">Loading...</span></div>
+<div id="dashboardLowStockAlerts"><p style="color:#85877e;font-size:11px">Loading inventory...</p></div>
+<button class="soft full" data-goto="inventory">View inventory</button></article>
 </section>
 <section class="grid lower">
 <article class="card panel"><div class="panelhead"><div><h3>Recent Orders</h3><p>Latest customer orders</p></div><button class="link" data-goto="customers">View all →</button></div>
 <div class="tablewrap"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody id="dashboardRecentOrders"><tr><td colspan="5">Loading orders...</td></tr></tbody></table></div></article>
-<article class="card panel alerts"><div class="panelhead"><div><h3>Stock Requiring Attention</h3><p id="dashboardLowStockDescription">Loading saved threshold...</p></div><span class="count" id="lowStockAlertCount">Loading...</span></div>
-<div id="dashboardLowStockAlerts"><p style="color:#85877e;font-size:11px">Loading inventory...</p></div>
-<button class="soft full" data-goto="inventory">View inventory</button></article>
+
 </section>
 <section class="dashboard-insights-grid">
 <article class="card panel dashboard-insights-panel"><div class="panelhead"><div><h3>Top Performing Products</h3><p>Ranked by sales revenue this month</p></div></div>

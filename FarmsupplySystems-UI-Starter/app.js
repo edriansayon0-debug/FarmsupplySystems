@@ -2241,16 +2241,14 @@ function renderDashboardLowStock() {
     const status = dashboardStockStatus(p);
     const unit = p.unit || "units";
     const isOutOfStock = status === "out";
-    const cls = isOutOfStock ? "danger" : "warn";
-    const statusLabel = isOutOfStock ? "Out of Stock" : quantity.toLocaleString("en-PH");
     const image = p.image_url
       ? "<img class='alert-product-image' src='" + safeText(p.image_url) + "' alt='' loading='lazy'>"
       : "<span class='alert-image-fallback' aria-hidden='true'>🌾</span>";
     return "<div class='alert'>" + image + "<div><b>" +
       safeText(p.product_name || "Product") + "</b><small>SKU: " +
       safeText(p.product_code || "—") + " · " + quantity.toLocaleString("en-PH") + " " +
-      safeText(unit) + " left</small></div><strong class='" + cls +
-      "'>" + statusLabel + "</strong></div>";
+      safeText(unit) + " left</small></div><strong class='alert-status" +
+      (isOutOfStock ? " is-out" : "") + "'>" + (isOutOfStock ? "Out of Stock" : "Low Stock") + "</strong></div>";
   }).join("");
   container.querySelectorAll("img.alert-product-image").forEach(image => {
     image.addEventListener("error", () => {

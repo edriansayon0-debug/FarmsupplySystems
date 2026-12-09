@@ -252,3 +252,12 @@
 - Removed the unimplemented “Refunds & Void Invoices” and “Cash Drops” rows and the explanatory “Not tracked” note from Monthly Transaction Summary. These are deferred as future features until the system has proper records and workflows; no zero values are shown in place of missing tracking.
 - Kept the existing successful sales transaction count and new customer account count.
 - Scope: Admin dashboard markup in `FarmsupplySystems-UI-Starter/index.html` and this diary only. No app.js logic, database tables, customer portal, staff page, or inventory calculations changed. Production deployment not performed.
+
+
+## 2026-12-09 — Admin Dashboard inventory overview and attention layout
+- Reorganized the Dashboard so Inventory Status and Stock Requiring Attention appear together as a dedicated two-column section; the Sales by Product Category chart remains separate and Recent Orders remains in its own section.
+- Changed Inventory Status into a compact overview: donut chart and total products on the left, with the three stock-status labels and live counts alongside it. Existing IDs and stock-count calculations are preserved.
+- Improved Stock Requiring Attention rows so product image, name, SKU, and remaining quantity are shown alongside a clear Low Stock / Out of Stock status label, avoiding the duplicated quantity display.
+- Kept the existing urgent-first sort, three-item preview, total attention count, saved threshold logic, and View Inventory navigation.
+- Added responsive rules to stack the two panels and overview content on smaller screens. Existing visual palette retained.
+- Scope: Admin Dashboard markup, styles, alert rendering, and diary only. No database changes, customer portal changes, or staff page changes. Production deployment not performed.
