@@ -568,25 +568,315 @@ function runAdminPageLoad(loadPage, page = activeAdminPage) {
 async function renderPurchasingPage() {
   location.hash = "purchasing";
   document.getElementById("sidebar")?.classList.remove("open");
-  content.innerHTML = `
-    <div class="purchasing-page-heading">
-      <div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORDS</span><h2>Purchasing</h2><p>Prepare and track internal purchase records for farm supplies and equipment.</p></div>
-      <button class="supplier-btn supplier-btn-primary" id="purchasingCreateButton" type="button" disabled title="Available in Phase 2">+ Create Purchase Order</button>
-    </div>
-    <div class="suppliers-safety-note purchasing-safety-note" role="note"><strong>Internal Record Only · Not a Real Order</strong><span>This module will not call, email, message, submit orders to, or make payments to suppliers. Inventory will only change after supplies are physically received and recorded.</span></div>
-    <section class="purchasing-summary" aria-label="Purchase order summary">
-      <article class="card purchasing-summary-card"><small>Total Purchase Orders</small><strong>—</strong><span>Available after Phase 2</span></article>
-      <article class="card purchasing-summary-card"><small>Pending</small><strong>—</strong><span>Available after Phase 2</span></article>
-      <article class="card purchasing-summary-card"><small>Partially Received</small><strong>—</strong><span>Available after Phase 3</span></article>
-      <article class="card purchasing-summary-card"><small>Received</small><strong>—</strong><span>Available after Phase 3</span></article>
-    </section>
-    <section class="card purchasing-orders-card">
-      <div class="purchasing-orders-heading"><div><h3>Purchase Orders</h3><p>Internal purchase records will appear here after Phase 2.</p></div><span class="purchasing-phase-label">PHASE 1 FOUNDATION</span></div>
-      <div class="purchasing-empty-state"><span class="purchasing-empty-icon" aria-hidden="true">▤</span><h3>Purchase order records are not connected yet</h3><p>No purchase order data is being created or assumed in this phase. The next phase will add safe creation, editing, and viewing of internal purchase orders.</p><button class="supplier-btn supplier-btn-light" id="purchasingSupplierLink" type="button">Open Supplier Directory</button></div>
-    </section>
-    <p class="purchasing-footnote">Purchase order creation does not increase inventory. Stock integration is reserved for the receiving phase and will require confirmation of actual quantities received.</p>
-  `;
-  document.getElementById("purchasingSupplierLink").addEventListener("click", () => navigate("suppliers"));
+  content.innerHTML = [
+    '<div class="purchasing-page-heading"><div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORDS</span><h2>Purchasing</h2><p>Create and manage internal purchase orders for farm supplies and equipment.</p></div><button class="supplier-btn supplier-btn-primary" id="purchasingCreateButton" type="button">+ Create Purchase Order</button></div>',
+    '<div class="suppliers-safety-note purchasing-safety-note" role="note"><strong>Internal Record Only · Not a Real Order</strong><span>Purchase orders are internal records only. The system will not contact suppliers, send emails or messages, place external orders, or make payments. Saving an order does not change inventory.</span></div>',
+    '<section class="purchasing-summary" aria-label="Purchase order summary"><article class="card purchasing-summary-card"><small>Total Purchase Orders</small><strong id="poTotalCount">—</strong><span>All saved records</span></article><article class="card purchasing-summary-card"><small>Pending</small><strong id="poPendingCount">—</strong><span>Draft and pending orders</span></article><article class="card purchasing-summary-card"><small>Partially Received</small><strong id="poPartialCount">—</strong><span>Receiving is Phase 3</span></article><article class="card purchasing-summary-card"><small>Received</small><strong id="poReceivedCount">—</strong><span>Receiving is Phase 3</span></article></section>',
+    '<section class="purchasing-toolbar"><label class="suppliers-search"><span aria-hidden="true">⌕</span><input id="poSearch" type="search" placeholder="Search PO number or supplier..." aria-label="Search purchase orders"></label><select id="poStatusFilter" aria-label="Filter purchase order status"><option value="all">All statuses</option><option value="draft">Draft</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="partially_received">Partially Received</option><option value="received">Received</option><option value="cancelled">Cancelled</option></select><span class="suppliers-record-count" id="poRecordCount">Loading purchase orders...</span></section>',
+    '<section class="card suppliers-table-card purchasing-orders-card"><div class="suppliers-table-wrap"><table class="suppliers-table purchasing-table"><thead><tr><th>PURCHASE ORDER</th><th>SUPPLIER</th><th>ORDER DATE</th><th>EXPECTED DELIVERY</th><th>ITEMS</th><th>TOTAL</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody id="poRows"><tr><td colspan="8">Loading purchase orders...</td></tr></tbody></table></div></section>',
+    '<p class="suppliers-footnote">Phase 2 supports creating, viewing, and editing Draft or Pending purchase orders. Inventory quantities remain unchanged. Receiving and stock updates are reserved for Phase 3.</p>',
+    '<div class="supplier-modal-backdrop" id="poModal" hidden></div>'
+  ].join("");
+  const tbody = document.getElementById("poRows");
+  const search = document.getElementById("poSearch");
+  const statusFilter = document.getElementById("poStatusFilter");
+  const count = document.getElementById("poRecordCount");
+  const modal = document.getElementById("poModal");
+  const summary = {
+    total: document.getElementById("poTotalCount"),
+    pending: document.getElementById("poPendingCount"),
+    partial: document.getElementById("poPartialCount"),
+    received: document.getElementById("poReceivedCount")
+  };
+  let suppliers = [];
+  let products = [];
+  let records = [];
+  let actionInProgress = false;
+
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  const localDate = () => {
+    const date = new Date();
+    return [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+  };
+  const formatDate = value => {
+    if (!value) return "—";
+    const date = new Date(value + "T00:00:00");
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-PH",{year:"numeric",month:"short",day:"numeric"});
+  };
+  const statusLabel = value => ({
+    draft:"Draft",pending:"Pending",approved:"Approved",
+    partially_received:"Partially Received",received:"Received",cancelled:"Cancelled"
+  }[value] || value || "Unknown");
+  const closeModal = () => { modal.hidden = true; modal.replaceChildren(); };
+
+  function renderRows() {
+    const term = search.value.trim().toLowerCase();
+    const selectedStatus = statusFilter.value;
+    const filtered = records.filter(row =>
+      (!selectedStatus || selectedStatus === "all" || row.status === selectedStatus) &&
+      [row.po_number,row.supplier_name_snapshot,row.notes].some(value => String(value || "").toLowerCase().includes(term))
+    );
+    count.textContent = filtered.length + (filtered.length === 1 ? " purchase order" : " purchase orders");
+    tbody.replaceChildren();
+    if (!filtered.length) {
+      const tr = document.createElement("tr"), td = document.createElement("td");
+      td.colSpan = 8;
+      td.textContent = records.length ? "No purchase orders match your search or status filter." : "No purchase orders have been created yet. Select Create Purchase Order to add your first internal record.";
+      tr.appendChild(td); tbody.appendChild(tr); return;
+    }
+    filtered.forEach(row => {
+      const tr = document.createElement("tr");
+      const values = [
+        ["Purchase Order",row.po_number,"purchasing-po-number"],
+        ["Supplier",row.supplier_name_snapshot,""],
+        ["Order Date",formatDate(row.order_date),""],
+        ["Expected Delivery",formatDate(row.expected_delivery_date),""],
+        ["Items",String(row.item_count || 0),""],
+        ["Total",money(row.total_amount),"purchasing-po-total"]
+      ];
+      values.forEach(([label,value,className]) => {
+        const td = document.createElement("td"); td.dataset.label = label; td.textContent = value;
+        if (className) td.className = className;
+        tr.appendChild(td);
+      });
+      const statusCell = document.createElement("td"), badge = document.createElement("span");
+      statusCell.dataset.label = "Status"; badge.className = "purchasing-status purchasing-status-" + row.status;
+      badge.textContent = statusLabel(row.status); statusCell.appendChild(badge); tr.appendChild(statusCell);
+      const actions = document.createElement("td"); actions.dataset.label = "Actions"; actions.className = "supplier-actions-cell";
+      const wrap = document.createElement("div"); wrap.className = "supplier-actions-wrap";
+      [["View","view"],...(row.status === "draft" || row.status === "pending" ? [["Edit","edit"]] : [])].forEach(([label,action]) => {
+        const button = document.createElement("button"); button.type = "button"; button.className = "supplier-btn-small";
+        button.dataset.action = action; button.dataset.orderId = row.id; button.textContent = label; wrap.appendChild(button);
+      });
+      if (row.status === "draft") {
+        const button = document.createElement("button"); button.type = "button"; button.className = "supplier-btn-small supplier-btn-light";
+        button.dataset.action = "mark-pending"; button.dataset.orderId = row.id; button.textContent = "Mark Pending"; wrap.appendChild(button);
+      }
+      actions.appendChild(wrap); tr.appendChild(actions); tbody.appendChild(tr);
+    });
+  }
+
+  async function loadOrders() {
+    tbody.innerHTML = "<tr><td colspan='8'>Loading purchase orders...</td></tr>";
+    const {data,error} = await supabase.from("purchase_orders")
+      .select("id,po_number,supplier_name_snapshot,order_date,expected_delivery_date,status,subtotal,total_amount,notes,created_at")
+      .eq("organization_id",ORG_ID).order("created_at",{ascending:false});
+    if (error) throw error;
+    records = Array.isArray(data) ? data : [];
+    const itemCounts = new Map();
+    if (records.length) {
+      const {data:itemRows,error:itemError} = await supabase.from("purchase_order_items")
+        .select("purchase_order_id").in("purchase_order_id",records.map(row=>row.id));
+      if (itemError) throw itemError;
+      (itemRows || []).forEach(item => itemCounts.set(item.purchase_order_id,(itemCounts.get(item.purchase_order_id)||0)+1));
+    }
+    records.forEach(row => { row.item_count = itemCounts.get(row.id) || 0; });
+    summary.total.textContent = String(records.length);
+    summary.pending.textContent = String(records.filter(row=>row.status==="draft"||row.status==="pending").length);
+    summary.partial.textContent = String(records.filter(row=>row.status==="partially_received").length);
+    summary.received.textContent = String(records.filter(row=>row.status==="received").length);
+    renderRows();
+  }
+
+  function makeProductSelect(selectedId) {
+    const select = document.createElement("select");
+    select.className = "po-item-product"; select.required = true; select.setAttribute("aria-label","Product");
+    const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Select product"; select.appendChild(placeholder);
+    products.forEach(product => {
+      const option = document.createElement("option"); option.value = product.id;
+      option.textContent = (product.product_code ? product.product_code + " · " : "") + product.product_name;
+      if (product.id === selectedId) option.selected = true;
+      select.appendChild(option);
+    });
+    return select;
+  }
+
+  function addItemRow(container,item={}) {
+    const tr = document.createElement("tr");
+    const productCell = document.createElement("td"); productCell.appendChild(makeProductSelect(item.product_id || ""));
+    const quantityCell = document.createElement("td"), quantity = document.createElement("input");
+    quantity.type = "number"; quantity.className = "po-item-quantity"; quantity.min = "1"; quantity.step = "1"; quantity.required = true; quantity.value = item.quantity ?? "1"; quantity.setAttribute("aria-label","Quantity"); quantityCell.appendChild(quantity);
+    const costCell = document.createElement("td"), cost = document.createElement("input");
+    cost.type = "number"; cost.className = "po-item-cost"; cost.min = "0"; cost.step = "0.01"; cost.required = true; cost.placeholder = "0.00"; cost.value = item.unit_cost ?? ""; cost.setAttribute("aria-label","Unit cost in Philippine pesos"); costCell.appendChild(cost);
+    const totalCell = document.createElement("td"); totalCell.className = "po-item-line-total"; totalCell.textContent = money((Number(item.quantity)||0)*(Number(item.unit_cost)||0));
+    const actionCell = document.createElement("td"), remove = document.createElement("button");
+    remove.type = "button"; remove.className = "supplier-btn-small supplier-btn-danger po-remove-line"; remove.textContent = "Remove"; remove.setAttribute("aria-label","Remove product line"); actionCell.appendChild(remove);
+    tr.append(productCell,quantityCell,costCell,totalCell,actionCell); container.appendChild(tr);
+    return tr;
+  }
+
+  function recalculateForm(form) {
+    let total = 0;
+    form.querySelectorAll("#poItemRows tr").forEach(row => {
+      const quantity = Number(row.querySelector(".po-item-quantity").value);
+      const cost = Number(row.querySelector(".po-item-cost").value);
+      const line = Number.isFinite(quantity) && Number.isFinite(cost) ? quantity * cost : 0;
+      total += line; row.querySelector(".po-item-line-total").textContent = money(line);
+    });
+    form.querySelector("#poFormTotal").textContent = money(total);
+  }
+
+  async function showPurchaseOrderForm(record=null) {
+    if (actionInProgress) return;
+    const editing = Boolean(record);
+    let existingItems = [];
+    if (editing) {
+      const {data,error} = await supabase.from("purchase_order_items")
+        .select("id,product_id,product_name_snapshot,quantity,unit_cost,unit_snapshot")
+        .eq("purchase_order_id",record.id).order("created_at",{ascending:true});
+      if (error) { notify("Unable to load purchase order items: " + error.message); return; }
+      existingItems = data || [];
+    }
+    modal.innerHTML = '<section class="supplier-modal supplier-modal-wide purchasing-modal" role="dialog" aria-modal="true" aria-labelledby="poModalTitle"><header class="supplier-modal-header"><div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORD</span><h3 id="poModalTitle">' + (editing ? "Edit Purchase Order" : "Create Purchase Order") + '</h3></div><button class="supplier-modal-close" type="button" aria-label="Close">×</button></header><form id="poForm" novalidate><div class="supplier-modal-body"><div class="supplier-form-notice"><strong>Internal Record Only · Not a Real Order</strong><span>This form saves a record in your system only. It does not send or submit anything to the selected supplier.</span></div><div class="supplier-form-grid purchasing-form-grid"><label class="supplier-field supplier-field-full">Supplier <span>*</span><select name="supplier_id" required><option value="">Select an active supplier</option>' + suppliers.map(s=>'<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.supplier_name) + '</option>').join("") + '</select></label><label class="supplier-field">Order Date <span>*</span><input name="order_date" type="date" required></label><label class="supplier-field">Expected Delivery Date<input name="expected_delivery_date" type="date"></label><label class="supplier-field supplier-field-full">Internal Notes<textarea name="notes" rows="2" maxlength="1000" placeholder="Optional internal notes"></textarea></label><label class="supplier-field">Save Status<select name="status"><option value="draft">Draft</option><option value="pending">Pending</option></select></label></div><div class="po-items-heading"><div><h4>Products</h4><p>Add the products and quantities intended for purchase.</p></div><button type="button" class="supplier-btn supplier-btn-light" id="poAddItem">+ Add Product</button></div><div class="suppliers-table-wrap po-items-wrap"><table class="suppliers-table po-items-table"><thead><tr><th>PRODUCT</th><th>QUANTITY</th><th>UNIT COST (₱)</th><th>LINE TOTAL</th><th></th></tr></thead><tbody id="poItemRows"></tbody></table></div><div class="po-total-row"><span>Estimated Total</span><strong id="poFormTotal">₱0.00</strong></div><p class="purchasing-footnote">Unit cost is entered manually. The product's retail selling price is not copied into this field. Estimated totals do not represent a payment.</p></div><footer class="supplier-modal-footer"><button class="supplier-btn supplier-btn-light" type="button" data-po-cancel>Cancel</button><button class="supplier-btn supplier-btn-primary" id="poSaveButton" type="submit">' + (editing ? "Save Changes" : "Save Purchase Order") + '</button></footer></form></section>';
+    modal.hidden = false;
+    const form = modal.querySelector("#poForm");
+    form.elements.supplier_id.value = editing ? (record.supplier_id || "") : "";
+    form.elements.order_date.value = editing ? record.order_date : localDate();
+    form.elements.expected_delivery_date.value = editing ? (record.expected_delivery_date || "") : "";
+    form.elements.notes.value = editing ? (record.notes || "") : "";
+    form.elements.status.value = editing ? record.status : "draft";
+    const itemRows = form.querySelector("#poItemRows");
+    if (existingItems.length) existingItems.forEach(item=>addItemRow(itemRows,item));
+    else addItemRow(itemRows);
+    recalculateForm(form);
+    modal.querySelector(".supplier-modal-close").addEventListener("click",closeModal);
+    modal.querySelector("[data-po-cancel]").addEventListener("click",closeModal);
+    modal.addEventListener("click",event=>{if(event.target===modal)closeModal();},{once:true});
+    form.querySelector("#poAddItem").addEventListener("click",()=>{addItemRow(itemRows);recalculateForm(form);});
+    itemRows.addEventListener("click",event=>{
+      if (!event.target.closest(".po-remove-line")) return;
+      if (itemRows.children.length <= 1) { notify("A purchase order needs at least one product line."); return; }
+      event.target.closest("tr").remove(); recalculateForm(form);
+    });
+    form.addEventListener("input",()=>recalculateForm(form));
+    form.addEventListener("change",()=>recalculateForm(form));
+    form.addEventListener("submit",async event=>{
+      event.preventDefault(); if(actionInProgress)return;
+      const orderDate = form.elements.order_date.value;
+      const expectedDate = form.elements.expected_delivery_date.value || null;
+      if (expectedDate && expectedDate < orderDate) { notify("Expected delivery date cannot be earlier than the order date."); return; }
+      const items = [];
+      for (const row of itemRows.querySelectorAll("tr")) {
+        const productId = row.querySelector(".po-item-product").value;
+        const quantityText = row.querySelector(".po-item-quantity").value.trim();
+        const costText = row.querySelector(".po-item-cost").value.trim();
+        const quantity = Number(quantityText), unitCost = Number(costText);
+        if (!productId || !quantityText || !Number.isInteger(quantity) || quantity <= 0 || !costText || !Number.isFinite(unitCost) || unitCost < 0) {
+          notify("Complete every product, positive quantity, and non-negative unit cost."); return;
+        }
+        items.push({product_id:productId,quantity,unit_cost:unitCost});
+      }
+      if (!form.elements.supplier_id.value || !orderDate || !items.length) { notify("Select a supplier, enter the order date, and add at least one product."); return; }
+      const save = form.querySelector("#poSaveButton");
+      actionInProgress = true; save.disabled = true; save.textContent = "Saving...";
+      try {
+        const {data:authData,error:authError} = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!authData?.user) throw new Error("Your session has expired. Please sign in again.");
+        const {data,error} = await supabase.rpc("save_org_a_purchase_order",{
+          p_purchase_order_id: editing ? record.id : null,
+          p_supplier_id: form.elements.supplier_id.value,
+          p_order_date: orderDate,
+          p_expected_delivery_date: expectedDate,
+          p_notes: form.elements.notes.value.trim() || null,
+          p_items: items
+        });
+        if (error) throw error;
+        const savedId = data;
+        if (!savedId) throw new Error("The purchase order was not saved. Please try again.");
+        const selectedStatus = form.elements.status.value;
+        if (selectedStatus !== (editing ? record.status : "draft")) {
+          const {data:statusData,error:statusError} = await supabase.from("purchase_orders")
+            .update({status:selectedStatus,updated_by:authData.user.id,updated_at:new Date().toISOString()})
+            .eq("id",savedId).eq("organization_id",ORG_ID).select("id").maybeSingle();
+          if (statusError || !statusData?.id) {
+            closeModal(); await loadOrders();
+            notify("Purchase order saved as Draft, but its status could not be changed to " + statusLabel(selectedStatus) + ".");
+            return;
+          }
+        }
+        closeModal(); await loadOrders(); notify(editing ? "Purchase order updated." : "Purchase order saved.");
+      } catch(error) {
+        notify("Unable to save purchase order: " + (error.message || "Please try again."));
+        save.disabled = false; save.textContent = editing ? "Save Changes" : "Save Purchase Order";
+      } finally { actionInProgress = false; }
+    });
+    modal.querySelector(".supplier-modal-close").focus();
+  }
+
+  async function showPurchaseOrder(record) {
+    const {data:items,error} = await supabase.from("purchase_order_items")
+      .select("product_name_snapshot,product_code_snapshot,unit_snapshot,quantity,unit_cost,line_total")
+      .eq("purchase_order_id",record.id).order("created_at",{ascending:true});
+    if (error) { notify("Unable to load purchase order details: " + error.message); return; }
+    modal.innerHTML = '<section class="supplier-modal supplier-modal-wide purchasing-modal" role="dialog" aria-modal="true" aria-labelledby="poViewTitle"><header class="supplier-modal-header"><div><span class="reports-kicker">INTERNAL RECORD · NOT A REAL ORDER</span><h3 id="poViewTitle"></h3></div><button class="supplier-modal-close" type="button" aria-label="Close">×</button></header><div class="supplier-modal-body"><dl class="supplier-detail-grid" id="poDetailGrid"></dl><div class="suppliers-table-wrap po-items-wrap"><table class="suppliers-table po-items-table"><thead><tr><th>PRODUCT</th><th>QUANTITY</th><th>UNIT COST</th><th>LINE TOTAL</th></tr></thead><tbody id="poDetailItems"></tbody></table></div><div class="po-total-row"><span>Estimated Total</span><strong id="poDetailTotal"></strong></div><p class="purchasing-footnote">This saved record does not prove that an order was sent, supplies were delivered, or payment was made. Inventory has not been changed.</p></div><footer class="supplier-modal-footer"><button class="supplier-btn supplier-btn-light" type="button" data-po-close>Close</button>' + ((record.status==="draft"||record.status==="pending")?'<button class="supplier-btn supplier-btn-primary" type="button" id="poDetailEdit">Edit Purchase Order</button>':'') + '</footer></section>';
+    modal.hidden = false;
+    modal.querySelector("#poViewTitle").textContent = record.po_number;
+    const grid = modal.querySelector("#poDetailGrid");
+    [["Supplier",record.supplier_name_snapshot],["Order Date",formatDate(record.order_date)],["Expected Delivery",formatDate(record.expected_delivery_date)],["Status",statusLabel(record.status)],["Record Type","Demo · Internal Only"],["Notes",record.notes || "No notes"]].forEach(([label,value])=>{
+      const item=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
+      dt.textContent=label;dd.textContent=value;item.append(dt,dd);grid.appendChild(item);
+    });
+    const itemBody=modal.querySelector("#poDetailItems");
+    (items||[]).forEach(item=>{
+      const tr=document.createElement("tr");
+      [item.product_name_snapshot + (item.product_code_snapshot ? " · " + item.product_code_snapshot : ""),String(item.quantity) + " " + item.unit_snapshot,money(item.unit_cost),money(item.line_total)].forEach((value,index)=>{
+        const td=document.createElement("td");td.dataset.label=["Product","Quantity","Unit Cost","Line Total"][index];td.textContent=value;tr.appendChild(td);
+      });
+      itemBody.appendChild(tr);
+    });
+    modal.querySelector("#poDetailTotal").textContent=money(record.total_amount);
+    modal.querySelector(".supplier-modal-close").addEventListener("click",closeModal);
+    modal.querySelector("[data-po-close]").addEventListener("click",closeModal);
+    modal.querySelector("#poDetailEdit")?.addEventListener("click",()=>showPurchaseOrderForm(record));
+    modal.addEventListener("click",event=>{if(event.target===modal)closeModal();},{once:true});
+  }
+
+  async function markPending(record) {
+    if (actionInProgress || !confirm("Mark " + record.po_number + " as Pending? This only changes the internal record; it does not send an order to the supplier.")) return;
+    actionInProgress = true;
+    try {
+      const {data,error} = await supabase.from("purchase_orders")
+        .update({status:"pending",updated_at:new Date().toISOString()})
+        .eq("id",record.id).eq("organization_id",ORG_ID).eq("status","draft").select("id").maybeSingle();
+      if (error) throw error;
+      if (!data?.id) throw new Error("The purchase order status was not changed.");
+      await loadOrders(); notify("Purchase order marked Pending. No supplier was contacted.");
+    } catch(error) { notify("Unable to update purchase order: " + (error.message || "Please try again.")); }
+    finally { actionInProgress = false; renderRows(); }
+  }
+
+  document.getElementById("purchasingCreateButton").addEventListener("click",()=>showPurchaseOrderForm());
+  search.addEventListener("input",renderRows);
+  statusFilter.addEventListener("change",renderRows);
+  tbody.addEventListener("click",event=>{
+    const button=event.target.closest("button[data-action]");
+    if(!button||!tbody.contains(button)||actionInProgress)return;
+    const record=records.find(row=>row.id===button.dataset.orderId);if(!record)return;
+    if(button.dataset.action==="view")showPurchaseOrder(record);
+    else if(button.dataset.action==="edit")showPurchaseOrderForm(record);
+    else if(button.dataset.action==="mark-pending")markPending(record);
+  });
+
+  try {
+    const [supplierResult,productResult] = await Promise.all([
+      supabase.from("suppliers").select("id,supplier_name,status,is_demo_record").eq("organization_id",ORG_ID).eq("status","active").eq("is_demo_record",true).order("supplier_name",{ascending:true}),
+      supabase.from("products").select("id,product_code,product_name,unit,is_active").eq("organization_id",ORG_ID).eq("is_active",true).order("product_name",{ascending:true})
+    ]);
+    if (supplierResult.error) throw supplierResult.error;
+    if (productResult.error) throw productResult.error;
+    suppliers = supplierResult.data || [];
+    products = productResult.data || [];
+    if (!suppliers.length) notify("Add or reactivate a supplier in Supplier Directory before creating a purchase order.");
+    if (!products.length) notify("No active Organization A products are available for purchase orders.");
+    await loadOrders();
+  } catch(error) {
+    records = [];
+    Object.values(summary).forEach(element=>element.textContent="—");
+    count.textContent="Unable to load purchasing records.";
+    tbody.innerHTML="<tr><td colspan='8'>Unable to load Purchasing data: " + escapeHtml(error.message || "Please refresh and try again.") + "</td></tr>";
+    notify("Unable to load Purchasing data: " + (error.message || "Please try again."));
+  }
 }
 
 async function renderSuppliersPage() {
