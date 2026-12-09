@@ -3893,7 +3893,7 @@ async function fetchAllOrganizationRows(tableName, columns) {
 
 async function fetchOrganizationCustomers() {
   try {
-    const [customerData, orderData, posSaleData, profileResult, favoritesResult] = await Promise.all([
+    const [customerData, orderData, posSaleData, accountResult, favoritesResult] = await Promise.all([
       fetchAllOrganizationRows("organization_customers", `
         id, organization_id, auth_user_id, customer_type, full_name,
         business_name, email, phone, address, status, notes, created_at
@@ -3908,42 +3908,49 @@ async function fetchOrganizationCustomers() {
         payment_method, total_amount, created_by, idempotency_key,
         request_fingerprint, created_at
       `),
-      supabase.from("customer_profiles")
-        .select("id, full_name, email, phone, delivery_address, created_at")
-        .order("full_name", { ascending: true }),
+      supabase.functions.invoke("manage-user-accounts", { body: { action: "list" } }),
       supabase.from("customer_favorites")
         .select("id, customer_id, product_id, created_at, products(product_name, product_code)")
         .order("created_at", { ascending: false })
     ]);
-    if (profileResult.error) throw profileResult.error;
+    if (accountResult.error) throw accountResult.error;
+    if (!Array.isArray(accountResult.data?.customers)) {
+      throw new Error("The account service returned an invalid customer list.");
+    }
     if (favoritesResult.error) throw favoritesResult.error;
     customerFavorites = favoritesResult.data || [];
     posSales = posSaleData || [];
     organizationCustomers = customerData || [];
-    const profilesByUserId = new Map((profileResult.data || []).map(profile => [profile.id, profile]));
+    const registeredAccounts = accountResult.data.customers;
+    const accountsByUserId = new Map(registeredAccounts.map(account => [account.id, account]));
     const knownAccounts = new Set(organizationCustomers.map(customer => customer.auth_user_id).filter(Boolean));
     organizationCustomers.forEach(customer => {
-      const profile = customer.auth_user_id ? profilesByUserId.get(customer.auth_user_id) : null;
-      if (profile?.email) customer.email = profile.email;
+      const account = customer.auth_user_id ? accountsByUserId.get(customer.auth_user_id) : null;
+      if (!account) return;
+      customer.full_name = account.name || customer.full_name;
+      customer.email = account.email || customer.email;
+      customer.phone = account.phone || customer.phone;
+      customer.status = account.status || customer.status;
+      customer.is_registered_account = true;
     });
-    (profileResult.data || []).forEach(profile => {
-      if (!knownAccounts.has(profile.id)) {
+    registeredAccounts.forEach(account => {
+      if (!knownAccounts.has(account.id)) {
         organizationCustomers.push({
-          id: profile.id,
+          id: account.id,
           organization_id: ORG_ID,
-          auth_user_id: profile.id,
+          auth_user_id: account.id,
           customer_type: "individual",
-          full_name: profile.full_name || "",
+          full_name: account.name || "",
           business_name: null,
-          email: profile.email || null,
-          phone: profile.phone || null,
-          address: profile.delivery_address || null,
-          status: "active",
+          email: account.email || null,
+          phone: account.phone || null,
+          address: null,
+          status: account.status || "inactive",
           notes: null,
-          created_at: profile.created_at,
+          created_at: null,
           is_registered_account: true
         });
-        knownAccounts.add(profile.id);
+        knownAccounts.add(account.id);
       }
     });
     customers = organizationCustomers.filter(customer => customer.auth_user_id).map(customer => ({
