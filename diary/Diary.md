@@ -214,3 +214,14 @@
 - Fixed the mobile drawer close (×) control appearing as a wide default browser button on desktop. It is hidden by default and remains visible only while the mobile navigation drawer is open.
 - Fixed the customer topbar profile-photo circle by giving its inner span and image explicit full-size dimensions, clipping the image to a circle, and centering a cover crop. The avatar remains a fixed square size so the image cannot stretch the header layout.
 - CSS-only presentation change; no customer profile data, image URL, authentication, or account behavior changed. Updated `styles.css` and this diary directly on `main`. Production deployment not performed.
+
+
+2026-12-09 — Today's Paid Sales corrected to use payment date:
+- Investigation found the dashboard previously filtered customer orders by `created_at`, so orders placed on an earlier day but marked Paid today were omitted. Two qualifying Organization A orders were marked paid today (Philippine time), totaling ₱3,276.00; no POS sales were recorded today.
+- Added `customer_orders.paid_at` and a private-schema BEFORE INSERT / UPDATE trigger. The trigger sets the timestamp when an order first becomes paid, preserves the original timestamp after payment, and clears it when the payment state is not paid. Clients cannot rewrite an existing paid timestamp through the row update.
+- Backfilled paid rows from the audit log when a payment-status-to-paid event exists. Sixteen legacy paid rows had no payment audit event; for those rows, `created_at` was used as a documented best-available fallback because their true payment time was never recorded.
+- Admin Dashboard now fetches orders either created within its reporting history window or paid today, selects `paid_at`, and calculates Today's Paid Sales from `paid_at` (with `created_at` fallback for legacy compatibility). POS sales continue to use `pos_sales.created_at`.
+- Verified the live database: 18 paid orders, all 18 have `paid_at`, no unpaid orders have `paid_at`, and Today's Paid Sales is ₱3,276.00 from two orders. Trigger is installed on INSERT and UPDATE.
+- Added migration `20261209083438_track_customer_order_paid_at.sql`; applied to Supabase project `honvalvhndzulxsdhrmq`. Updated `FarmsupplySystems-UI-Starter/app.js`. No stock, checkout, roles, or RLS policies were changed.
+- Supabase CLI was not available in this environment, so the migration was applied using the Supabase migration tool and its matching SQL file was committed to the repository.
+- Production deployment and post-deploy browser verification pending.
