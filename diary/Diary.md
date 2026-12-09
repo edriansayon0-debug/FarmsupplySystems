@@ -338,3 +338,4 @@
 - Functional verification and Production deployment remain separate; no Production deployment was performed.
 
 2026-12-09 — Added the Organization A Purchasing sidebar entry and Phase 1 dashboard/Purchase Orders foundation. This is a UI-only scaffold: no purchase records or database schema were created, and Create Purchase Order remains disabled until Phase 2. No inventory, supplier, customer, or transaction data was changed.
+\n2026-12-09 — Purchasing Phase 2: added Organization A purchase_orders and purchase_order_items tables, administrator-only RLS, and the save_org_a_purchase_order invoker RPC. Added Purchasing UI for creating, viewing, editing Draft/Pending records, manual unit costs, calculated line totals, search/status filters, and mark-Pending action. Records are explicitly demo/internal. No supplier contact, external ordering, payments, or inventory/stock changes are triggered. Phase 3 receiving/inventory integration remains out of scope.\n
