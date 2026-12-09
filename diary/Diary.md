@@ -233,3 +233,14 @@
 - Added `prefers-reduced-motion: reduce` handling to disable entrance animations and minimize transitions for users who prefer reduced motion.
 - CSS-only presentation update. Existing colors, page structure, business logic, database access, and interactions were not intentionally changed.
 - Committed directly to `main`. Production deployment not performed; awaiting user approval.
+
+
+## 2026-12-09 — Admin Dashboard corrections (implemented on main; awaiting Production approval)
+- Updated the dashboard's Out of Stock legend so its label is paired with the live database-derived count rather than hardcoded text.
+- Renamed “Sales by Crop Category” to “Sales by Product Category” to reflect the Organization A Farm Supplies & Equipment catalog.
+- Clarified Today's Paid Sales subtitle to explain that it measures payments received today across online orders and POS sales.
+- Corrected monthly online sales attribution to use `customer_orders.paid_at` (with `created_at` fallback for legacy records without a payment timestamp), rather than order creation date.
+- Expanded the dashboard order fetch to include orders paid during the current Philippine calendar month even if they were created before the historical reporting window; this ensures monthly paid product revenue and transaction counts include those payments.
+- Changed the monthly successful sales count wording from “Orders” to “Transactions” and clarified its label.
+- Scope: `FarmsupplySystems-UI-Starter/app.js`, `FarmsupplySystems-UI-Starter/index.html`, and this diary only. No database schema, RLS, customer portal, staff page, or sales records changed. No Production deployment performed.
+- Verification performed: source replacements were checked for unique matches; subsequent source fetch and syntax/logic review pending final verification.
