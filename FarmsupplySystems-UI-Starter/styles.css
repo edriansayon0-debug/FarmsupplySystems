@@ -3604,3 +3604,41 @@ body[data-auth-loading="true"]::before {
 .suppliers-code-cell{font-variant-numeric:tabular-nums;color:#68746b;font-weight:700;white-space:nowrap}
 
 .dashboard-purchasing-panel{margin:0 0 18px}.dashboard-purchasing-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}.dashboard-purchasing-stats .stat{min-width:0}.dashboard-purchasing-stats .stat strong{font-size:22px}.purchasing-report-kpis .stat strong{font-size:20px}.dashboard-purchasing-panel .tablewrap{margin-top:8px}@media(max-width:900px){.dashboard-purchasing-stats,.purchasing-report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}}@media(max-width:520px){.dashboard-purchasing-stats,.purchasing-report-kpis{grid-template-columns:1fr!important}.dashboard-purchasing-stats .stat{padding:12px}}
+
+/* Customer Portal — keep profile photos fully fitted inside circular avatar frames. */
+.shop-account-avatar,
+.customer-avatar-preview {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  aspect-ratio: 1 / 1;
+  flex: 0 0 64px;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.shop-account-avatar {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  flex-basis: 30px;
+}
+
+.shop-account-avatar img,
+.customer-avatar-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 100%;
+  min-height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  border-radius: inherit;
+}
