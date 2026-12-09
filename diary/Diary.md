@@ -308,3 +308,11 @@
 - Existing Inventory Status and Stock Requiring Attention sections remain unchanged.
 - GitHub main commits: `6cf2eb103c70b8410c449440bc17e2d09044b0ba` (overview markup), `236c39fa8b374c441d0c3eea14a72e438c2500e1` (KPI calculations).
 - No Production deployment was requested or performed.
+
+
+## 2026-12-09 — Removed duplicate Customer Order Management entry points
+- Removed the “View Order Management” action from the Customers page and the legacy customer-management view, including the customer-only loader that opened the duplicate order-management screen.
+- Kept Transactions as the single Admin workspace for order and sales management, including its shared order list, filters, order details, payment/status actions, POS checkout, and refresh behavior.
+- Preserved Customer Accounts & Orders, customer profile/detail access, and customer order information shown through the Transactions workflow. No customer orders, profiles, or sales records were deleted.
+- Updated `FarmsupplySystems-UI-Starter/app.js` directly on `main`; no database, RLS, Edge Function, Customer Shopping Portal, Staff page, or Production deployment changes were made.
+- Production deployment and live browser regression checks remain pending.
