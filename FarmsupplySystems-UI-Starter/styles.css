@@ -3551,3 +3551,35 @@ body[data-auth-loading="true"]::before {
 .purchasing-footnote{margin:12px 2px 0;color:#92948b;font-size:10px;line-height:1.6}
 @media(max-width:900px){.purchasing-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.purchasing-page-heading{align-items:flex-start;flex-direction:column}.purchasing-page-heading button{width:100%}.purchasing-orders-card{padding:15px}.purchasing-orders-heading{align-items:flex-start;flex-direction:column}.purchasing-empty-state{padding:36px 8px}}
+
+
+/* PURCHASING — PHASE 2 PURCHASE ORDER MANAGEMENT */
+.purchasing-toolbar{display:flex;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+.purchasing-toolbar .suppliers-search{flex:1 1 280px;min-width:220px}
+.purchasing-toolbar select{min-height:39px;padding:0 34px 0 12px;border:1px solid #e5e8e2;border-radius:8px;background:#fff;color:#34483b;font:500 11px Geist,sans-serif}
+.purchasing-table{min-width:980px}
+.purchasing-po-number{font-weight:700;color:#24583f}
+.purchasing-po-total{font-weight:700;color:#244d38;white-space:nowrap}
+.purchasing-status{display:inline-flex;align-items:center;padding:5px 8px;border-radius:20px;font-size:9px;font-weight:700;white-space:nowrap}
+.purchasing-status-draft{background:#f1f2ef;color:#68736a}
+.purchasing-status-pending{background:#fff4df;color:#93621d}
+.purchasing-status-approved{background:#eaf2ff;color:#315c92}
+.purchasing-status-partially_received{background:#f0eaff;color:#69499a}
+.purchasing-status-received{background:#e8f5eb;color:#2c7046}
+.purchasing-status-cancelled{background:#fcebea;color:#a4473e}
+.purchasing-modal{max-height:min(90vh,900px);overflow:auto}
+.purchasing-form-grid{margin-bottom:22px}
+.purchasing-form-grid select,.purchasing-form-grid input,.purchasing-form-grid textarea{width:100%;box-sizing:border-box}
+.po-items-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px}
+.po-items-heading h4{margin:0 0 4px;color:#244b37;font:600 14px Outfit,sans-serif}
+.po-items-heading p{margin:0;color:#818b82;font-size:10px}
+.po-items-wrap{border:1px solid #e8e9e4;border-radius:8px}
+.po-items-table{min-width:650px}
+.po-items-table th,.po-items-table td{padding:10px 9px}
+.po-items-table input,.po-items-table select{width:100%;min-width:80px;min-height:34px;padding:6px 8px;border:1px solid #e1e5df;border-radius:6px;background:#fff;color:#33463a;font:11px Geist,sans-serif}
+.po-items-table td:first-child select{min-width:210px}
+.po-item-line-total{font-weight:700;color:#28523b;white-space:nowrap}
+.po-total-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 4px;padding:14px 15px;border-radius:8px;background:#f2f6f1;color:#526257;font-size:11px}
+.po-total-row strong{color:#1e5137;font:700 20px Outfit,sans-serif}
+.po-remove-line{white-space:nowrap}
+@media(max-width:600px){.purchasing-toolbar{align-items:stretch;flex-direction:column}.purchasing-toolbar .suppliers-search{min-width:0;width:100%;box-sizing:border-box}.purchasing-toolbar select{width:100%}.po-items-heading{align-items:flex-start;flex-direction:column}.po-items-heading button{width:100%}.purchasing-modal{max-height:94vh}.po-total-row{padding:12px}}
