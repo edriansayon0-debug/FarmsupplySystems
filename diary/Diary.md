@@ -336,3 +336,5 @@
 - Updated directory search to include saved reference fields and refresh total/active/inactive counts after changes.
 - Scope: app.js, styles.css, and this diary only. No Customer Shopping Portal, Staff workspace, Transactions, Products, Inventory, authentication, or database schema changes.
 - Functional verification and Production deployment remain separate; no Production deployment was performed.
+
+2026-12-09 — Added the Organization A Purchasing sidebar entry and Phase 1 dashboard/Purchase Orders foundation. This is a UI-only scaffold: no purchase records or database schema were created, and Create Purchase Order remains disabled until Phase 2. No inventory, supplier, customer, or transaction data was changed.
