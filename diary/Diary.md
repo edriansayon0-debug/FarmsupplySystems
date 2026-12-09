@@ -208,3 +208,9 @@
 - Admin Product Management Unit is now a dropdown with common farm-supply units (piece, pair, set, pack, box, bag, sack, bottle, can, roll, bundle, bale, meter, kilogram, gram, liter, milliliter, gallon, sheet, length). Existing product unit values are retained as selectable options when editing legacy products.
 - Updated `auth.js`, `app.js`, `styles.css`, and this diary directly on `main`. Static JavaScript syntax checks passed for both JS files; CSS braces balanced; key status mapping, unit dropdown, and markup checks passed.
 - No database schema, RLS, storage, Edge Function, checkout, inventory quantity, or product stock behavior was changed. No Production deployment has been performed; live browser testing is pending.
+
+
+2026-12-09 — Customer portal close-button and avatar sizing correction:
+- Fixed the mobile drawer close (×) control appearing as a wide default browser button on desktop. It is hidden by default and remains visible only while the mobile navigation drawer is open.
+- Fixed the customer topbar profile-photo circle by giving its inner span and image explicit full-size dimensions, clipping the image to a circle, and centering a cover crop. The avatar remains a fixed square size so the image cannot stretch the header layout.
+- CSS-only presentation change; no customer profile data, image URL, authentication, or account behavior changed. Updated `styles.css` and this diary directly on `main`. Production deployment not performed.
