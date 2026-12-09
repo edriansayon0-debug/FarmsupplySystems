@@ -198,18 +198,39 @@ Deno.serve(async (req: Request) => {
       if (currentError) throw currentError;
       if (!current) throw new Error("Customer account was not found.");
       const active = status === "active";
-      const statusChanged = current.is_active !== active;
-      if (statusChanged) await setAuthBan(admin, targetId, active);
-      const { error: updateError } = await admin.from("customer_profiles")
+      const { data: updatedProfile, error: updateError } = await admin.from("customer_profiles")
         .update({ full_name: fullName, phone: phone || null, is_active: active, updated_at: new Date().toISOString() })
-        .eq("id", targetId);
-      if (updateError) {
-        if (statusChanged) {
-          try { await setAuthBan(admin, targetId, current.is_active === true); }
-          catch (rollbackError) { console.error("Customer auth-status rollback failed", rollbackError); }
-        }
-        throw updateError;
+        .eq("id", targetId)
+        .select("id,is_active")
+        .maybeSingle();
+
+      if (updateError || !updatedProfile || updatedProfile.is_active !== active) {
+        if (updateError) throw updateError;
+        throw new Error("The customer account status could not be saved. Please refresh and try again.");
       }
+
+      try {
+        // Always enforce the requested Auth state, even when the profile already had
+        // the selected status. This also repairs any previous profile/Auth mismatch.
+        await setAuthBan(admin, targetId, active);
+        const { data: authResult, error: authError } = await admin.auth.admin.getUserById(targetId);
+        if (authError) throw authError;
+        const bannedUntil = authResult.user?.banned_until ? Date.parse(authResult.user.banned_until) : 0;
+        const isCurrentlyBanned = Number.isFinite(bannedUntil) && bannedUntil > Date.now();
+        if (isCurrentlyBanned === active) {
+          throw new Error("Customer sign-in access did not match the selected account status.");
+        }
+      } catch (accessError) {
+        // Keep the profile and Auth access aligned if the Auth update or verification fails.
+        const { error: rollbackError } = await admin.from("customer_profiles")
+          .update({ is_active: current.is_active === true, updated_at: new Date().toISOString() })
+          .eq("id", targetId);
+        if (rollbackError) console.error("Customer profile-status rollback failed", rollbackError);
+        try { await setAuthBan(admin, targetId, current.is_active === true); }
+        catch (authRollbackError) { console.error("Customer auth-status rollback failed", authRollbackError); }
+        throw accessError;
+      }
+
       return response({ success: true, message: "Customer account updated." });
     }
 
