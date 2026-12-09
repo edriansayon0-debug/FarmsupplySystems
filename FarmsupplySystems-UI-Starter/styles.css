@@ -3598,3 +3598,7 @@ body[data-auth-loading="true"]::before {
 .po-receive-table td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border:0;text-align:right}
 .po-receive-table td:before{content:attr(data-label);flex:0 0 43%;color:#92948b;font-size:9px;font-weight:700;text-align:left;text-transform:uppercase}
 .po-receive-table td input{max-width:130px}}
+
+/* Supplier Directory: neutral record-type and internal supplier number styling. */
+.suppliers-record-type{display:inline-flex;align-items:center;border-radius:20px;padding:5px 9px;background:#edf2ee;color:#365b46;font-size:9px;font-weight:700;white-space:nowrap}
+.suppliers-code-cell{font-variant-numeric:tabular-nums;color:#68746b;font-weight:700;white-space:nowrap}
