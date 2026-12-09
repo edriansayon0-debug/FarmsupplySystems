@@ -268,3 +268,10 @@
 - Updated the category chart to include paid customer orders by paid_at (created_at fallback for legacy records) and POS sales by created_at within a clearly defined reporting window: January 1 of the previous calendar year through the current date, Philippine time.
 - Added a dynamic reporting-period subtitle and retained descending revenue ranking and the existing top-eight-plus-Other-Categories display.
 - No database/schema changes. Customer portal, Staff page, inventory counts, and active-product inventory calculations were not changed. Production deployment not performed.
+
+
+## 2026-12-09 — Dashboard chart and inventory animations
+- Added staggered bottom-up growth animations to the Sales by Product Category bars and a subtle panel-heading entrance.
+- Added a replayable reveal animation to the Inventory Status donut and staggered entrance/count-pop effects for its three stock-status legend rows whenever dashboard inventory data refreshes.
+- Preserved sales calculations, category ordering, inventory values, stock thresholds, colors, and navigation. Added reduced-motion overrides for accessibility.
+- Scope: `FarmsupplySystems-UI-Starter/app.js` and `FarmsupplySystems-UI-Starter/styles.css` plus this diary entry only. No database, Customer page, or Staff page changes. Production deployment not performed.
