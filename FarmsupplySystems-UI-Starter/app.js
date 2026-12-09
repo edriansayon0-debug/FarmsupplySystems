@@ -34,7 +34,7 @@ let customerFavorites = [];
 let selectedCustomerId = null;
 let selectedOrderId = null;
 let customerSearch = "";
-let orderManagementSource = "customers";
+let orderManagementSource = "transactions";
 let orderManagementFilters = { search: "", status: "all", payment: "all", fulfillment: "all", from: "", to: "" };
 let orderManagementPage = 1;
 let orderUpdateInProgress = false;
@@ -2527,10 +2527,6 @@ function renderCustomerManagement() {
       </div>
 
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="soft" id="viewOrderManagement">
-          View Order Management
-        </button>
-
         <button class="outline" id="refreshCustomers">
           ↻ Refresh
         </button>
@@ -2587,11 +2583,6 @@ function renderCustomerManagement() {
       </article>
     </section>
   `;
-
-  document.getElementById("viewOrderManagement").onclick = () => {
-    selectedOrderId = null;
-    renderOrderManagement();
-  };
 
   document.getElementById("refreshCustomers").onclick = async () => {
     await refreshCustomerData();
@@ -3716,9 +3707,6 @@ async function loadOrganizationCustomerManagement() {
       </div>
 
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="soft" id="openOrderManagement">
-          View Order Management
-        </button>
         <button class="outline" id="refreshOrganizationCustomers">
           ↻ Refresh
         </button>
@@ -3805,34 +3793,6 @@ async function loadOrganizationCustomerManagement() {
       </article>
     </section>
   `;
-
- document.getElementById("openOrderManagement").onclick = async () => {
-  const button = document.getElementById("openOrderManagement");
-  if (button.disabled) return;
-  button.disabled = true;
-  button.textContent = "Loading Orders...";
-  try {
-    const loaded = await fetchOrganizationCustomers();
-    if (!loaded) throw new Error("Customer orders could not be loaded. Please try again.");
-    selectedCustomerId = null;
-    selectedOrderId = null;
-    renderOrderManagement({ source: "customers" });
-  } catch (error) {
-    console.error("Customer Order Management loading error:", error);
-    content.innerHTML = `
-      <section class="card panel">
-        <h2>Unable to load Order Management</h2>
-        <p>${safeText(error.message || "Please try again.")}</p>
-        <button class="soft" id="retryCustomerOrderManagement">Try Again</button>
-        <button class="outline" id="returnToCustomers" style="margin-left:8px">Back to Customers</button>
-      </section>`;
-    document.getElementById("retryCustomerOrderManagement").onclick = loadOrganizationCustomerManagement;
-    document.getElementById("returnToCustomers").onclick = loadOrganizationCustomerManagement;
-  } finally {
-    const retryButton = document.getElementById("openOrderManagement");
-    if (retryButton) { retryButton.disabled = false; retryButton.textContent = "View Order Management"; }
-  }
-};
 
   document.getElementById("refreshOrganizationCustomers").onclick =
     loadOrganizationCustomerManagement;
