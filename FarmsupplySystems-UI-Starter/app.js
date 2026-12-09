@@ -1834,10 +1834,12 @@ async function fetchDashboardOrders(startDate) {
       timeZone: "Asia/Manila"
     }).format(new Date());
     const todayStart = new Date(todayDateText + "T00:00:00+08:00");
+    const monthStart = getDashboardPhilippineMonthBounds().start;
+    const paidHistoryStart = monthStart < todayStart ? monthStart : todayStart;
     const { data, error } = await supabase.from("customer_orders")
       .select("id, order_number, customer_id, total_amount, order_status, payment_status, created_at, paid_at")
       .eq("organization_id", ORG_ID)
-      .or("created_at.gte." + startDate.toISOString() + ",paid_at.gte." + todayStart.toISOString())
+      .or("created_at.gte." + startDate.toISOString() + ",paid_at.gte." + paidHistoryStart.toISOString())
       .order("created_at", { ascending: false })
       .range(from, from + size - 1);
     if (error) throw error;
@@ -1973,8 +1975,8 @@ function renderDashboardInsights() {
   const topRows = document.getElementById("dashboardTopProducts");
   const bounds = getDashboardPhilippineMonthBounds();
   const paidOrders = dashboardOrders.filter(order => {
-    const created = new Date(order.created_at);
-    return created >= bounds.start && created < bounds.end && isDashboardPaidSale(order);
+    const paidAt = new Date(order.paid_at || order.created_at);
+    return paidAt >= bounds.start && paidAt < bounds.end && isDashboardPaidSale(order);
   });
   const paidOrderIds = new Set(paidOrders.map(order => order.id));
   const monthPosSales = dashboardPOSSales.filter(sale => {
@@ -1987,7 +1989,7 @@ function renderDashboardInsights() {
     return customer.created_at && created >= bounds.start && created < bounds.end;
   }).length;
   const setText = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
-  setText("dashboardMonthlySuccessfulSales", successfulCount.toLocaleString("en-PH") + " Orders");
+  setText("dashboardMonthlySuccessfulSales", successfulCount.toLocaleString("en-PH") + " Transactions");
   setText("dashboardMonthlyNewCustomers", newCustomers.toLocaleString("en-PH") + " Members");
   if (!topRows) return;
   if (!dashboardProductSalesAvailable) {
@@ -2062,6 +2064,7 @@ function renderDashboardSummary() {
   setText("inventoryInStock", inStock.toLocaleString("en-PH"));
   setText("inventoryLowStock", lowStock.toLocaleString("en-PH"));
   setText("inventoryOutStock", outOfStock.toLocaleString("en-PH"));
+  setText("inventoryOutStockLabel", "Out of stock");
   setText("dashboardLowStockRange", dashboardStockRangeText());
   setText("inventoryInStockLabel", "In stock (>" + lowStockThreshold.toLocaleString("en-PH") + ")");
   setText("inventoryLowStockLabel", "Low stock (" + dashboardStockRangeText().replace(/ units?$/, "") + ")");
