@@ -3,6 +3,7 @@ import { supabase } from "./supabase-config.js";
 const labels = {
   dashboard: "Organization Profile & Overall Health",
   products: "Product Master Database",
+  suppliers: "Supplier Directory",
   customers: "Customer Accounts & Orders",
   transactions: "Transactions & Sales",
   inventory: "Warehouse & Stock Operations",
@@ -561,6 +562,91 @@ function runAdminPageLoad(loadPage, page = activeAdminPage) {
       })
       .finally(finish);
   });
+}
+
+async function renderSuppliersPage() {
+  location.hash = "suppliers";
+  document.getElementById("sidebar")?.classList.remove("open");
+  content.innerHTML = `
+    <div class="suppliers-page-heading">
+      <div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORDS</span><h2>Supplier Directory</h2><p>Keep supplier reference details in one place. Records are not verified or connected to external services.</p></div>
+    </div>
+    <div class="suppliers-safety-note" role="note"><strong>Demo Record – Not Verified</strong><span>Internal record-keeping only. No calls, emails, messages, purchase orders, payments, or automatic inventory updates are connected.</span></div>
+    <section class="suppliers-summary" aria-label="Supplier record summary">
+      <article class="card suppliers-summary-card"><small>Total Records</small><strong id="supplierTotalCount">—</strong></article>
+      <article class="card suppliers-summary-card"><small>Active Records</small><strong id="supplierActiveCount">—</strong></article>
+      <article class="card suppliers-summary-card"><small>Inactive Records</small><strong id="supplierInactiveCount">—</strong></article>
+    </section>
+    <section class="suppliers-toolbar">
+      <label class="suppliers-search"><span aria-hidden="true">⌕</span><input id="supplierSearch" type="search" placeholder="Search supplier name or saved contact details..." aria-label="Search supplier records"></label>
+      <span class="suppliers-record-count" id="supplierRecordCount">Loading supplier records...</span>
+    </section>
+    <section class="card suppliers-table-card"><div class="suppliers-table-wrap"><table class="suppliers-table"><thead><tr><th>SUPPLIER NAME</th><th>CONTACT PERSON</th><th>EMAIL</th><th>PHONE</th><th>STATUS</th><th>RECORD TYPE</th></tr></thead><tbody id="supplierRows"><tr><td colspan="6">Loading supplier records...</td></tr></tbody></table></div></section>
+    <p class="suppliers-footnote">Contact information is intentionally blank until manually entered in a later phase. No supplier has been contacted or verified.</p>`;
+  const tbody = document.getElementById("supplierRows");
+  const search = document.getElementById("supplierSearch");
+  const count = document.getElementById("supplierRecordCount");
+  const total = document.getElementById("supplierTotalCount");
+  const active = document.getElementById("supplierActiveCount");
+  const inactive = document.getElementById("supplierInactiveCount");
+  const { data: suppliers, error } = await supabase.from("suppliers")
+    .select("id, supplier_name, contact_person, email, phone, status, is_demo_record")
+    .eq("organization_id", ORG_ID)
+    .order("supplier_name", { ascending: true });
+  if (error) throw error;
+  const records = Array.isArray(suppliers) ? suppliers : [];
+  total.textContent = String(records.length);
+  active.textContent = String(records.filter(row => row.status === "active").length);
+  inactive.textContent = String(records.filter(row => row.status === "inactive").length);
+
+  function renderSupplierRows() {
+    const term = search.value.trim().toLowerCase();
+    const filtered = records.filter(row =>
+      [row.supplier_name, row.contact_person, row.email, row.phone]
+        .some(value => String(value || "").toLowerCase().includes(term))
+    );
+    count.textContent = filtered.length + (filtered.length === 1 ? " matching record" : " matching records");
+    tbody.replaceChildren();
+    if (!filtered.length) {
+      const empty = document.createElement("tr");
+      empty.innerHTML = "<td colspan='6'>No supplier records match your search.</td>";
+      tbody.appendChild(empty);
+      return;
+    }
+    filtered.forEach(row => {
+      const tr = document.createElement("tr");
+      const cells = [
+        ["Supplier Name", row.supplier_name],
+        ["Contact Person", row.contact_person || "Not provided"],
+        ["Email", row.email || "Not provided"],
+        ["Phone", row.phone || "Not provided"]
+      ];
+      cells.forEach(([label, value], index) => {
+        const td = document.createElement("td");
+        td.dataset.label = label;
+        td.textContent = value;
+        if (index === 0) td.className = "suppliers-name-cell";
+        tr.appendChild(td);
+      });
+      const statusCell = document.createElement("td");
+      statusCell.dataset.label = "Status";
+      const status = document.createElement("span");
+      status.className = "suppliers-status " + (row.status === "active" ? "is-active" : "is-inactive");
+      status.textContent = row.status === "active" ? "Active" : "Inactive";
+      statusCell.appendChild(status);
+      tr.appendChild(statusCell);
+      const typeCell = document.createElement("td");
+      typeCell.dataset.label = "Record Type";
+      const type = document.createElement("span");
+      type.className = "suppliers-demo-tag";
+      type.textContent = row.is_demo_record ? "Demo · Not Verified" : "Unverified";
+      typeCell.appendChild(type);
+      tr.appendChild(typeCell);
+      tbody.appendChild(tr);
+    });
+  }
+  search.addEventListener("input", renderSupplierRows);
+  renderSupplierRows();
 }
 
 function navigate(page, options = {}) {
@@ -1347,6 +1433,11 @@ document.querySelectorAll(".nav").forEach((nav) => {
     selectedCustomerId = null;
     selectedOrderId = null;
     runAdminPageLoad(loadTransactionsPage, page);
+    return;
+  }
+
+  if (page === "suppliers") {
+    runAdminPageLoad(renderSuppliersPage, page);
     return;
   }
 
