@@ -1807,6 +1807,7 @@ let dashboardOrders = [];
 let dashboardPOSSales = [];
 let dashboardCustomers = [];
 let dashboardOrganizationCustomers = [];
+let dashboardActiveCustomerCount = null;
 let dashboardOrderItems = [];
 let dashboardPOSSaleItems = [];
 let dashboardProductSalesAvailable = true;
@@ -1959,6 +1960,20 @@ async function loadDashboardData(requestId) {
     });
   });
   dashboardCustomers = Array.from(customerNames.values());
+  dashboardActiveCustomerCount = null;
+  try {
+    const { data: accountDirectory, error: accountDirectoryError } =
+      await supabase.functions.invoke("manage-user-accounts", { body: { action: "list" } });
+    if (accountDirectoryError) throw accountDirectoryError;
+    if (!Array.isArray(accountDirectory?.customers)) {
+      throw new Error("The customer account directory returned an invalid response.");
+    }
+    dashboardActiveCustomerCount = accountDirectory.customers
+      .filter(customer => customer.status === "active").length;
+  } catch (accountDirectoryError) {
+    console.warn("Dashboard active customer count could not be loaded:", accountDirectoryError);
+  }
+  if (!isDashboardRequestCurrent(requestId)) return false;
   renderDashboardSummary();
   renderDashboardSales();
   renderDashboardRecentOrders();
@@ -2061,28 +2076,29 @@ function renderDashboardSummary() {
   const inventoryValue = dashboardProducts.reduce((sum, p) =>
     sum + Number(p.price || 0) * Number(p.stock_quantity || 0), 0);
 
-  const now = new Date();
-  const philippineDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(now);
-  const start = new Date(philippineDate + "T00:00:00+08:00");
-  const end = new Date(start.getTime() + 86400000);
-  const onlineToday = dashboardOrders.filter(order => {
+  const monthBounds = getDashboardPhilippineMonthBounds();
+  const monthlyOnlineSales = dashboardOrders.filter(order => {
     const paidAt = new Date(order.paid_at || order.created_at);
-    return isDashboardPaidSale(order) && paidAt >= start && paidAt < end;
+    return isDashboardPaidSale(order) && paidAt >= monthBounds.start && paidAt < monthBounds.end;
   }).reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
-  const posToday = dashboardPOSSales.filter(sale => {
+  const monthlyPOSSales = dashboardPOSSales.filter(sale => {
     const created = new Date(sale.created_at);
-    return created >= start && created < end;
+    return created >= monthBounds.start && created < monthBounds.end;
   }).reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
-  const todaySales = onlineToday + posToday;
+  const monthlySales = monthlyOnlineSales + monthlyPOSSales;
+  const productCategoryCount = new Set(dashboardProducts
+    .map(product => String(product.category || "").trim().toLocaleLowerCase())
+    .filter(Boolean)).size;
 
   const setText = (id, value) => {
     const el = document.getElementById(id);
     if (el) el.textContent = value;
   };
-  setText("totalProductsValue", total.toLocaleString("en-PH"));
+  setText("monthlySalesValue", money(monthlySales));
   setText("inventoryValueValue", money(inventoryValue));
-  setText("todaySalesValue", money(todaySales));
-  setText("lowStockValue", lowStock.toLocaleString("en-PH"));
+  setText("activeCustomersValue", dashboardActiveCustomerCount === null
+    ? "—" : dashboardActiveCustomerCount.toLocaleString("en-PH"));
+  setText("productCategoriesValue", productCategoryCount.toLocaleString("en-PH"));
   setText("inventoryTotalValue", total.toLocaleString("en-PH"));
   setText("inventoryInStock", inStock.toLocaleString("en-PH"));
   setText("inventoryLowStock", lowStock.toLocaleString("en-PH"));
