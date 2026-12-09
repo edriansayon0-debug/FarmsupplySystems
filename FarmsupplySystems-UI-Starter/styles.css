@@ -3291,3 +3291,89 @@ body[data-auth-loading="true"]::before {
     flex-basis: 34px;
   }
 }
+
+
+/* Subtle motion system shared by Customer, Admin, and Staff workspaces.
+   Presentation only: no layout, color, data, or interaction behavior changes. */
+@keyframes stpb-soft-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes stpb-soft-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Admin workspace */
+.app > .sectiontitle,
+.app > .stats,
+.app > .grid,
+.app #content > * {
+  animation: stpb-soft-enter 260ms ease-out both;
+}
+.app .card,
+.app .panel {
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+.app button,
+.app .nav {
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+/* Staff workspace */
+.staff-shell .staff-header,
+.staff-shell .staff-content > * {
+  animation: stpb-soft-enter 260ms ease-out both;
+}
+.staff-shell .staff-card,
+.staff-shell .staff-panel,
+.staff-shell .staff-stat {
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+.staff-shell button,
+.staff-shell .staff-nav-item {
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+/* Customer workspace */
+.customer-portal .shop-main > * {
+  animation: stpb-soft-fade 240ms ease-out both;
+}
+.customer-portal .shop-main > .shop-content,
+.customer-portal .shop-main > main,
+.customer-portal .shop-main > section {
+  animation: stpb-soft-enter 260ms ease-out both;
+}
+.customer-portal .product-card,
+.customer-portal .shop-product-card,
+.customer-portal .shop-panel,
+.customer-portal .shop-card {
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+.customer-portal button,
+.customer-portal .shop-nav button,
+.customer-portal a {
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+/* Avoid motion for visitors who request reduced animation. */
+@media (prefers-reduced-motion: reduce) {
+  .app > .sectiontitle,
+  .app > .stats,
+  .app > .grid,
+  .app #content > *,
+  .staff-shell .staff-header,
+  .staff-shell .staff-content > *,
+  .customer-portal .shop-main > *,
+  .customer-portal .shop-main > .shop-content,
+  .customer-portal .shop-main > main,
+  .customer-portal .shop-main > section {
+    animation: none !important;
+  }
+  .app *,
+  .staff-shell *,
+  .customer-portal * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
