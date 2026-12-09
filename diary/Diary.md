@@ -283,3 +283,10 @@
 - If Auth update or verification fails, the handler attempts to restore the previous profile status and corresponding Auth access, and returns an error instead of a misleading success message.
 - Customer account list continues to display status from `customer_profiles.is_active`, the same field checked by Customer Portal sign-in. No customer records were changed during implementation.
 - Scope: `supabase/functions/manage-user-accounts/index.ts` and this diary only. No Customer Portal UI, Admin layout, Staff page, database schema, or existing account data changed. Supabase Edge Function deployment and Vercel Production deployment are pending explicit approval.
+
+## 2026-12-09 — Include inactive registered customers in Customer Accounts & Orders
+- Replaced the Admin Customer Accounts page's direct browser query of `customer_profiles` with the existing authenticated `manage-user-accounts` list action.
+- The previous direct query was constrained by Row Level Security: Organization A admins could view a customer's profile only when that customer had an Organization A order. Registered customers with no matching order were therefore omitted from the directory, even when their account existed and was correctly marked inactive.
+- The existing Edge Function verifies the active Organization A administrator and uses its server-side account access to return registered customer profiles with their Auth email and active/inactive status. The page now merges those accounts with existing organization customer records and preserves the existing search, type/status filters, pagination, details, and order history.
+- No RLS policies were weakened, no customer records or account statuses were changed, and no Customer Portal, Staff page, or visual layout changes were made.
+- Scope: `FarmsupplySystems-UI-Starter/app.js` and this diary only. Source committed directly to `main`; Vercel Production deployment not performed.
