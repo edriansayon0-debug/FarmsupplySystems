@@ -1929,7 +1929,7 @@ document.getElementById("menu").onclick = () => {
 async function renderReportsPage() {
   content.innerHTML =
     "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Business Intelligence &amp; Product Sales</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p><p class='sales-scope-note' role='note'>Sales figures combine paid online orders and completed POS sales.</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
-    "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Insights</button><button class='reports-tab' data-report-tab='audit'>Audit Trail</button></nav>" +
+    "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Insights</button><button class='reports-tab' data-report-tab='purchasing'>Purchasing Reports</button><button class='reports-tab' data-report-tab='audit'>Audit Trail</button></nav>" +
     "<section class='grid reports-kpis' style='grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px'>" +
       "<article class='card stat'><div>Paid Sales <span class='ico green'>₱</span></div><strong id='reportPaidSales'>Loading...</strong><small>Paid, non-cancelled orders</small></article>" +
       "<article class='card stat'><div>Orders <span class='ico blue'>▤</span></div><strong id='reportOrderCount'>—</strong><small>Orders in selected period</small></article>" +
@@ -1947,6 +1947,16 @@ async function renderReportsPage() {
     "</section>" +
     "<section class='card panel reports-panel' data-report-panel='products' hidden><div class='panelhead'><div><h3>Product Performance</h3><p>Top products by paid sales revenue in the selected period</p></div></div><div class='tablewrap'><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>UNITS SOLD</th><th>SALES REVENUE</th></tr></thead><tbody id='reportProductRows'></tbody></table></div></section>" +
     "<section class='card panel reports-panel' data-report-panel='customers' hidden><div class='panelhead'><div><h3>Customer Insights</h3><p>Order activity in the selected period, grouped by customer name</p></div></div><div class='tablewrap'><table><thead><tr><th>CUSTOMER</th><th>ORDERS</th><th>ORDER TOTAL</th><th>PAID SALES</th></tr></thead><tbody id='reportCustomerRows'></tbody></table></div></section>" +
+    "<section class='card panel reports-panel' data-report-panel='purchasing' hidden>" +
+      "<div class='panelhead'><div><h3>Purchasing Overview</h3><p>Purchase orders, supplier totals, and goods received during the selected period</p></div></div>" +
+      "<div class='grid reports-kpis purchasing-report-kpis' style='grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px'>" +
+      "<article class='card stat'><div>Purchase Orders</div><strong id='reportPurchaseOrderCount'>—</strong></article>" +
+      "<article class='card stat'><div>Ordered Value</div><strong id='reportPurchaseOrderedValue'>—</strong></article>" +
+      "<article class='card stat'><div>Received Value</div><strong id='reportPurchaseReceivedValue'>—</strong></article>" +
+      "<article class='card stat'><div>Outstanding Value</div><strong id='reportPurchaseOutstandingValue'>—</strong></article></div>" +
+      "<h3>Purchases by Supplier</h3><div class='tablewrap'><table><thead><tr><th>SUPPLIER</th><th>PO COUNT</th><th>ORDERED VALUE</th><th>RECEIVED VALUE</th></tr></thead><tbody id='reportPurchasesBySupplier'><tr><td colspan='4'>Loading purchasing data...</td></tr></tbody></table></div>" +
+      "<h3 style='margin-top:20px'>Ordered and Outstanding Items</h3><div class='tablewrap'><table><thead><tr><th>PRODUCT</th><th>ORDERED</th><th>RECEIVED</th><th>REMAINING</th><th>UNIT COST</th></tr></thead><tbody id='reportPurchasingItems'><tr><td colspan='5'>Loading purchase items...</td></tr></tbody></table></div>" +
+    "</section>" +
     "<section class='card panel reports-panel audit-trail-panel' data-report-panel='audit' hidden>" +
       "<div class='panelhead'><div><h3>Organization Activity Log</h3><p>Review recorded changes made across Organization A</p></div><button class='reports-refresh' id='auditRefresh' type='button'>↻ Refresh Activity</button></div>" +
       "<div class='audit-trail-filters'>" +
@@ -1986,6 +1996,16 @@ async function renderReportsPage() {
     const customerDataForReport = results[3].data || [];
     const profileDataForReport = results[4].data || [];
     const posSalesForReport = results[5] || [];
+    let purchasingSnapshot = null;
+    try {
+      purchasingSnapshot = await fetchPurchasingOverviewSnapshot();
+    } catch (purchasingError) {
+      console.warn('Purchasing report data could not be loaded:', purchasingError);
+      const supplierRows = document.getElementById('reportPurchasesBySupplier');
+      const itemRows = document.getElementById('reportPurchasingItems');
+      if (supplierRows) supplierRows.innerHTML = "<tr><td colspan='4'>Purchasing data could not be loaded. Refresh to try again.</td></tr>";
+      if (itemRows) itemRows.innerHTML = "<tr><td colspan='5'>Purchasing data could not be loaded. Refresh to try again.</td></tr>";
+    }
     lowStockThreshold = Number(results[2].data?.low_stock_threshold ?? lowStockThreshold);
     const products = results[0] || [];
     const onlineOrders = results[1] || [];
@@ -2297,7 +2317,11 @@ async function renderReportsPage() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     drawMonthlyRows();
-    period.onchange = drawMonthlyRows;
+    if (purchasingSnapshot) renderPurchasingReport(purchasingSnapshot, Number(period.value || 6));
+    period.onchange = () => {
+      drawMonthlyRows();
+      if (purchasingSnapshot) renderPurchasingReport(purchasingSnapshot, Number(period.value || 6));
+    };
     refresh.onclick = () => renderReportsPage();
   } catch (error) {
     console.error("Reports loading error:", error);
@@ -2410,6 +2434,72 @@ async function fetchDashboardLineItems(table, parentColumn, parentIds, amountCol
     product_name:item.product_name, quantity:item.quantity, revenue:item[amountColumn] }));
 }
 
+async function collectPurchasingPages(buildQuery,target) {
+  for(let from=0;;from+=500) {
+    const {data,error}=await buildQuery().range(from,from+499);
+    if(error)throw error;
+    const rows=data||[];target.push(...rows);
+    if(rows.length<500)break;
+  }
+}
+async function fetchPurchasingOverviewSnapshot() {
+  const orders=[],items=[],receipts=[],receiptItems=[];
+  await collectPurchasingPages(()=>supabase.from("purchase_orders").select("id,po_number,supplier_name_snapshot,order_date,expected_delivery_date,status,total_amount,created_at").eq("organization_id",ORG_ID).order("created_at",{ascending:false}),orders);
+  const orderIds=orders.map(row=>row.id);
+  for(let i=0;i<orderIds.length;i+=100){const ids=orderIds.slice(i,i+100);await collectPurchasingPages(()=>supabase.from("purchase_order_items").select("id,purchase_order_id,product_name_snapshot,product_code_snapshot,unit_snapshot,quantity,unit_cost,line_total").in("purchase_order_id",ids).order("created_at",{ascending:true}),items);}
+  for(let i=0;i<orderIds.length;i+=100){const ids=orderIds.slice(i,i+100);await collectPurchasingPages(()=>supabase.from("purchase_order_receipts").select("id,purchase_order_id,receipt_number,received_at").eq("organization_id",ORG_ID).in("purchase_order_id",ids).order("received_at",{ascending:false}),receipts);}
+  const receiptIds=receipts.map(row=>row.id);
+  for(let i=0;i<receiptIds.length;i+=100){const ids=receiptIds.slice(i,i+100);await collectPurchasingPages(()=>supabase.from("purchase_order_receipt_items").select("id,receipt_id,purchase_order_id,purchase_order_item_id,product_name_snapshot,unit_snapshot,quantity_received").in("receipt_id",ids),receiptItems);}
+  return {orders,items,receipts,receiptItems};
+}
+function purchasingSnapshotIndexes(snapshot) {
+  const itemById=new Map(snapshot.items.map(item=>[item.id,item]));
+  const receivedByLine=new Map(),receivedValueByReceipt=new Map();
+  snapshot.receiptItems.forEach(row=>{
+    receivedByLine.set(row.purchase_order_item_id,(receivedByLine.get(row.purchase_order_item_id)||0)+Number(row.quantity_received||0));
+    const item=itemById.get(row.purchase_order_item_id);
+    if(item)receivedValueByReceipt.set(row.receipt_id,(receivedValueByReceipt.get(row.receipt_id)||0)+Number(row.quantity_received||0)*Number(item.unit_cost||0));
+  });
+  return {itemById,receivedByLine,receivedValueByReceipt};
+}
+function renderPurchasingDashboard(snapshot) {
+  const host=document.getElementById("dashboardPurchasingOverview");if(!host)return;
+  const ix=purchasingSnapshotIndexes(snapshot),month=getDashboardPhilippineMonthBounds();
+  const open=snapshot.orders.filter(row=>["pending","partially_received"].includes(row.status));
+  const openIds=new Set(open.map(row=>row.id));
+  const outstanding=snapshot.items.reduce((sum,item)=>openIds.has(item.purchase_order_id)?sum+Math.max(0,Number(item.quantity||0)-(ix.receivedByLine.get(item.id)||0)):sum,0);
+  const monthReceipts=snapshot.receipts.filter(row=>{const d=new Date(row.received_at);return d>=month.start&&d<month.end;});
+  const receivedValue=monthReceipts.reduce((sum,row)=>sum+(ix.receivedValueByReceipt.get(row.id)||0),0);
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  set("dashboardOpenPOCount",open.length.toLocaleString("en-PH"));
+  set("dashboardAwaitingReceipt",outstanding.toLocaleString("en-PH"));
+  set("dashboardReceiptsMonth",monthReceipts.length.toLocaleString("en-PH"));
+  set("dashboardReceivedValueMonth",money(receivedValue));
+  const rows=document.getElementById("dashboardRecentPurchaseOrders");if(!rows)return;
+  const recent=snapshot.orders.slice(0,5);
+  rows.innerHTML=recent.length?recent.map(row=>"<tr><td>"+safeText(row.po_number)+"</td><td>"+safeText(row.supplier_name_snapshot||"—")+"</td><td>"+safeText(formatDate(row.order_date))+"</td><td>"+safeText(({draft:"Draft",pending:"Pending",partially_received:"Partially Received",received:"Received",cancelled:"Cancelled"}[row.status]||row.status||"Unknown"))+"</td><td>"+safeText(money(row.total_amount))+"</td></tr>").join(""):"<tr><td colspan='5'>No purchase orders recorded yet.</td></tr>";
+}
+function renderPurchasingReport(snapshot,months) {
+  const ix=purchasingSnapshotIndexes(snapshot),bounds=getReportPeriodBounds(months||6);
+  const orders=snapshot.orders.filter(row=>{const d=new Date(String(row.order_date||row.created_at).slice(0,10)+"T00:00:00");return d>=bounds.start&&d<bounds.endExclusive;});
+  const orderIds=new Set(orders.map(row=>row.id)),lines=snapshot.items.filter(row=>orderIds.has(row.purchase_order_id));
+  const receipts=snapshot.receipts.filter(row=>{const d=new Date(row.received_at);return d>=bounds.start&&d<bounds.endExclusive;});
+  const ordered=lines.reduce((sum,row)=>sum+Number(row.line_total||Number(row.quantity||0)*Number(row.unit_cost||0)),0);
+  const openIds=new Set(snapshot.orders.filter(row=>["pending","partially_received"].includes(row.status)).map(row=>row.id));
+  const outstandingLines=snapshot.items.filter(row=>openIds.has(row.purchase_order_id));
+  const outstanding=outstandingLines.reduce((sum,row)=>sum+Math.max(0,Number(row.quantity||0)-(ix.receivedByLine.get(row.id)||0))*Number(row.unit_cost||0),0);
+  const received=receipts.reduce((sum,row)=>sum+(ix.receivedValueByReceipt.get(row.id)||0),0);
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  set("reportPurchaseOrderCount",orders.length.toLocaleString("en-PH"));set("reportPurchaseOrderedValue",money(ordered));set("reportPurchaseReceivedValue",money(received));set("reportPurchaseOutstandingValue",money(outstanding));
+  const suppliers=new Map();
+  orders.forEach(po=>{const name=po.supplier_name_snapshot||"Unspecified supplier";if(!suppliers.has(name))suppliers.set(name,{count:0,ordered:0,received:0});const row=suppliers.get(name);row.count++;row.ordered+=Number(po.total_amount||0);});
+  receipts.forEach(receipt=>{const po=snapshot.orders.find(row=>row.id===receipt.purchase_order_id);if(!po)return;const name=po.supplier_name_snapshot||"Unspecified supplier";if(!suppliers.has(name))suppliers.set(name,{count:0,ordered:0,received:0});suppliers.get(name).received+=ix.receivedValueByReceipt.get(receipt.id)||0;});
+  const supplierRows=document.getElementById("reportPurchasesBySupplier");
+  if(supplierRows)supplierRows.innerHTML=suppliers.size?Array.from(suppliers.entries()).sort((a,b)=>b[1].ordered-a[1].ordered).map(([name,row])=>"<tr><td>"+safeText(name)+"</td><td>"+row.count.toLocaleString("en-PH")+"</td><td>"+safeText(money(row.ordered))+"</td><td>"+safeText(money(row.received))+"</td></tr>").join(""):"<tr><td colspan='4'>No purchasing records in this period.</td></tr>";
+  const itemRows=document.getElementById("reportPurchasingItems");
+  if(itemRows)itemRows.innerHTML=lines.length?lines.map(line=>{const got=ix.receivedByLine.get(line.id)||0;return "<tr><td>"+safeText(line.product_name_snapshot||"Unnamed product")+"</td><td>"+Number(line.quantity||0).toLocaleString("en-PH")+"</td><td>"+got.toLocaleString("en-PH")+"</td><td>"+Math.max(0,Number(line.quantity||0)-got).toLocaleString("en-PH")+"</td><td>"+safeText(money(line.unit_cost))+"</td></tr>";}).join(""):"<tr><td colspan='5'>No purchase items in the selected period.</td></tr>";
+}
+
 async function loadDashboardData(requestId) {
   const previousYearStart = new Date(new Date().getFullYear() - 1, 0, 1);
   const results = await Promise.all([
@@ -2488,6 +2578,14 @@ async function loadDashboardData(requestId) {
   renderDashboardRecentOrders();
   renderDashboardLowStock();
   renderDashboardInsights();
+  try {
+    const purchasingSnapshot = await fetchPurchasingOverviewSnapshot();
+    if (isDashboardRequestCurrent(requestId)) renderPurchasingDashboard(purchasingSnapshot);
+  } catch (purchasingError) {
+    console.warn('Dashboard purchasing overview could not be loaded:', purchasingError);
+    const rows = document.getElementById('dashboardRecentPurchaseOrders');
+    if (rows) rows.innerHTML = "<tr><td colspan='5'>Purchasing overview could not be loaded. Refresh to try again.</td></tr>";
+  }
   return true;
 }
 

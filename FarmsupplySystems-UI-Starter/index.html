@@ -114,6 +114,16 @@
 <div id="dashboardLowStockAlerts"><p style="color:#85877e;font-size:11px">Loading inventory...</p></div>
 <button class="soft full" data-goto="inventory">View inventory</button></article>
 </section>
+<section class="card panel dashboard-purchasing-panel" id="dashboardPurchasingOverview">
+  <div class="panelhead"><div><h3>Purchasing Overview</h3><p>Organization A · Current month and recent purchase orders</p></div><button class="link" data-goto="purchasing">View Purchasing →</button></div>
+  <div class="stats dashboard-purchasing-stats">
+    <article class="card stat"><div>Open Purchase Orders</div><strong id="dashboardOpenPOCount">—</strong></article>
+    <article class="card stat"><div>Items Awaiting Receipt</div><strong id="dashboardAwaitingReceipt">—</strong></article>
+    <article class="card stat"><div>Receipts This Month</div><strong id="dashboardReceiptsMonth">—</strong></article>
+    <article class="card stat"><div>Received Value This Month</div><strong id="dashboardReceivedValueMonth">—</strong></article>
+  </div>
+  <div class="tablewrap"><table><thead><tr><th>PO NUMBER</th><th>SUPPLIER</th><th>ORDER DATE</th><th>STATUS</th><th>ORDER VALUE</th></tr></thead><tbody id="dashboardRecentPurchaseOrders"><tr><td colspan="5">Loading purchase orders...</td></tr></tbody></table></div>
+</section>
 <section class="grid lower">
 <article class="card panel"><div class="panelhead"><div><h3>Recent Orders</h3><p>Latest customer orders</p></div><button class="link" data-goto="customers">View all →</button></div>
 <div class="tablewrap"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody id="dashboardRecentOrders"><tr><td colspan="5">Loading orders...</td></tr></tbody></table></div></article>
