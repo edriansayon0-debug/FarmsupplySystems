@@ -654,8 +654,9 @@ async function renderSuppliersPage() {
       const statusCell=document.createElement("td"),status=document.createElement("span");statusCell.dataset.label="Status";status.className="suppliers-status "+(row.status==="active"?"is-active":"is-inactive");status.textContent=row.status==="active"?"Active":"Inactive";statusCell.appendChild(status);tr.appendChild(statusCell);
       const typeCell=document.createElement("td"),type=document.createElement("span");typeCell.dataset.label="Record Type";type.className="suppliers-demo-tag";type.textContent=row.is_demo_record?"Demo · Not Verified":"Unverified";typeCell.appendChild(type);tr.appendChild(typeCell);
       const actions=document.createElement("td");actions.dataset.label="Actions";actions.className="supplier-actions-cell";
-      [["View","view",""],["Edit","edit",""],[row.status==="active"?"Deactivate":"Reactivate",row.status==="active"?"deactivate":"reactivate","supplier-btn-light"],["Delete","delete","supplier-btn-danger"]].forEach(([label,action,extra])=>{const button=document.createElement("button");button.type="button";button.className="supplier-btn-small "+extra;button.dataset.action=action;button.dataset.supplierId=row.id;button.textContent=label;button.disabled=actionInProgress;actions.appendChild(button);});
-      tr.appendChild(actions);tbody.appendChild(tr);
+      const actionWrap=document.createElement("div");actionWrap.className="supplier-actions-wrap";
+      [["View","view",""],["Edit","edit",""],[row.status==="active"?"Deactivate":"Reactivate",row.status==="active"?"deactivate":"reactivate","supplier-btn-light"],["Delete","delete","supplier-btn-danger"]].forEach(([label,action,extra])=>{const button=document.createElement("button");button.type="button";button.className="supplier-btn-small "+extra;button.dataset.action=action;button.dataset.supplierId=row.id;button.textContent=label;button.disabled=actionInProgress;actionWrap.appendChild(button);});
+      actions.appendChild(actionWrap);tr.appendChild(actions);tbody.appendChild(tr);
     });
   }
 
