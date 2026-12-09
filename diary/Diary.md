@@ -261,3 +261,10 @@
 - Kept the existing urgent-first sort, three-item preview, total attention count, saved threshold logic, and View Inventory navigation.
 - Added responsive rules to stack the two panels and overview content on smaller screens. Existing visual palette retained.
 - Scope: Admin Dashboard markup, styles, alert rendering, and diary only. No database changes, customer portal changes, or staff page changes. Production deployment not performed.
+
+
+## 2026-12-09 — Sales by Product Category accuracy and reporting period
+- Added a separate Organization A product-category lookup that includes active and archived products. This lookup is used only to classify historical sold line items; active inventory counts and inventory valuation continue using active products only.
+- Updated the category chart to include paid customer orders by paid_at (created_at fallback for legacy records) and POS sales by created_at within a clearly defined reporting window: January 1 of the previous calendar year through the current date, Philippine time.
+- Added a dynamic reporting-period subtitle and retained descending revenue ranking and the existing top-eight-plus-Other-Categories display.
+- No database/schema changes. Customer portal, Staff page, inventory counts, and active-product inventory calculations were not changed. Production deployment not performed.

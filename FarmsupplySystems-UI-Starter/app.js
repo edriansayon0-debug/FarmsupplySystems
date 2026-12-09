@@ -1802,6 +1802,7 @@ async function renderReportsPage() {
 }
 
 let dashboardProducts = [];
+let dashboardCategoryProducts = [];
 let dashboardOrders = [];
 let dashboardPOSSales = [];
 let dashboardCustomers = [];
@@ -1818,6 +1819,21 @@ async function fetchDashboardProducts() {
       .select("id, product_code, product_name, category, price, stock_quantity, unit, image_url")
       .eq("organization_id", ORG_ID).eq("is_active", true)
       .order("stock_quantity", { ascending: true })
+      .range(from, from + size - 1);
+    if (error) throw error;
+    rows = rows.concat(data || []);
+    if (!data || data.length < size) break;
+  }
+  return rows;
+}
+
+async function fetchDashboardCategoryProducts() {
+  const size = 500;
+  let rows = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await supabase.from("products")
+      .select("id, category")
+      .eq("organization_id", ORG_ID)
       .range(from, from + size - 1);
     if (error) throw error;
     rows = rows.concat(data || []);
@@ -1906,6 +1922,13 @@ async function loadDashboardData(requestId) {
   if (!isDashboardRequestCurrent(requestId)) return false;
   lowStockThreshold = Number(results[4].data?.low_stock_threshold ?? 10);
   dashboardProducts = results[0] || [];
+  try {
+    dashboardCategoryProducts = await fetchDashboardCategoryProducts();
+  } catch (categoryLookupError) {
+    console.warn("Archived product categories could not be loaded:", categoryLookupError);
+    dashboardCategoryProducts = dashboardProducts;
+  }
+  if (!isDashboardRequestCurrent(requestId)) return false;
   dashboardOrganizationCustomers = results[1].data || [];
   dashboardOrders = results[2] || [];
   dashboardPOSSales = results[3] || [];
@@ -2144,17 +2167,43 @@ function dashboardSalesBetween(start, end) {
   return online + pos;
 }
 
+function getDashboardCategorySalesPeriodBounds(referenceDate = new Date()) {
+  const year = Number(new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila", year: "numeric"
+  }).format(referenceDate));
+  return {
+    start: new Date(Date.UTC(year - 1, 0, 1) - 8 * 60 * 60 * 1000),
+    end: new Date(referenceDate)
+  };
+}
+
 function renderDashboardSales() {
   const chart = document.getElementById("salesCategoryBars");
   if (!chart) return;
+  const periodLabel = document.getElementById("dashboardSalesCategoryPeriod");
+  const bounds = getDashboardCategorySalesPeriodBounds();
+  const dateFormat = { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric" };
+  if (periodLabel) {
+    periodLabel.textContent = "Paid sales · " +
+      new Intl.DateTimeFormat("en-PH", dateFormat).format(bounds.start) + " – " +
+      new Intl.DateTimeFormat("en-PH", dateFormat).format(bounds.end) + " (Philippine time)";
+  }
   if (!dashboardProductSalesAvailable) {
     chart.innerHTML = "<p class='category-sales-empty'>Product sales details could not be loaded. Refresh the dashboard to try again.</p>";
     return;
   }
 
-  const paidOrderIds = new Set(dashboardOrders.filter(isDashboardPaidSale).map(order => String(order.id)));
-  const posSaleIds = new Set(dashboardPOSSales.map(sale => String(sale.id)));
-  const productsById = new Map(dashboardProducts.map(product => [String(product.id), product]));
+  const paidOrdersInPeriod = dashboardOrders.filter(order => {
+    const paidAt = new Date(order.paid_at || order.created_at);
+    return isDashboardPaidSale(order) && paidAt >= bounds.start && paidAt <= bounds.end;
+  });
+  const paidOrderIds = new Set(paidOrdersInPeriod.map(order => String(order.id)));
+  const posSalesInPeriod = dashboardPOSSales.filter(sale => {
+    const createdAt = new Date(sale.created_at);
+    return createdAt >= bounds.start && createdAt <= bounds.end;
+  });
+  const posSaleIds = new Set(posSalesInPeriod.map(sale => String(sale.id)));
+  const productsById = new Map(dashboardCategoryProducts.map(product => [String(product.id), product]));
   const categoryTotals = new Map();
 
   const addItem = (item, isOnlineOrder) => {
@@ -2175,7 +2224,7 @@ function renderDashboardSales() {
     .sort((a, b) => b[1] - a[1]);
 
   if (!ranked.length) {
-    chart.innerHTML = "<p class='category-sales-empty'>No paid product sales have been recorded by category yet.</p>";
+    chart.innerHTML = "<p class='category-sales-empty'>No paid product sales have been recorded by category in this period.</p>";
     return;
   }
 
