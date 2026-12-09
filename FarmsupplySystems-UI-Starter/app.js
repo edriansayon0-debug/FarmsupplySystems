@@ -1176,10 +1176,10 @@ async function renderInventoryPage() {
       const reference = [movement.reason_code, movement.reference_number].filter(Boolean).join(" · ");
       const note = movement.notes ? "<small class='inventory-history-note'>" + safeText(movement.notes) + "</small>" : "";
       return "<tr><td>" + safeText(new Date(movement.created_at).toLocaleString("en-PH")) +
-        "</td><td><strong>" + safeText(product?.product_name || "Product") + "</strong><small class='inventory-history-note'>" +
-        safeText(product?.product_code || "") + "</small></td><td>" + safeText(labels[movement.movement_type] || movement.movement_type) +
+        "</td><td><strong>" + safeText(product?.product_name || movement.product_name_snapshot || "Product") + "</strong><small class='inventory-history-note'>" +
+        safeText(product?.product_code || movement.product_code_snapshot || "") + "</small></td><td>" + safeText(labels[movement.movement_type] || movement.movement_type) +
         "</td><td><strong class='" + (change > 0 ? "inventory-change-positive" : "inventory-change-negative") + "'>" +
-        (change > 0 ? "+" : "") + change.toLocaleString("en-PH") + " " + safeText(product?.unit || "Unit") +
+        (change > 0 ? "+" : "") + change.toLocaleString("en-PH") + " " + safeText(product?.unit || movement.unit_snapshot || "Unit") +
         "</strong></td><td>" + Number(movement.stock_before).toLocaleString("en-PH") + " → " +
         Number(movement.stock_after).toLocaleString("en-PH") + "</td><td>" + safeText(reference || "—") + note + "</td></tr>";
     }).join("") : "<tr><td colspan='6'>No movements match these filters.</td></tr>";
@@ -1192,7 +1192,7 @@ async function renderInventoryPage() {
     try {
       const { data, error } = await supabase
         .from("inventory_stock_movements")
-        .select("id, movement_type, quantity, quantity_change, stock_before, stock_after, reason_code, reference_number, notes, created_at, product:products(product_code,product_name,unit)")
+        .select("id, movement_type, quantity, quantity_change, stock_before, stock_after, reason_code, reference_number, notes, product_name_snapshot, product_code_snapshot, unit_snapshot, created_at, product:products(product_code,product_name,unit)")
         .eq("organization_id", ORG_ID)
         .order("created_at", { ascending: false })
         .limit(100);
@@ -1234,7 +1234,7 @@ async function renderInventoryPage() {
     const headings = ["Date","Product Code","Product Name","Movement Type","Quantity Change","Stock Before","Stock After","Reason","Reference","Notes"];
     const csv = "\uFEFF" + [headings, ...rows.map(movement => {
       const product = Array.isArray(movement.product) ? movement.product[0] : movement.product;
-      return [movement.created_at,product?.product_code,product?.product_name,movement.movement_type,
+      return [movement.created_at,product?.product_code || movement.product_code_snapshot,product?.product_name || movement.product_name_snapshot,movement.movement_type,
         movement.quantity_change,movement.stock_before,movement.stock_after,movement.reason_code,
         movement.reference_number,movement.notes];
     })].map(row => row.map(csvCell).join(",")).join("\r\n");
