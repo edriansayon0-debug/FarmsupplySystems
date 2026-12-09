@@ -4,6 +4,7 @@ const labels = {
   dashboard: "Organization Profile & Overall Health",
   products: "Product Master Database",
   suppliers: "Supplier Directory",
+  purchasing: "Purchasing & Purchase Orders",
   customers: "Customer Accounts & Orders",
   transactions: "Transactions & Sales",
   inventory: "Warehouse & Stock Operations",
@@ -562,6 +563,30 @@ function runAdminPageLoad(loadPage, page = activeAdminPage) {
       })
       .finally(finish);
   });
+}
+
+async function renderPurchasingPage() {
+  location.hash = "purchasing";
+  document.getElementById("sidebar")?.classList.remove("open");
+  content.innerHTML = `
+    <div class="purchasing-page-heading">
+      <div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORDS</span><h2>Purchasing</h2><p>Prepare and track internal purchase records for farm supplies and equipment.</p></div>
+      <button class="supplier-btn supplier-btn-primary" id="purchasingCreateButton" type="button" disabled title="Available in Phase 2">+ Create Purchase Order</button>
+    </div>
+    <div class="suppliers-safety-note purchasing-safety-note" role="note"><strong>Internal Record Only · Not a Real Order</strong><span>This module will not call, email, message, submit orders to, or make payments to suppliers. Inventory will only change after supplies are physically received and recorded.</span></div>
+    <section class="purchasing-summary" aria-label="Purchase order summary">
+      <article class="card purchasing-summary-card"><small>Total Purchase Orders</small><strong>—</strong><span>Available after Phase 2</span></article>
+      <article class="card purchasing-summary-card"><small>Pending</small><strong>—</strong><span>Available after Phase 2</span></article>
+      <article class="card purchasing-summary-card"><small>Partially Received</small><strong>—</strong><span>Available after Phase 3</span></article>
+      <article class="card purchasing-summary-card"><small>Received</small><strong>—</strong><span>Available after Phase 3</span></article>
+    </section>
+    <section class="card purchasing-orders-card">
+      <div class="purchasing-orders-heading"><div><h3>Purchase Orders</h3><p>Internal purchase records will appear here after Phase 2.</p></div><span class="purchasing-phase-label">PHASE 1 FOUNDATION</span></div>
+      <div class="purchasing-empty-state"><span class="purchasing-empty-icon" aria-hidden="true">▤</span><h3>Purchase order records are not connected yet</h3><p>No purchase order data is being created or assumed in this phase. The next phase will add safe creation, editing, and viewing of internal purchase orders.</p><button class="supplier-btn supplier-btn-light" id="purchasingSupplierLink" type="button">Open Supplier Directory</button></div>
+    </section>
+    <p class="purchasing-footnote">Purchase order creation does not increase inventory. Stock integration is reserved for the receiving phase and will require confirmation of actual quantities received.</p>
+  `;
+  document.getElementById("purchasingSupplierLink").addEventListener("click", () => navigate("suppliers"));
 }
 
 async function renderSuppliersPage() {
@@ -1489,6 +1514,11 @@ document.querySelectorAll(".nav").forEach((nav) => {
 
   if (page === "suppliers") {
     runAdminPageLoad(renderSuppliersPage, page);
+    return;
+  }
+
+  if (page === "purchasing") {
+    runAdminPageLoad(renderPurchasingPage, page);
     return;
   }
 
