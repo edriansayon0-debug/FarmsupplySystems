@@ -299,3 +299,12 @@
 - Updated Admin inventory movement history and CSV export to display snapshot values when the linked product no longer exists.
 - GitHub main commit: `55c8eb530c26324ef49e3ebf10669ea5afd93b74`.
 - Production deployment was not requested or performed.
+
+## 2026-12-09 — Organization Overview KPI cards
+- Replaced the Organization Overview cards Total Products, Today's Paid Sales, and Low Stock Items with Monthly Sales, Active Customers, and Product Categories. Kept Inventory Value (Retail) and its existing calculation unchanged.
+- Monthly Sales sums paid online order totals (excluding cancelled/rejected orders) and recorded POS sales within the current Philippine calendar month.
+- Active Customers uses the existing authenticated `manage-user-accounts` Edge Function list action and counts customer accounts whose status is `active`. If the account directory cannot be loaded, the card shows an em dash rather than a misleading zero.
+- Product Categories counts distinct non-empty categories among active Organization A products.
+- Existing Inventory Status and Stock Requiring Attention sections remain unchanged.
+- GitHub main commits: `6cf2eb103c70b8410c449440bc17e2d09044b0ba` (overview markup), `236c39fa8b374c441d0c3eea14a72e438c2500e1` (KPI calculations).
+- No Production deployment was requested or performed.
