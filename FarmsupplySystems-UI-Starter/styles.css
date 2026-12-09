@@ -3396,3 +3396,6 @@ body[data-auth-loading="true"]::before {
 .inventory-attention-grid .alerts .full{margin-top:auto}
 @media(max-width:900px){.inventory-attention-grid{grid-template-columns:1fr}}
 @media(max-width:720px){.inventory-overview-body{grid-template-columns:1fr;gap:4px}.inventory-overview-body .donut{margin:12px auto}.inventory-overview-body .legend{padding:4px 2px 8px}}
+
+.dashboard-sales-grid{grid-template-columns:minmax(0,1fr)}
+.grid.lower{grid-template-columns:minmax(0,1fr)}
