@@ -3583,3 +3583,18 @@ body[data-auth-loading="true"]::before {
 .po-total-row strong{color:#1e5137;font:700 20px Outfit,sans-serif}
 .po-remove-line{white-space:nowrap}
 @media(max-width:600px){.purchasing-toolbar{align-items:stretch;flex-direction:column}.purchasing-toolbar .suppliers-search{min-width:0;width:100%;box-sizing:border-box}.purchasing-toolbar select{width:100%}.po-items-heading{align-items:flex-start;flex-direction:column}.po-items-heading button{width:100%}.purchasing-modal{max-height:94vh}.po-total-row{padding:12px}}
+
+/* PURCHASING — PHASE 3 RECEIVING AND INVENTORY HISTORY */
+.po-receiving-history{margin-top:22px}.po-receipt-history{display:grid;gap:12px}
+.po-receipt-card{padding:14px;border:1px solid #e8e9e4;border-radius:9px;background:#fff}
+.po-receipt-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.po-receipt-heading strong{color:#24583f;font-size:12px}.po-receipt-heading span,.po-receipt-meta{color:#818b82;font-size:10px}
+.po-receipt-meta{margin:7px 0 10px;line-height:1.5}.po-receive-notes{margin-top:16px}
+.po-receive-table{min-width:850px}.po-receive-table input{width:100%;min-width:85px;box-sizing:border-box}
+@media(max-width:720px){.po-receipt-card{padding:10px}.po-receipt-heading{align-items:flex-start;flex-direction:column;gap:4px}
+.po-receive-table{min-width:0;white-space:normal}.po-receive-table thead{display:none}
+.po-receive-table,.po-receive-table tbody,.po-receive-table tr,.po-receive-table td{display:block;width:100%}
+.po-receive-table tr{padding:10px;border-bottom:1px solid #f0eee8}
+.po-receive-table td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border:0;text-align:right}
+.po-receive-table td:before{content:attr(data-label);flex:0 0 43%;color:#92948b;font-size:9px;font-weight:700;text-align:left;text-transform:uppercase}
+.po-receive-table td input{max-width:130px}}

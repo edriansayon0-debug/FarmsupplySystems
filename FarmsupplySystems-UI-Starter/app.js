@@ -571,10 +571,10 @@ async function renderPurchasingPage() {
   content.innerHTML = [
     '<div class="purchasing-page-heading"><div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORDS</span><h2>Purchasing</h2><p>Create and manage internal purchase orders for farm supplies and equipment.</p></div><button class="supplier-btn supplier-btn-primary" id="purchasingCreateButton" type="button">+ Create Purchase Order</button></div>',
     '<div class="suppliers-safety-note purchasing-safety-note" role="note"><strong>Internal Record Only · Not a Real Order</strong><span>Purchase orders are internal records only. The system will not contact suppliers, send emails or messages, place external orders, or make payments. Saving an order does not change inventory.</span></div>',
-    '<section class="purchasing-summary" aria-label="Purchase order summary"><article class="card purchasing-summary-card"><small>Total Purchase Orders</small><strong id="poTotalCount">—</strong><span>All saved records</span></article><article class="card purchasing-summary-card"><small>Pending</small><strong id="poPendingCount">—</strong><span>Draft and pending orders</span></article><article class="card purchasing-summary-card"><small>Partially Received</small><strong id="poPartialCount">—</strong><span>Receiving is Phase 3</span></article><article class="card purchasing-summary-card"><small>Received</small><strong id="poReceivedCount">—</strong><span>Receiving is Phase 3</span></article></section>',
+    '<section class="purchasing-summary" aria-label="Purchase order summary"><article class="card purchasing-summary-card"><small>Total Purchase Orders</small><strong id="poTotalCount">—</strong><span>All saved records</span></article><article class="card purchasing-summary-card"><small>Pending</small><strong id="poPendingCount">—</strong><span>Draft and pending orders</span></article><article class="card purchasing-summary-card"><small>Partially Received</small><strong id="poPartialCount">—</strong><span>Delivery progress</span></article><article class="card purchasing-summary-card"><small>Received</small><strong id="poReceivedCount">—</strong><span>Fully delivered orders</span></article></section>',
     '<section class="purchasing-toolbar"><label class="suppliers-search"><span aria-hidden="true">⌕</span><input id="poSearch" type="search" placeholder="Search PO number or supplier..." aria-label="Search purchase orders"></label><select id="poStatusFilter" aria-label="Filter purchase order status"><option value="all">All statuses</option><option value="draft">Draft</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="partially_received">Partially Received</option><option value="received">Received</option><option value="cancelled">Cancelled</option></select><span class="suppliers-record-count" id="poRecordCount">Loading purchase orders...</span></section>',
     '<section class="card suppliers-table-card purchasing-orders-card"><div class="suppliers-table-wrap"><table class="suppliers-table purchasing-table"><thead><tr><th>PURCHASE ORDER</th><th>SUPPLIER</th><th>ORDER DATE</th><th>EXPECTED DELIVERY</th><th>ITEMS</th><th>TOTAL</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody id="poRows"><tr><td colspan="8">Loading purchase orders...</td></tr></tbody></table></div></section>',
-    '<p class="suppliers-footnote">Phase 2 supports creating, viewing, and editing Draft or Pending purchase orders. Inventory quantities remain unchanged. Receiving and stock updates are reserved for Phase 3.</p>',
+    '<p class="suppliers-footnote">Receive supplies against Pending orders, record partial deliveries, and update inventory only after a receipt is confirmed. All records are internal demonstrations; no supplier is contacted.</p>',
     '<div class="supplier-modal-backdrop" id="poModal" hidden></div>'
   ].join("");
   const tbody = document.getElementById("poRows");
@@ -651,6 +651,10 @@ async function renderPurchasingPage() {
       if (row.status === "draft") {
         const button = document.createElement("button"); button.type = "button"; button.className = "supplier-btn-small supplier-btn-light";
         button.dataset.action = "mark-pending"; button.dataset.orderId = row.id; button.textContent = "Mark Pending"; wrap.appendChild(button);
+      }
+      if (row.status === "pending" || row.status === "partially_received") {
+        const button = document.createElement("button"); button.type = "button"; button.className = "supplier-btn-small supplier-btn-light";
+        button.dataset.action = "receive"; button.dataset.orderId = row.id; button.textContent = "Receive Supplies"; wrap.appendChild(button);
       }
       actions.appendChild(wrap); tr.appendChild(actions); tbody.appendChild(tr);
     });
@@ -809,7 +813,7 @@ async function renderPurchasingPage() {
       .select("product_name_snapshot,product_code_snapshot,unit_snapshot,quantity,unit_cost,line_total")
       .eq("purchase_order_id",record.id).order("created_at",{ascending:true});
     if (error) { notify("Unable to load purchase order details: " + error.message); return; }
-    modal.innerHTML = '<section class="supplier-modal supplier-modal-wide purchasing-modal" role="dialog" aria-modal="true" aria-labelledby="poViewTitle"><header class="supplier-modal-header"><div><span class="reports-kicker">INTERNAL RECORD · NOT A REAL ORDER</span><h3 id="poViewTitle"></h3></div><button class="supplier-modal-close" type="button" aria-label="Close">×</button></header><div class="supplier-modal-body"><dl class="supplier-detail-grid" id="poDetailGrid"></dl><div class="suppliers-table-wrap po-items-wrap"><table class="suppliers-table po-items-table"><thead><tr><th>PRODUCT</th><th>QUANTITY</th><th>UNIT COST</th><th>LINE TOTAL</th></tr></thead><tbody id="poDetailItems"></tbody></table></div><div class="po-total-row"><span>Estimated Total</span><strong id="poDetailTotal"></strong></div><p class="purchasing-footnote">This saved record does not prove that an order was sent, supplies were delivered, or payment was made. Inventory has not been changed.</p></div><footer class="supplier-modal-footer"><button class="supplier-btn supplier-btn-light" type="button" data-po-close>Close</button>' + ((record.status==="draft"||record.status==="pending")?'<button class="supplier-btn supplier-btn-primary" type="button" id="poDetailEdit">Edit Purchase Order</button>':'') + '</footer></section>';
+    modal.innerHTML = '<section class="supplier-modal supplier-modal-wide purchasing-modal" role="dialog" aria-modal="true" aria-labelledby="poViewTitle"><header class="supplier-modal-header"><div><span class="reports-kicker">INTERNAL RECORD · NOT A REAL ORDER</span><h3 id="poViewTitle"></h3></div><button class="supplier-modal-close" type="button" aria-label="Close">×</button></header><div class="supplier-modal-body"><dl class="supplier-detail-grid" id="poDetailGrid"></dl><div class="suppliers-table-wrap po-items-wrap"><table class="suppliers-table po-items-table"><thead><tr><th>PRODUCT</th><th>QUANTITY</th><th>UNIT COST</th><th>LINE TOTAL</th></tr></thead><tbody id="poDetailItems"></tbody></table></div><div class="po-total-row"><span>Estimated Total</span><strong id="poDetailTotal"></strong></div><section class="po-receiving-history"><div class="po-items-heading"><div><h4>Receiving History</h4><p>Confirmed internal receipts and inventory movements.</p></div></div><div id="poReceiptHistory" class="po-receipt-history"><p class="purchasing-footnote">Loading receiving history...</p></div></section><p class="purchasing-footnote">Internal record only. No supplier was contacted and no payment was made. Inventory changes are recorded only after a receipt is confirmed.</p></div><footer class="supplier-modal-footer"><button class="supplier-btn supplier-btn-light" type="button" data-po-close>Close</button>' + ((record.status==="draft"||record.status==="pending")?'<button class="supplier-btn supplier-btn-primary" type="button" id="poDetailEdit">Edit Purchase Order</button>':'') + ((record.status==="pending"||record.status==="partially_received")?'<button class="supplier-btn supplier-btn-primary" type="button" id="poDetailReceive">Receive Supplies</button>':'') + '</footer></section>';
     modal.hidden = false;
     modal.querySelector("#poViewTitle").textContent = record.po_number;
     const grid = modal.querySelector("#poDetailGrid");
@@ -829,7 +833,62 @@ async function renderPurchasingPage() {
     modal.querySelector(".supplier-modal-close").addEventListener("click",closeModal);
     modal.querySelector("[data-po-close]").addEventListener("click",closeModal);
     modal.querySelector("#poDetailEdit")?.addEventListener("click",()=>showPurchaseOrderForm(record));
+    modal.querySelector("#poDetailReceive")?.addEventListener("click",()=>showReceiveForm(record));
+    await loadReceiptHistory(record);
     modal.addEventListener("click",event=>{if(event.target===modal)closeModal();},{once:true});
+  }
+
+  async function loadReceiptHistory(record){
+    const host=modal.querySelector("#poReceiptHistory");if(!host)return;
+    const {data:receipts,error}=await supabase.from("purchase_order_receipts").select("id,receipt_number,received_at,received_by_name_snapshot,notes").eq("purchase_order_id",record.id).order("received_at",{ascending:false});
+    if(error){host.textContent="Unable to load receiving history: "+error.message;return;}
+    host.replaceChildren();
+    if(!receipts?.length){const p=document.createElement("p");p.className="purchasing-footnote";p.textContent="No supplies have been received for this purchase order yet.";host.appendChild(p);return;}
+    const {data:items,error:itemError}=await supabase.from("purchase_order_receipt_items").select("receipt_id,product_name_snapshot,product_code_snapshot,unit_snapshot,quantity_received,stock_before,stock_after").in("receipt_id",receipts.map(r=>r.id)).order("created_at",{ascending:true});
+    if(itemError){host.textContent="Unable to load receipt lines: "+itemError.message;return;}
+    receipts.forEach(r=>{
+      const card=document.createElement("article");card.className="po-receipt-card";
+      const h=document.createElement("div");h.className="po-receipt-heading";
+      const strong=document.createElement("strong");strong.textContent=r.receipt_number;
+      const date=document.createElement("span");date.textContent=dateText(r.received_at);h.append(strong,date);card.append(h);
+      const meta=document.createElement("p");meta.className="po-receipt-meta";meta.textContent="Received by "+(r.received_by_name_snapshot||"Organization A Administrator");card.append(meta);
+      const table=document.createElement("table");table.className="suppliers-table po-items-table";
+      table.innerHTML="<thead><tr><th>PRODUCT</th><th>QTY RECEIVED</th><th>STOCK BEFORE</th><th>STOCK AFTER</th></tr></thead><tbody></tbody>";
+      const body=table.querySelector("tbody");
+      (items||[]).filter(i=>i.receipt_id===r.id).forEach(i=>{const tr=document.createElement("tr");[i.product_name_snapshot+(i.product_code_snapshot?" · "+i.product_code_snapshot:""),i.quantity_received+" "+i.unit_snapshot,String(i.stock_before),String(i.stock_after)].forEach((v,n)=>{const td=document.createElement("td");td.dataset.label=["Product","Qty Received","Stock Before","Stock After"][n];td.textContent=v;tr.appendChild(td);});body.appendChild(tr);});
+      const wrap=document.createElement("div");wrap.className="suppliers-table-wrap po-items-wrap";wrap.append(table);card.append(wrap);
+      if(r.notes){const note=document.createElement("p");note.className="po-receipt-meta";note.textContent="Notes: "+r.notes;card.append(note);}host.append(card);
+    });
+  }
+
+  async function showReceiveForm(record){
+    if(actionInProgress)return;
+    const {data:lines,error}=await supabase.from("purchase_order_items").select("id,product_name_snapshot,product_code_snapshot,unit_snapshot,quantity").eq("purchase_order_id",record.id).order("created_at",{ascending:true});
+    if(error){notify("Unable to load ordered quantities: "+error.message);return;}
+    const {data:prior,error:priorError}=await supabase.from("purchase_order_receipt_items").select("purchase_order_item_id,quantity_received").eq("purchase_order_id",record.id);
+    if(priorError){notify("Unable to load previous receipts: "+priorError.message);return;}
+    const sums=new Map();(prior||[]).forEach(x=>sums.set(x.purchase_order_item_id,(sums.get(x.purchase_order_item_id)||0)+Number(x.quantity_received)));
+    const open=(lines||[]).map(x=>({...x,received:sums.get(x.id)||0,remaining:Number(x.quantity)-(sums.get(x.id)||0)})).filter(x=>x.remaining>0);
+    if(!open.length){notify("All ordered quantities have already been received.");return;}
+    let requestKey=null;
+    modal.innerHTML='<section class="supplier-modal supplier-modal-wide purchasing-modal" role="dialog" aria-modal="true" aria-labelledby="poReceiveTitle"><header class="supplier-modal-header"><div><span class="reports-kicker">ORGANIZATION A · INTERNAL RECORD</span><h3 id="poReceiveTitle">Receive Supplies</h3><p>'+escapeHtml(record.po_number)+' · '+escapeHtml(record.supplier_name_snapshot)+'</p></div><button class="supplier-modal-close" type="button" aria-label="Close">×</button></header><form id="poReceiveForm" novalidate><div class="supplier-modal-body"><div class="supplier-form-notice"><strong>Confirm only what physically arrived</strong><span>Enter actual delivered quantities. Stock changes only after you confirm this receipt. No supplier will be contacted.</span></div><div class="suppliers-table-wrap po-items-wrap"><table class="suppliers-table po-items-table po-receive-table"><thead><tr><th>PRODUCT</th><th>ORDERED</th><th>PREVIOUSLY RECEIVED</th><th>REMAINING</th><th>RECEIVED NOW</th></tr></thead><tbody id="poReceiveRows"></tbody></table></div><label class="supplier-field supplier-field-full po-receive-notes">Receiving Notes<textarea name="notes" rows="2" maxlength="1000" placeholder="Optional notes about this delivery"></textarea></label></div><footer class="supplier-modal-footer"><button class="supplier-btn supplier-btn-light" type="button" data-cancel>Cancel</button><button class="supplier-btn supplier-btn-primary" id="poConfirmReceipt" type="submit">Confirm Receipt & Update Stock</button></footer></form></section>';
+    modal.hidden=false;const form=modal.querySelector("#poReceiveForm"),body=form.querySelector("#poReceiveRows");
+    open.forEach(x=>{const tr=document.createElement("tr");const values=[x.product_name_snapshot+(x.product_code_snapshot?" · "+x.product_code_snapshot:""),String(x.quantity)+" "+x.unit_snapshot,String(x.received),String(x.remaining)];values.forEach((v,n)=>{const td=document.createElement("td");td.dataset.label=["Product","Ordered","Previously Received","Remaining"][n];td.textContent=v;tr.appendChild(td);});const td=document.createElement("td"),input=document.createElement("input");input.type="number";input.className="po-receive-quantity";input.min="0";input.max=String(x.remaining);input.step="1";input.value="0";input.dataset.itemId=x.id;input.dataset.remaining=String(x.remaining);input.setAttribute("aria-label","Quantity received for "+x.product_name_snapshot);td.dataset.label="Received Now";td.append(input);tr.append(td);body.append(tr);});
+    const close=()=>{modal.hidden=true;modal.replaceChildren();};modal.querySelector(".supplier-modal-close").addEventListener("click",close);modal.querySelector("[data-cancel]").addEventListener("click",close);modal.addEventListener("click",e=>{if(e.target===modal)close();},{once:true});
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();if(actionInProgress)return;const receiptItems=[];
+      for(const input of form.querySelectorAll(".po-receive-quantity")){const raw=input.value.trim(),qty=Number(raw),max=Number(input.dataset.remaining);if(!raw||!Number.isInteger(qty)||qty<0||qty>max){notify("Enter a whole number from 0 to the remaining quantity.");return;}if(qty>0)receiptItems.push({purchase_order_item_id:input.dataset.itemId,quantity_received:qty});}
+      if(!receiptItems.length){notify("Enter at least one quantity greater than zero.");return;}
+      if(!requestKey){if(!globalThis.crypto?.randomUUID){notify("Secure receipt submission is unavailable in this browser.");return;}requestKey=globalThis.crypto.randomUUID();}
+      const button=form.querySelector("#poConfirmReceipt");actionInProgress=true;button.disabled=true;button.textContent="Recording Receipt...";
+      try{
+        const {data,error:rpcError}=await supabase.rpc("receive_org_a_purchase_order",{p_purchase_order_id:record.id,p_idempotency_key:requestKey,p_items:receiptItems,p_notes:form.elements.notes.value.trim()||null});
+        if(rpcError)throw rpcError;if(!data)throw new Error("Receipt was not confirmed by the database.");
+        modal.hidden=true;modal.replaceChildren();await loadOrders();const updated=records.find(x=>x.id===record.id);notify("Receipt recorded. Inventory stock has been updated.");if(updated)await showPurchaseOrder(updated);
+      }catch(err){notify("Unable to record receipt: "+(err.message||"Please refresh and try again."));button.disabled=false;button.textContent="Confirm Receipt & Update Stock";}
+      finally{actionInProgress=false;}
+    });
+    modal.querySelector(".supplier-modal-close").focus();
   }
 
   async function markPending(record) {
@@ -856,6 +915,7 @@ async function renderPurchasingPage() {
     if(button.dataset.action==="view")showPurchaseOrder(record);
     else if(button.dataset.action==="edit")showPurchaseOrderForm(record);
     else if(button.dataset.action==="mark-pending")markPending(record);
+    else if(button.dataset.action==="receive")showReceiveForm(record);
   });
 
   try {
