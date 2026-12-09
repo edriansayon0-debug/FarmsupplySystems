@@ -96,15 +96,15 @@
 <section class="stats">
 <article class="card stat"><div>Total Products <span class="ico green">▣</span></div><strong id="totalProductsValue">—</strong><small>Active products in Organization A</small></article>
 <article class="card stat"><div>Inventory Value (Retail) <span class="ico blue">₱</span></div><strong id="inventoryValueValue">—</strong><small>Sale price × available stock</small></article>
-<article class="card stat"><div>Today's Paid Sales <span class="ico gold">↗</span></div><strong id="todaySalesValue">—</strong><small>Paid orders placed today</small></article>
+<article class="card stat"><div>Today's Paid Sales <span class="ico gold">↗</span></div><strong id="todaySalesValue">—</strong><small>Payments received today · online orders and POS sales</small></article>
 <article class="card stat"><div>Low Stock Items <span class="ico red">!</span></div><strong id="lowStockValue">—</strong><small><b class="danger">Needs attention</b> · <span id="dashboardLowStockRange">Loading...</span></small></article>
 </section>
 <section class="grid">
-<article class="card panel sales-category-panel"><div class="panelhead"><div><h3>Sales by Crop Category</h3><p>Paid sales grouped by product category</p></div></div>
+<article class="card panel sales-category-panel"><div class="panelhead"><div><h3>Sales by Product Category</h3><p>Paid sales grouped by product category</p></div></div>
 <div class="category-sales-chart" id="salesCategoryBars" aria-label="Sales by crop category chart"><p class="category-sales-empty">Loading category sales...</p></div></article>
 <article class="card panel stock"><div class="panelhead"><div><h3>Inventory Status</h3><p>Active products by stock quantity</p></div><button class="link" data-goto="inventory">View inventory →</button></div>
 <div class="donut" id="inventoryDonut"><div><b id="inventoryTotalValue">—</b><small>Total products</small></div></div>
-<div class="legend"><p><i class="in"></i><span id="inventoryInStockLabel">Loading...</span> <b id="inventoryInStock">—</b></p><p><i class="low"></i><span id="inventoryLowStockLabel">Loading...</span> <b id="inventoryLowStock">—</b></p><p><i class="out"></i><span>Out of stock (0)</span> <b id="inventoryOutStock">—</b></p></div></article>
+<div class="legend"><p><i class="in"></i><span id="inventoryInStockLabel">Loading...</span> <b id="inventoryInStock">—</b></p><p><i class="low"></i><span id="inventoryLowStockLabel">Loading...</span> <b id="inventoryLowStock">—</b></p><p><i class="out"></i><span id="inventoryOutStockLabel">Out of stock</span> <b id="inventoryOutStock">—</b></p></div></article>
 </section>
 <section class="grid lower">
 <article class="card panel"><div class="panelhead"><div><h3>Recent Orders</h3><p>Latest customer orders</p></div><button class="link" data-goto="customers">View all →</button></div>
@@ -118,7 +118,7 @@
 <div class="tablewrap dashboard-insights-table"><table><thead><tr><th>PRODUCT NAME</th><th>CATEGORY</th><th>UNITS SOLD</th><th>REVENUE</th></tr></thead><tbody id="dashboardTopProducts"><tr><td colspan="4">Loading product sales...</td></tr></tbody></table></div></article>
 <article class="card panel dashboard-insights-panel"><div class="panelhead"><div><h3>Monthly Transaction Summary</h3><p>Organization A · Current month</p></div></div>
 <div class="dashboard-monthly-summary">
-<div><span>Successful Sales Checkout</span><strong id="dashboardMonthlySuccessfulSales">—</strong></div>
+<div><span>Successful Sales Transactions</span><strong id="dashboardMonthlySuccessfulSales">—</strong></div>
 <div><span>Refunds &amp; Void Invoices</span><strong class="dashboard-not-tracked">Not tracked</strong></div>
 <div><span>New Customer Accounts</span><strong id="dashboardMonthlyNewCustomers">—</strong></div>
 <div><span>Cash Drops</span><strong class="dashboard-not-tracked">Not tracked</strong></div>
