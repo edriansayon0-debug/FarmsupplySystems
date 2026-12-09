@@ -244,3 +244,11 @@
 - Changed the monthly successful sales count wording from “Orders” to “Transactions” and clarified its label.
 - Scope: `FarmsupplySystems-UI-Starter/app.js`, `FarmsupplySystems-UI-Starter/index.html`, and this diary only. No database schema, RLS, customer portal, staff page, or sales records changed. No Production deployment performed.
 - Verification performed: source replacements were checked for unique matches; subsequent source fetch and syntax/logic review pending final verification.
+
+
+## 2026-12-09 — Dashboard inventory alerts and monthly summary cleanup
+- Renamed “Low Stock Alerts” to “Stock Requiring Attention” to distinguish the actionable product list from the overall Inventory Status chart.
+- Updated the alert panel action to “View inventory,” retaining its existing navigation destination and stock-alert list behavior.
+- Removed the unimplemented “Refunds & Void Invoices” and “Cash Drops” rows and the explanatory “Not tracked” note from Monthly Transaction Summary. These are deferred as future features until the system has proper records and workflows; no zero values are shown in place of missing tracking.
+- Kept the existing successful sales transaction count and new customer account count.
+- Scope: Admin dashboard markup in `FarmsupplySystems-UI-Starter/index.html` and this diary only. No app.js logic, database tables, customer portal, staff page, or inventory calculations changed. Production deployment not performed.
