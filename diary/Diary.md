@@ -326,3 +326,13 @@
 - Explicitly excluded calls, email/SMS, messaging, purchasing, purchase orders, payment handling, external APIs, and automatic inventory changes.
 - No Customer Shopping Portal, Staff workspace, Transactions, Products, Inventory, or authentication code was changed.
 - Phase 1 is a directory foundation only. Add/Edit/Deactivate/Reactivate/Delete actions and form validation remain for Phase 2; functional verification remains for Phase 3.
+
+
+## 2026-12-09 — Supplier Directory Phase 2 (internal demo record management)
+- Added the Supplier Directory Add Supplier form with required supplier-name validation and optional contact person, email, phone, address, registration number, payment terms, status, and internal notes.
+- Added View and Edit record details, plus Deactivate/Reactivate and permanent Delete actions. Status changes and deletion require confirmation.
+- Create/update/delete operations target only the existing Organization A suppliers table and include administrator attribution and update timestamps. The existing RLS policy continues to enforce active Organization A administrator or Super Admin access.
+- Every inserted or edited record remains is_demo_record = true, preserving the database demo-only check constraint. No bank details, external supplier communications, purchasing, purchase orders, payments, external APIs, or inventory updates were added.
+- Updated directory search to include saved reference fields and refresh total/active/inactive counts after changes.
+- Scope: app.js, styles.css, and this diary only. No Customer Shopping Portal, Staff workspace, Transactions, Products, Inventory, authentication, or database schema changes.
+- Functional verification and Production deployment remain separate; no Production deployment was performed.
