@@ -290,3 +290,12 @@
 - The existing Edge Function verifies the active Organization A administrator and uses its server-side account access to return registered customer profiles with their Auth email and active/inactive status. The page now merges those accounts with existing organization customer records and preserves the existing search, type/status filters, pagination, details, and order history.
 - No RLS policies were weakened, no customer records or account statuses were changed, and no Customer Portal, Staff page, or visual layout changes were made.
 - Scope: `FarmsupplySystems-UI-Starter/app.js` and this diary only. Source committed directly to `main`; Vercel Production deployment not performed.
+
+## 2026-12-09 — Deleted test product adssad while preserving history
+- Organization A product `adssad` (product code `asdad`, ID `fc6f27a2-55fa-488b-a112-2c3b7b0d3d05`) was permanently deleted after the user approved preserving historical records.
+- Applied Supabase migration `preserve_adssad_history_and_delete_test_product` to make historical `product_id` references nullable and use `ON DELETE SET NULL` for `customer_order_items` and `inventory_stock_movements`.
+- Added inventory movement product-name/code/unit snapshot columns and backfilled snapshots before deletion. Existing order item snapshot fields (product name, quantity, unit price, subtotal) were retained.
+- Verified the target product is absent; the order item and stock movement remain; both historical rows have null product IDs; no remaining references to the deleted product ID exist.
+- Updated Admin inventory movement history and CSV export to display snapshot values when the linked product no longer exists.
+- GitHub main commit: `55c8eb530c26324ef49e3ebf10669ea5afd93b74`.
+- Production deployment was not requested or performed.
