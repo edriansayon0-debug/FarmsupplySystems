@@ -225,3 +225,11 @@
 - Added migration `20261209083438_track_customer_order_paid_at.sql`; applied to Supabase project `honvalvhndzulxsdhrmq`. Updated `FarmsupplySystems-UI-Starter/app.js`. No stock, checkout, roles, or RLS policies were changed.
 - Supabase CLI was not available in this environment, so the migration was applied using the Supabase migration tool and its matching SQL file was committed to the repository.
 - Production deployment and post-deploy browser verification pending.
+
+
+2026-12-09 — Subtle workspace animations:
+- Added a restrained shared motion system for Customer, Admin, and Staff workspaces in `FarmsupplySystems-UI-Starter/styles.css`.
+- Uses short fade/slide entrance animations for workspace content and gentle transitions for cards, navigation, buttons, and links.
+- Added `prefers-reduced-motion: reduce` handling to disable entrance animations and minimize transitions for users who prefer reduced motion.
+- CSS-only presentation update. Existing colors, page structure, business logic, database access, and interactions were not intentionally changed.
+- Committed directly to `main`. Production deployment not performed; awaiting user approval.
