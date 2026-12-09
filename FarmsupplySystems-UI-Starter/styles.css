@@ -3399,3 +3399,44 @@ body[data-auth-loading="true"]::before {
 
 .dashboard-sales-grid{grid-template-columns:minmax(0,1fr)}
 .grid.lower{grid-template-columns:minmax(0,1fr)}
+
+
+/* Dashboard chart motion: staggered bar growth and a soft inventory status reveal. */
+.sales-category-panel .panelhead{animation:dashboardPanelEnter .42s ease-out both}
+.category-sales-bar i{transform:scaleY(0);transform-origin:bottom;will-change:transform}
+.sales-chart-animate .category-sales-bar i{animation:dashboardBarRise .72s cubic-bezier(.2,.75,.25,1) both}
+.sales-chart-animate .category-sales-bar:nth-child(1) i{animation-delay:40ms}
+.sales-chart-animate .category-sales-bar:nth-child(2) i{animation-delay:110ms}
+.sales-chart-animate .category-sales-bar:nth-child(3) i{animation-delay:180ms}
+.sales-chart-animate .category-sales-bar:nth-child(4) i{animation-delay:250ms}
+.sales-chart-animate .category-sales-bar:nth-child(5) i{animation-delay:320ms}
+.sales-chart-animate .category-sales-bar:nth-child(6) i{animation-delay:390ms}
+.sales-chart-animate .category-sales-bar:nth-child(7) i{animation-delay:460ms}
+.sales-chart-animate .category-sales-bar:nth-child(8) i{animation-delay:530ms}
+.sales-chart-animate .category-sales-bar:nth-child(9) i{animation-delay:600ms}
+.category-sales-bar small{animation:dashboardLabelEnter .38s ease-out both}
+.sales-chart-animate .category-sales-bar small{animation-delay:inherit}
+.inventory-overview-body .donut{transform-origin:center;will-change:transform,opacity}
+.inventory-overview-body .donut.inventory-donut-animate{animation:dashboardDonutReveal .78s cubic-bezier(.2,.75,.25,1) both}
+.inventory-overview-body .legend.inventory-legend-animate p{animation:dashboardLegendEnter .42s ease-out both}
+.inventory-overview-body .legend.inventory-legend-animate p:nth-child(1){animation-delay:100ms}
+.inventory-overview-body .legend.inventory-legend-animate p:nth-child(2){animation-delay:210ms}
+.inventory-overview-body .legend.inventory-legend-animate p:nth-child(3){animation-delay:320ms}
+.inventory-overview-body .legend p b{transition:transform .24s ease,color .24s ease}
+.inventory-overview-body .legend.inventory-legend-animate p b{animation:dashboardCountPop .42s ease-out both}
+.inventory-overview-body .legend.inventory-legend-animate p:nth-child(1) b{animation-delay:170ms}
+.inventory-overview-body .legend.inventory-legend-animate p:nth-child(2) b{animation-delay:280ms}
+.inventory-overview-body .legend.inventory-legend-animate p:nth-child(3) b{animation-delay:390ms}
+@keyframes dashboardBarRise{from{transform:scaleY(.04);opacity:.55}to{transform:scaleY(1);opacity:1}}
+@keyframes dashboardPanelEnter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes dashboardLabelEnter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes dashboardDonutReveal{from{opacity:.45;transform:rotate(-18deg) scale(.84)}to{opacity:1;transform:rotate(0) scale(1)}}
+@keyframes dashboardLegendEnter{from{opacity:0;transform:translateX(9px)}to{opacity:1;transform:translateX(0)}}
+@keyframes dashboardCountPop{0%{transform:scale(.88)}65%{transform:scale(1.08)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){
+  .sales-category-panel .panelhead,.sales-chart-animate .category-sales-bar i,.category-sales-bar small,
+  .inventory-overview-body .donut.inventory-donut-animate,
+  .inventory-overview-body .legend.inventory-legend-animate p,
+  .inventory-overview-body .legend.inventory-legend-animate p b{animation:none!important;transform:none!important;opacity:1!important}
+  .category-sales-bar i{transform:none}
+}
