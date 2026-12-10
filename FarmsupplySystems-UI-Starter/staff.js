@@ -23,7 +23,8 @@ function staffEscape(value) {
   });
 }
 function staffMoney(value) {
-  return "₱" + Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) return "—";
+  return "₱" + Number(value).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 function staffDate(value) {
   if (!value) return "—";
@@ -107,10 +108,12 @@ async function loadStaffThreshold() {
 }
 function staffCustomerName(userId) {
   const row = staffCustomers.find(function (customer) { return customer.auth_user_id === userId; });
-  return row ? (row.business_name || row.full_name || "Customer") : "Registered customer";
+  return row ? (row.business_name || row.full_name || "—") : "—";
 }
 function staffStockStatus(product) {
-  const qty = Number(product.stock_quantity || 0);
+  const rawQty = product.stock_quantity;
+  if (rawQty === null || rawQty === undefined || rawQty === "" || !Number.isFinite(Number(rawQty))) return "unknown";
+  const qty = Number(rawQty);
   if (qty <= 0) return "out";
   if (qty <= staffThreshold) return "low";
   return "in";
@@ -211,10 +214,10 @@ async function renderStaffSalesHistory() {
     const productItems = itemsBySale.get(sale.id) || [];
     const products = productItems.length
       ? productItems.map(function (item) {
-          return staffEscape(item.product_name || "Unnamed product") + " × " + Number(item.quantity || 0).toLocaleString("en-PH");
+          return staffEscape(item.product_name || "—") + " × " + Number(item.quantity || 0).toLocaleString("en-PH");
         }).join("<br>")
       : "—";
-    return "<tr><td><b>" + staffEscape(sale.sale_number || "—") + "</b></td><td>" + staffEscape(staffDate(sale.created_at)) + "</td><td>" + staffEscape(sale.customer_name || "Walk-in Customer") + "</td><td>" + products + "</td><td>" + staffEscape(String(sale.payment_method || "—").replace(/_/g, " ").toUpperCase()) + "</td><td>" + staffEscape(staffMoney(sale.total_amount)) + "</td></tr>";
+    return "<tr><td><b>" + staffEscape(sale.sale_number || "—") + "</b></td><td>" + staffEscape(staffDate(sale.created_at)) + "</td><td>" + staffEscape(sale.customer_name || "—") + "</td><td>" + products + "</td><td>" + staffEscape(String(sale.payment_method || "—").replace(/_/g, " ").toUpperCase()) + "</td><td>" + staffEscape(staffMoney(sale.total_amount)) + "</td></tr>";
   }).join("");
   return "<section class='staff-panel staff-sales-history'><div class='staff-panel-heading'><div><h3>My Sales History</h3><p>Your 50 most recent POS transactions</p></div><span class='staff-readonly-label'>YOUR SALES ONLY</span></div>" +
     "<div class='staff-table-wrap'><table class='staff-table'><thead><tr><th>Sale Number</th><th>Date &amp; Time</th><th>Customer</th><th>Product(s)</th><th>Payment</th><th>Total</th></tr></thead><tbody>" +
@@ -385,7 +388,7 @@ async function renderStaffInventory() {
       tbody.innerHTML = filtered.map(function (product) {
         const stockStatus = staffStockStatus(product);
         const label = stockStatus === "out" ? "Out of Stock" : stockStatus === "low" ? "Low Stock" : "In Stock";
-        return "<tr><td>" + staffEscape(product.product_code) + "</td><td>" + staffEscape(product.product_name) + "</td><td>" + staffEscape(product.category || "—") + "</td><td>" + Number(product.stock_quantity || 0).toLocaleString("en-PH") + " " + staffEscape(product.unit || "unit") + "</td><td><span class='staff-status " + stockStatus + "'>" + label + "</span></td></tr>";
+        return "<tr><td>" + staffEscape(product.product_code) + "</td><td>" + staffEscape(product.product_name) + "</td><td>" + staffEscape(product.category || "—") + "</td><td>" + Number(product.stock_quantity || 0).toLocaleString("en-PH") + " " + staffEscape(product.unit || "—") + "</td><td><span class='staff-status " + stockStatus + "'>" + label + "</span></td></tr>";
       }).join("") || "<tr><td colspan='5'>No inventory products match your search and status filter.</td></tr>";
       resultLabel.textContent = "Showing " + filtered.length + " of " + staffProducts.length + " active products.";
     }
