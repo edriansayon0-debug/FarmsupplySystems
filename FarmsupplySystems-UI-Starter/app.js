@@ -1289,7 +1289,7 @@ async function renderProductsPage() {
           "<td><span class='product-name'>" + safeText(product.product_name) + "</span></td>" +
           "<td>" + safeText(product.category || "—") + "</td>" +
           "<td class='product-price'>" + money(product.price) + "</td>" +
-          "<td>" + Number(product.stock_quantity || 0).toLocaleString("en-PH") + " " + safeText(product.unit || "—") + "</td>" +
+          "<td>" + (product.stock_quantity === null || product.stock_quantity === undefined || product.stock_quantity === "" ? "—" : Number(product.stock_quantity).toLocaleString("en-PH")) + " " + safeText(product.unit || "—") + "</td>" +
           "<td>" + status + "</td><td>" + actions + "</td></tr>";
       }).join("");
     }
@@ -1401,7 +1401,7 @@ async function renderProductsPage() {
       "<div><small>Product ID</small><strong>" + safeText(product.product_code) + "</strong></div>" +
       "<div><small>Category</small><strong>" + safeText(product.category || "—") + "</strong></div>" +
       "<div><small>Price</small><strong>" + money(product.price) + "</strong></div>" +
-      "<div><small>Stock</small><strong>" + Number(product.stock_quantity || 0) + " " + safeText(product.unit || "—") + "</strong></div>" +
+      "<div><small>Stock</small><strong>" + (product.stock_quantity === null || product.stock_quantity === undefined || product.stock_quantity === "" ? "—" : Number(product.stock_quantity)) + " " + safeText(product.unit || "—") + "</strong></div>" +
       "<div><small>Catalog Status</small><strong>" + (product.is_active ? "Active" : "Archived") + "</strong></div>" +
       "<div><small>Stock Status</small><strong>" + stockState(product).label + "</strong></div>" +
       "<div class='wide'><small>Description</small><p>" + safeText(product.description || "—") + "</p></div>" +
