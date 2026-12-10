@@ -88,7 +88,8 @@ function formatDate(value) {
 }
 
 function money(value) {
-  return "₱" + Number(value || 0).toLocaleString("en-PH", {
+  if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) return "—";
+  return "₱" + Number(value).toLocaleString("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -1235,7 +1236,9 @@ async function renderProductsPage() {
   const paginationElement = document.getElementById("productPagination");
 
   function stockState(product) {
-    const quantity = Number(product.stock_quantity || 0);
+    const rawQuantity = product.stock_quantity;
+    if (rawQuantity === null || rawQuantity === undefined || rawQuantity === "" || !Number.isFinite(Number(rawQuantity))) return { label: "Unavailable", className: "out" };
+    const quantity = Number(rawQuantity);
     if (quantity <= 0) return { label: "Out of Stock", className: "out" };
     if (quantity <= lowStockThreshold) return { label: "Low Stock", className: "low" };
     return { label: "In Stock", className: "in" };
@@ -1284,9 +1287,9 @@ async function renderProductsPage() {
         return "<tr>" +
           "<td><span class='product-code'>" + safeText(product.product_code) + "</span></td>" +
           "<td><span class='product-name'>" + safeText(product.product_name) + "</span></td>" +
-          "<td>" + safeText(product.category || "Uncategorized") + "</td>" +
+          "<td>" + safeText(product.category || "—") + "</td>" +
           "<td class='product-price'>" + money(product.price) + "</td>" +
-          "<td>" + Number(product.stock_quantity || 0).toLocaleString("en-PH") + " " + safeText(product.unit || "piece") + "</td>" +
+          "<td>" + Number(product.stock_quantity || 0).toLocaleString("en-PH") + " " + safeText(product.unit || "—") + "</td>" +
           "<td>" + status + "</td><td>" + actions + "</td></tr>";
       }).join("");
     }
@@ -1396,12 +1399,12 @@ async function renderProductsPage() {
       "<div class='product-modal-heading'><div><span class='reports-kicker'>PRODUCT DETAILS</span><h3 id='productDetailsTitle'>" + safeText(product.product_name) + "</h3></div><button type='button' class='product-modal-close' aria-label='Close'>×</button></div>" +
       "<div class='product-details-grid'>" +
       "<div><small>Product ID</small><strong>" + safeText(product.product_code) + "</strong></div>" +
-      "<div><small>Category</small><strong>" + safeText(product.category || "Uncategorized") + "</strong></div>" +
+      "<div><small>Category</small><strong>" + safeText(product.category || "—") + "</strong></div>" +
       "<div><small>Price</small><strong>" + money(product.price) + "</strong></div>" +
-      "<div><small>Stock</small><strong>" + Number(product.stock_quantity || 0) + " " + safeText(product.unit || "piece") + "</strong></div>" +
+      "<div><small>Stock</small><strong>" + Number(product.stock_quantity || 0) + " " + safeText(product.unit || "—") + "</strong></div>" +
       "<div><small>Catalog Status</small><strong>" + (product.is_active ? "Active" : "Archived") + "</strong></div>" +
       "<div><small>Stock Status</small><strong>" + stockState(product).label + "</strong></div>" +
-      "<div class='wide'><small>Description</small><p>" + safeText(product.description || "No description provided.") + "</p></div>" +
+      "<div class='wide'><small>Description</small><p>" + safeText(product.description || "—") + "</p></div>" +
       "</div><div class='product-modal-footer'><button type='button' class='product-secondary-btn product-modal-close'>Close</button></div></section>";
     content.appendChild(modal);
     bindProductModalClose(modal);
@@ -1616,8 +1619,8 @@ async function renderInventoryPage() {
           const qty = Number(product.stock_quantity || 0);
           return "<tr class='inventory-ledger-row " + type + "'><td>" + safeText(product.product_code || "—") +
             "</td><td><strong>" + safeText(product.product_name || "Unnamed product") + "</strong></td><td>" +
-            safeText(product.category || product.unit || "General") + "</td><td><strong>" + qty.toLocaleString("en-PH") +
-            " " + safeText(product.unit || "Unit") + "</strong></td><td><span class='inventory-status " + type + "'>" +
+            safeText(product.category || product.unit || "—") + "</td><td><strong>" + qty.toLocaleString("en-PH") +
+            " " + safeText(product.unit || "—") + "</strong></td><td><span class='inventory-status " + type + "'>" +
             statusLabel(type) + "</span></td></tr>";
         }).join("")
       : "<tr><td colspan='5'>No products match your search.</td></tr>";
@@ -1838,7 +1841,7 @@ async function renderInventoryPage() {
       });
       if (error) throw error;
       event.target.reset();
-      notify("Stock adjustment saved. New quantity: " + Number(data).toLocaleString("en-PH") + " " + (product.unit || "Unit"));
+      notify("Stock adjustment saved. New quantity: " + Number(data).toLocaleString("en-PH") + " " + (product.unit || "—"));
       await loadInventory();
       refreshAdminNotifications();
       if (!historyPanel.hidden) await loadMovementHistory();
@@ -2185,7 +2188,7 @@ async function renderReportsPage() {
             "</td><td>" + safeText(product.product_code || "—") +
             "</td><td><span class='" + (quantity === 0 ? "danger" : "warn") +
             "'>" + quantity + "</span></td><td>" +
-            safeText(product.unit || "Unit") + "</td><td>" +
+            safeText(product.unit || "—") + "</td><td>" +
             safeText(money(value)) + "</td></tr>";
         }).join("")
       : "<tr><td colspan='5'>No products need restocking.</td></tr>";
@@ -3328,7 +3331,7 @@ function renderCustomerRows() {
 
 row.innerHTML = `
   <td class="ref">
-    ${safeText(customer.full_name || "Customer")}
+    ${safeText(customer.full_name || "—")}
   </td>
 
   <td>
@@ -3382,7 +3385,7 @@ function renderCustomerDetails() {
 
   container.innerHTML = `
     <h2 style="font:700 18px Outfit;color:#1b4332;margin:0 0 6px">
-      ${safeText(customer.full_name || "Customer")}
+      ${safeText(customer.full_name || "—")}
     </h2>
 
     <p style="color:#85877e;margin:0 0 15px;font-size:12px">
@@ -3408,7 +3411,7 @@ function renderCustomerDetails() {
 
     <p style="font-size:11px;margin:6px 0">
       <b>Phone:</b>
-      ${safeText(customer.phone || "Not provided")}
+      ${safeText(customer.phone || "—")}
     </p>
 
     <hr style="border:0;border-top:1px solid #eee;margin:18px 0">
@@ -4525,8 +4528,8 @@ function organizationCustomerDisplayName(customer) {
   if (!customer) return "Customer";
 
   return customer.customer_type === "business"
-    ? (customer.business_name || customer.full_name || "Customer")
-    : (customer.full_name || customer.business_name || "Customer");
+    ? (customer.business_name || customer.full_name || "—")
+    : (customer.full_name || customer.business_name || "—");
 }
 
 async function fetchAllOrganizationRows(tableName, columns) {
@@ -4745,11 +4748,11 @@ function renderOrganizationCustomerDetails() {
   container.innerHTML = `
     <div class="organization-customer-detail-grid">
       <div><small>Customer Name</small><b>${safeText(organizationCustomerDisplayName(customer))}</b></div>
-      <div><small>Account Type</small><b>${customer.is_registered_account ? "Registered Account" : safeText(customer.customer_type || "Individual")}</b></div>
-      <div><small>Email</small><b>${safeText(customer.email || "Not available")}</b></div>
-      <div><small>Contact Number</small><b>${safeText(customer.phone || "Not provided")}</b></div>
-      <div class="wide"><small>Address</small><b>${safeText(customer.address || "Not provided")}</b></div>
-      <div><small>Status</small><b>${safeText(customer.status || "Active")}</b></div>
+      <div><small>Account Type</small><b>${customer.is_registered_account ? "Registered Account" : safeText(customer.customer_type || "—")}</b></div>
+      <div><small>Email</small><b>${safeText(customer.email || "—")}</b></div>
+      <div><small>Contact Number</small><b>${safeText(customer.phone || "—")}</b></div>
+      <div class="wide"><small>Address</small><b>${safeText(customer.address || "—")}</b></div>
+      <div><small>Status</small><b>${safeText(customer.status || "—")}</b></div>
       <div><small>Paid Total</small><b>${money(getOrganizationCustomerPaidTotal(customer))}</b></div>
       <div class="wide"><small>Recent Organization A Orders</small><span>${customerOrderRows.length ? customerOrderRows.slice(0,5).map(order => safeText(order.order_number) + " · " + safeText(money(order.total_amount))).join("<br>") : "No orders yet"}</span></div>
     </div>
@@ -5466,7 +5469,7 @@ async function refreshAdminNotifications() {
         title: stockStatus === "out" ? "Out of Stock" : "Low Stock",
         detail: (product.product_code || "Product") + " — " +
           (product.product_name || "Unnamed product") + " · " +
-          dashboardStockQuantity(product) + " " + (product.unit || "units"),
+          dashboardStockQuantity(product) + " " + (product.unit || "—"),
         record: { id: product.id, label: product.product_name || product.product_code, searchValue: product.product_code || product.product_name }
       });
     });
