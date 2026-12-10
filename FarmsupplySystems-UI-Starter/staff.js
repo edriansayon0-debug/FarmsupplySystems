@@ -387,8 +387,8 @@ async function renderStaffInventory() {
       });
       tbody.innerHTML = filtered.map(function (product) {
         const stockStatus = staffStockStatus(product);
-        const label = stockStatus === "out" ? "Out of Stock" : stockStatus === "low" ? "Low Stock" : "In Stock";
-        return "<tr><td>" + staffEscape(product.product_code) + "</td><td>" + staffEscape(product.product_name) + "</td><td>" + staffEscape(product.category || "—") + "</td><td>" + Number(product.stock_quantity || 0).toLocaleString("en-PH") + " " + staffEscape(product.unit || "—") + "</td><td><span class='staff-status " + stockStatus + "'>" + label + "</span></td></tr>";
+        const label = stockStatus === "out" ? "Out of Stock" : stockStatus === "low" ? "Low Stock" : stockStatus === "unknown" ? "Unavailable" : "In Stock";
+        return "<tr><td>" + staffEscape(product.product_code) + "</td><td>" + staffEscape(product.product_name) + "</td><td>" + staffEscape(product.category || "—") + "</td><td>" + (product.stock_quantity === null || product.stock_quantity === undefined || product.stock_quantity === "" ? "—" : Number(product.stock_quantity).toLocaleString("en-PH")) + " " + staffEscape(product.unit || "—") + "</td><td><span class='staff-status " + stockStatus + "'>" + label + "</span></td></tr>";
       }).join("") || "<tr><td colspan='5'>No inventory products match your search and status filter.</td></tr>";
       resultLabel.textContent = "Showing " + filtered.length + " of " + staffProducts.length + " active products.";
     }
