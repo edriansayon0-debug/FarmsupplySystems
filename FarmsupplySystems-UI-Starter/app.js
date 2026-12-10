@@ -124,6 +124,35 @@ function safeText(value) {
 }
 
 
+
+async function fetchOrgADemoHistory() {
+ const {data,error}=await supabase.from("org_a_demo_history").select("event_date,record_type,reference_number,product_code_snapshot,product_name_snapshot,product_category_snapshot,supplier_name_snapshot,customer_label,sales_channel,movement_type,quantity,unit_price,total_amount,is_demo_record").eq("organization_id",ORG_ID).eq("is_demo_record",true).gte("event_date","2024-01-01").lte("event_date","2026-12-10").order("event_date",{ascending:true}).limit(2000);
+ if(error)throw error; return Array.isArray(data)?data:[];
+}
+function summarizeOrgADemoHistory(rows,year="all"){
+ const scoped=rows.filter(r=>year==="all"||String(r.event_date||"").slice(0,4)===String(year));
+ const sales=scoped.filter(r=>r.record_type==="sale"), purchases=scoped.filter(r=>r.record_type==="purchase"), inventory=scoped.filter(r=>r.record_type==="inventory");
+ const sum=list=>list.reduce((n,r)=>n+Number(r.total_amount||0),0), monthly=new Map(), categories=new Map(), suppliers=new Map();
+ sales.forEach(r=>{const k=String(r.event_date||"").slice(0,7);monthly.set(k,(monthly.get(k)||0)+Number(r.total_amount||0));const c=r.product_category_snapshot||"Uncategorized";categories.set(c,(categories.get(c)||0)+Number(r.total_amount||0));});
+ purchases.forEach(r=>{const s=r.supplier_name_snapshot||"Supplier not recorded";suppliers.set(s,(suppliers.get(s)||0)+Number(r.total_amount||0));});
+ return {scoped,sales,purchases,inventory,salesTotal:sum(sales),purchaseTotal:sum(purchases),monthly,categories,suppliers};
+}
+function renderOrgADemoDashboard(rows){
+ const host=document.getElementById("orgADemoDashboard");if(!host)return;const s=summarizeOrgADemoHistory(rows),months=Array.from(s.monthly.entries()).sort((a,b)=>a[0].localeCompare(b[0])).slice(-12),max=Math.max(1,...months.map(x=>x[1]));
+ host.innerHTML="<div class='panelhead'><div><h3>Three-Year Demo History</h3><p>January 2024 – December 10, 2026</p></div><span class='count'>SAMPLE DATA ONLY</span></div><p class='sales-scope-note' role='note'>SAMPLE DATA ONLY · NOT REAL BUSINESS TRANSACTIONS. These examples do not affect actual orders, payments, inventory stock, or purchasing records.</p><div class='stats dashboard-purchasing-stats'><article class='card stat'><div>Demo Sales</div><strong>"+safeText(money(s.salesTotal))+"</strong></article><article class='card stat'><div>Demo Purchases</div><strong>"+safeText(money(s.purchaseTotal))+"</strong></article><article class='card stat'><div>Demo Inventory Events</div><strong>"+s.inventory.length+"</strong></article><article class='card stat'><div>Demo Records</div><strong>"+s.scoped.length+"</strong></article></div><div class='reports-sales-chart'>"+months.map(([m,v])=>"<div class='reports-chart-column' title='"+safeText(m+": "+money(v))+"'><b>"+safeText(compactPeso(v))+"</b><i style='height:"+Math.max(v>0?4:0,v/max*90)+"px'></i><small>"+safeText(m.slice(5))+"</small></div>").join("")+"</div>";
+}
+function renderOrgADemoReports(rows,year="all"){
+ const host=document.getElementById("orgADemoReportContent");if(!host)return;const s=summarizeOrgADemoHistory(rows,year),months=Array.from(s.monthly.entries()).sort((a,b)=>a[0].localeCompare(b[0]));
+ const table=(items,label)=>items.length?items.map(([n,v])=>"<tr><td>"+safeText(n)+"</td><td>"+safeText(money(v))+"</td></tr>").join(""):"<tr><td colspan='2'>No "+label+" data.</td></tr>";
+ host.innerHTML="<p class='sales-scope-note' role='note'>SAMPLE DATA ONLY · NOT REAL BUSINESS TRANSACTIONS. "+safeText(year==="all"?"All years":year)+" demo history. No live records are included.</p><div class='grid reports-kpis' style='grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px'><article class='card stat'><div>Demo Sales</div><strong>"+safeText(money(s.salesTotal))+"</strong></article><article class='card stat'><div>Demo Purchases</div><strong>"+safeText(money(s.purchaseTotal))+"</strong></article><article class='card stat'><div>Inventory Events</div><strong>"+s.inventory.length+"</strong></article><article class='card stat'><div>Total Demo Records</div><strong>"+s.scoped.length+"</strong></article></div><h3>Monthly Demo Sales</h3><div class='tablewrap'><table><thead><tr><th>MONTH</th><th>SALES RECORDS</th><th>DEMO SALES</th></tr></thead><tbody>"+(months.map(([m,v])=>"<tr><td>"+safeText(m)+"</td><td>"+s.sales.filter(r=>String(r.event_date).slice(0,7)===m).length+"</td><td>"+safeText(money(v))+"</td></tr>").join("")||"<tr><td colspan='3'>No demo sales in this period.</td></tr>")+"</tbody></table></div><div class='grid' style='grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px'><div><h3>Demo Sales by Product Category</h3><div class='tablewrap'><table><thead><tr><th>CATEGORY</th><th>SALES</th></tr></thead><tbody>"+table(Array.from(s.categories.entries()).sort((a,b)=>b[1]-a[1]),"category")+"</tbody></table></div></div><div><h3>Demo Purchases by Supplier</h3><div class='tablewrap'><table><thead><tr><th>SUPPLIER</th><th>PURCHASES</th></tr></thead><tbody>"+table(Array.from(s.suppliers.entries()).sort((a,b)=>b[1]-a[1]),"supplier")+"</tbody></table></div></div></div>";
+}
+function exportOrgADemoHistory(rows,year="all"){
+ const s=summarizeOrgADemoHistory(rows,year),data=[["Date","Record Type","Reference","Product Code","Product","Category","Supplier","Sample Customer","Channel","Movement","Quantity","Unit Price","Total"]];
+ s.scoped.forEach(r=>data.push([r.event_date,r.record_type,r.reference_number,r.product_code_snapshot,r.product_name_snapshot,r.product_category_snapshot,r.supplier_name_snapshot,r.customer_label,r.sales_channel,r.movement_type,r.quantity,r.unit_price,r.total_amount]));
+ const csv="\uFEFF"+data.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),link=document.createElement("a");
+ link.href=url;link.download="org-a-demo-history-"+year+".csv";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function getAdminInitials(name){const parts=String(name||"Account").trim().split(/\s+/).filter(Boolean);return(parts.length>1?parts[0][0]+parts[1][0]:(parts[0]||"A").slice(0,2)).toUpperCase();}
 function validateAdminAvatarUrl(value){const raw=String(value??"").trim();if(!raw)return null;if(raw.length>2048)throw new Error("Avatar URL must be 2,048 characters or fewer.");let u;try{u=new URL(raw);}catch{throw new Error("Enter a valid HTTPS avatar URL.");}if(u.protocol!=="https:"||!u.hostname||u.username||u.password)throw new Error("Avatar URL must use HTTPS and cannot contain login credentials.");return u.href;}
 function validateAdminProfileFields(n,p,a){const full_name=String(n??"").trim(),phone=String(p??"").trim();if(full_name.length<2||full_name.length>80||/[\u0000-\u001f\u007f]/.test(full_name))throw new Error("Name must be 2–80 characters and cannot contain control characters.");if(phone&&(phone.length>20||!/^\+?[0-9\s().-]+$/.test(phone)||(phone.match(/\d/g)||[]).length<7||(phone.match(/\d/g)||[]).length>15))throw new Error("Enter a valid phone number (7–15 digits).");return{full_name,phone:phone||null,avatar_url:validateAdminAvatarUrl(a)};}
@@ -1949,7 +1978,7 @@ document.getElementById("menu").onclick = () => {
 async function renderReportsPage() {
   content.innerHTML =
     "<div class='reports-heading'><div><span class='reports-kicker'>BUSINESS INTELLIGENCE</span><h2>Business Intelligence &amp; Product Sales</h2><p>Live performance overview for Farm Supplies &amp; Equipment</p><p class='sales-scope-note' role='note'>Sales figures combine paid online orders and completed POS sales.</p></div><button class='reports-export' id='reportExport'>Export Report ↓</button></div>" +
-    "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Insights</button><button class='reports-tab' data-report-tab='purchasing'>Purchasing Reports</button><button class='reports-tab' data-report-tab='audit'>Audit Trail</button></nav>" +
+    "<nav class='reports-tabs'><button class='reports-tab active' data-report-tab='sales'>Sales Reports</button><button class='reports-tab' data-report-tab='inventory'>Inventory Reports</button><button class='reports-tab' data-report-tab='products'>Product Performance</button><button class='reports-tab' data-report-tab='customers'>Customer Insights</button><button class='reports-tab' data-report-tab='purchasing'>Purchasing Reports</button><button class='reports-tab' data-report-tab='audit'>Audit Trail</button><button class='reports-tab' data-report-tab='demo-history'>Demo Historical Reports</button></nav>" +
     "<section class='grid reports-kpis' style='grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px'>" +
       "<article class='card stat'><div>Paid Sales <span class='ico green'>₱</span></div><strong id='reportPaidSales'>Loading...</strong><small>Paid, non-cancelled orders</small></article>" +
       "<article class='card stat'><div>Orders <span class='ico blue'>▤</span></div><strong id='reportOrderCount'>—</strong><small>Orders in selected period</small></article>" +
@@ -1989,6 +2018,7 @@ async function renderReportsPage() {
       "<div class='audit-trail-summary'><span id='auditResultCount'>Loading activity...</span><span>Latest 500 recorded events</span></div>" +
       "<div class='tablewrap'><table class='audit-trail-table'><thead><tr><th>DATE &amp; TIME</th><th>USER</th><th>ACTION</th><th>MODULE</th><th>RECORD</th><th>CHANGE DETAILS</th></tr></thead><tbody id='auditTrailRows'><tr><td colspan='6'>Loading audit history...</td></tr></tbody></table></div>" +
     "</section>" +
+    "<section class='card panel reports-panel' data-report-panel='demo-history' hidden><div class='panelhead'><div><h3>Three-Year Demo Historical Reports</h3><p>Separate sample history · January 2024 – December 10, 2026</p></div><div><select id='demoHistoryYear'><option value='all'>All years</option><option value='2024'>2024</option><option value='2025'>2025</option><option value='2026'>2026</option></select> <button class='reports-export' id='demoHistoryExport' type='button'>Export Demo CSV ↓</button></div></div><div id='orgADemoReportContent'><p>Loading demo history...</p></div></section>" +
     "<button class='soft' id='reportRefresh' style='margin-top:14px'>↻ Refresh Reports</button>";
 
   const period = document.getElementById("reportPeriod");
@@ -2337,6 +2367,20 @@ async function renderReportsPage() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     drawMonthlyRows();
+    let demoHistoryRows = [];
+    try {
+      demoHistoryRows = await fetchOrgADemoHistory();
+      const demoYear = document.getElementById("demoHistoryYear");
+      const demoExport = document.getElementById("demoHistoryExport");
+      const renderDemo = () => renderOrgADemoReports(demoHistoryRows, demoYear?.value || "all");
+      if (demoYear) demoYear.onchange = renderDemo;
+      if (demoExport) demoExport.onclick = () => exportOrgADemoHistory(demoHistoryRows, demoYear?.value || "all");
+      renderDemo();
+    } catch (demoHistoryError) {
+      console.warn("Demo historical report data could not be loaded:", demoHistoryError);
+      const demoContent = document.getElementById("orgADemoReportContent");
+      if (demoContent) demoContent.innerHTML = "<p>Demo history is unavailable. Actual reports and exports remain unaffected.</p>";
+    }
     if (purchasingSnapshot) renderPurchasingReport(purchasingSnapshot, Number(period.value || 6));
     period.onchange = () => {
       drawMonthlyRows();
@@ -2605,6 +2649,14 @@ async function loadDashboardData(requestId) {
     console.warn('Dashboard purchasing overview could not be loaded:', purchasingError);
     const rows = document.getElementById('dashboardRecentPurchaseOrders');
     if (rows) rows.innerHTML = "<tr><td colspan='5'>Purchasing overview could not be loaded. Refresh to try again.</td></tr>";
+  try {
+    const demoHistoryRows = await fetchOrgADemoHistory();
+    if (isDashboardRequestCurrent(requestId)) renderOrgADemoDashboard(demoHistoryRows);
+  } catch (demoHistoryError) {
+    console.warn("Demo historical dashboard data could not be loaded:", demoHistoryError);
+    const demoHost = document.getElementById("orgADemoDashboard");
+    if (demoHost) demoHost.innerHTML = "<p>Demo history is unavailable. Actual Dashboard data remains unaffected.</p>";
+  }
   }
   return true;
 }
