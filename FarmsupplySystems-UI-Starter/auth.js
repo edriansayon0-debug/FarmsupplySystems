@@ -841,8 +841,9 @@ function openCustomerProductQuickView(product) {
   modal.querySelector(".shop-quick-view-info h2").textContent = product.product_name;
   modal.querySelector(".shop-quick-view-description").textContent = product.description || "—";
   modal.querySelector(".shop-quick-view-price").textContent = formatMoney(product.price);
-  const stock = Math.max(0, Number(product.stock_quantity) || 0);
-  modal.querySelector(".shop-quick-view-stock").textContent = "Available stock: " + stock + " " + (product.unit || "—");
+  const hasStock = product.stock_quantity !== null && product.stock_quantity !== undefined && product.stock_quantity !== "" && Number.isFinite(Number(product.stock_quantity));
+  const stock = hasStock ? Math.max(0, Number(product.stock_quantity)) : null;
+  modal.querySelector(".shop-quick-view-stock").textContent = hasStock ? "Available stock: " + stock + " " + (product.unit || "—") : "Available stock: —";
   const quantityOutput = modal.querySelector(".shop-quick-view-qty");
   const minus = modal.querySelector(".shop-quick-view-minus");
   const plus = modal.querySelector(".shop-quick-view-plus");
@@ -1479,7 +1480,7 @@ function openCustomerProductComparison() {
   const rows = [
     ["Category", product => product.category || "—"],
     ["Price", product => formatMoney(product.price)],
-    ["Available stock", product => (Math.max(0, Number(product.stock_quantity) || 0)) + " " + (product.unit || "—")],
+    ["Available stock", product => product.stock_quantity === null || product.stock_quantity === undefined || product.stock_quantity === "" ? "—" : Math.max(0, Number(product.stock_quantity)) + " " + (product.unit || "—")],
     ["Description", product => product.description || "—"]
   ];
   rows.forEach(([label, valueFor]) => {
