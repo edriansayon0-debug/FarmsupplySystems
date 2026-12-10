@@ -707,7 +707,7 @@ async function loadCustomerProducts() {
 
     const category = document.createElement("span");
     category.className = "shop-product-category";
-    category.textContent = product.category || "Farm supply";
+    category.textContent = product.category || "—";
 
     const name = document.createElement("h3");
     name.className = "shop-product-name";
@@ -716,7 +716,7 @@ async function loadCustomerProducts() {
     const description = document.createElement("p");
     description.className = "shop-product-description";
     description.textContent =
-      product.description || "No description available.";
+      product.description || "—";
 
     const price = document.createElement("strong");
     price.className = "shop-product-price";
@@ -725,20 +725,19 @@ async function loadCustomerProducts() {
     const stock = document.createElement("p");
     stock.className = "shop-product-stock";
     stock.textContent =
-      "Available stock: " +
-      product.stock_quantity +
-      " " +
-      (product.unit || "piece");
+      product.stock_quantity === null || product.stock_quantity === undefined || product.stock_quantity === ""
+        ? "Available stock: —"
+        : "Available stock: " + product.stock_quantity + " " + (product.unit || "—");
 
     const addButton = document.createElement("button");
     addButton.type = "button";
     addButton.textContent =
-      Number(product.stock_quantity) > 0
-        ? "Add to Cart"
-        : "Out of Stock";
+      product.stock_quantity === null || product.stock_quantity === undefined || product.stock_quantity === ""
+        ? "Stock Unavailable"
+        : Number(product.stock_quantity) > 0 ? "Add to Cart" : "Out of Stock";
 
     addButton.className = "shop-add-button";
-    addButton.disabled = Number(product.stock_quantity) <= 0;
+    addButton.disabled = product.stock_quantity === null || product.stock_quantity === undefined || product.stock_quantity === "" || Number(product.stock_quantity) <= 0;
     addButton.addEventListener("click", () => addToCart(product.id));
 
     const quickViewButton = document.createElement("button");
@@ -838,12 +837,12 @@ function openCustomerProductQuickView(product) {
     media.textContent = "Farm supply";
   }
 
-  modal.querySelector(".shop-quick-view-category").textContent = product.category || "Farm supply";
+  modal.querySelector(".shop-quick-view-category").textContent = product.category || "—";
   modal.querySelector(".shop-quick-view-info h2").textContent = product.product_name;
-  modal.querySelector(".shop-quick-view-description").textContent = product.description || "No description available.";
+  modal.querySelector(".shop-quick-view-description").textContent = product.description || "—";
   modal.querySelector(".shop-quick-view-price").textContent = formatMoney(product.price);
   const stock = Math.max(0, Number(product.stock_quantity) || 0);
-  modal.querySelector(".shop-quick-view-stock").textContent = "Available stock: " + stock + " " + (product.unit || "piece");
+  modal.querySelector(".shop-quick-view-stock").textContent = "Available stock: " + stock + " " + (product.unit || "—");
   const quantityOutput = modal.querySelector(".shop-quick-view-qty");
   const minus = modal.querySelector(".shop-quick-view-minus");
   const plus = modal.querySelector(".shop-quick-view-plus");
@@ -1478,10 +1477,10 @@ function openCustomerProductComparison() {
 
   const tbody = document.createElement("tbody");
   const rows = [
-    ["Category", product => product.category || "Farm supply"],
+    ["Category", product => product.category || "—"],
     ["Price", product => formatMoney(product.price)],
-    ["Available stock", product => (Math.max(0, Number(product.stock_quantity) || 0)) + " " + (product.unit || "piece")],
-    ["Description", product => product.description || "No description available."]
+    ["Available stock", product => (Math.max(0, Number(product.stock_quantity) || 0)) + " " + (product.unit || "—")],
+    ["Description", product => product.description || "—"]
   ];
   rows.forEach(([label, valueFor]) => {
     const row = document.createElement("tr");
@@ -2029,7 +2028,8 @@ function createOrderHistoryElements() {
 // ==========================================
 
 function formatMoney(amount) {
-  return "₱" + Number(amount || 0).toLocaleString("en-PH", {
+  if (amount === null || amount === undefined || amount === "" || !Number.isFinite(Number(amount))) return "—";
+  return "₱" + Number(amount).toLocaleString("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
