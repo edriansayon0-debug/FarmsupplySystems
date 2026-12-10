@@ -2649,6 +2649,7 @@ async function loadDashboardData(requestId) {
     console.warn('Dashboard purchasing overview could not be loaded:', purchasingError);
     const rows = document.getElementById('dashboardRecentPurchaseOrders');
     if (rows) rows.innerHTML = "<tr><td colspan='5'>Purchasing overview could not be loaded. Refresh to try again.</td></tr>";
+  }
   try {
     const demoHistoryRows = await fetchOrgADemoHistory();
     if (isDashboardRequestCurrent(requestId)) renderOrgADemoDashboard(demoHistoryRows);
@@ -2656,7 +2657,6 @@ async function loadDashboardData(requestId) {
     console.warn("Demo historical dashboard data could not be loaded:", demoHistoryError);
     const demoHost = document.getElementById("orgADemoDashboard");
     if (demoHost) demoHost.innerHTML = "<p>Demo history is unavailable. Actual Dashboard data remains unaffected.</p>";
-  }
   }
   return true;
 }
