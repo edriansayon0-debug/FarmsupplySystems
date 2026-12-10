@@ -127,7 +127,7 @@ function safeText(value) {
 
 
 async function fetchOrgADemoHistory() {
- const {data,error}=await supabase.from("org_a_demo_history").select("event_date,record_type,reference_number,product_code_snapshot,product_name_snapshot,product_category_snapshot,supplier_name_snapshot,customer_label,sales_channel,movement_type,quantity,unit_price,total_amount,is_demo_record").eq("organization_id",ORG_ID).eq("is_demo_record",true).gte("event_date","2024-01-01").lte("event_date","2026-12-10").order("event_date",{ascending:true}).limit(2000);
+ const {data,error}=await supabase.from("org_a_demo_history").select("event_date,record_type,reference_number,product_code_snapshot,product_name_snapshot,product_category_snapshot,supplier_name_snapshot,customer_label,sales_channel,movement_type,quantity,unit_price,total_amount,is_demo_record").eq("organization_id",ORG_ID).eq("is_demo_record",true).order("event_date",{ascending:true}).range(0,9999);
  if(error)throw error; return Array.isArray(data)?data:[];
 }
 function summarizeOrgADemoHistory(rows,year="all"){
@@ -138,9 +138,25 @@ function summarizeOrgADemoHistory(rows,year="all"){
  purchases.forEach(r=>{const s=r.supplier_name_snapshot||"—";suppliers.set(s,(suppliers.get(s)||0)+Number(r.total_amount||0));});
  return {scoped,sales,purchases,inventory,salesTotal:sum(sales),purchaseTotal:sum(purchases),monthly,categories,suppliers};
 }
-function renderOrgADemoDashboard(rows){
- const host=document.getElementById("orgADemoDashboard");if(!host)return;const s=summarizeOrgADemoHistory(rows),months=Array.from(s.monthly.entries()).sort((a,b)=>a[0].localeCompare(b[0])).slice(-12),max=Math.max(1,...months.map(x=>x[1]));
- host.innerHTML="<div class='panelhead'><div><h3>Three-Year Demo History</h3><p>January 2024 – December 10, 2026</p></div><span class='count'>SAMPLE DATA ONLY</span></div><p class='sales-scope-note' role='note'>SAMPLE DATA ONLY · NOT REAL BUSINESS TRANSACTIONS. These examples do not affect actual orders, payments, inventory stock, or purchasing records.</p><div class='stats dashboard-purchasing-stats'><article class='card stat'><div>Demo Sales</div><strong>"+safeText(money(s.salesTotal))+"</strong></article><article class='card stat'><div>Demo Purchases</div><strong>"+safeText(money(s.purchaseTotal))+"</strong></article><article class='card stat'><div>Demo Inventory Events</div><strong>"+s.inventory.length+"</strong></article><article class='card stat'><div>Demo Records</div><strong>"+s.scoped.length+"</strong></article></div><div class='reports-sales-chart'>"+months.map(([m,v])=>"<div class='reports-chart-column' title='"+safeText(m+": "+money(v))+"'><b>"+safeText(compactPeso(v))+"</b><i style='height:"+Math.max(v>0?4:0,v/max*90)+"px'></i><small>"+safeText(m.slice(5))+"</small></div>").join("")+"</div>";
+function renderOrgADemoDashboard(rows, level="year", period="all"){
+ const host=document.getElementById("orgADemoDashboard");if(!host)return;
+ const state=host.__demoHistoryState||{level:"year",period:"all"};
+ if(arguments.length>1){state.level=level;state.period=period;}
+ host.__demoHistoryState=state;
+ const datePart=r=>String(r.event_date||"").slice(0,10);
+ const scoped=rows.filter(r=>state.level==="year"?true:state.level==="month"?datePart(r).slice(0,4)===state.period:datePart(r).slice(0,7)===state.period);
+ const sales=scoped.filter(r=>r.record_type==="sale"),purchases=scoped.filter(r=>r.record_type==="purchase"),inventory=scoped.filter(r=>r.record_type==="inventory");
+ const salesTotal=sales.reduce((n,r)=>n+Number(r.total_amount||0),0),purchaseTotal=purchases.reduce((n,r)=>n+Number(r.total_amount||0),0);
+ const groups=new Map();
+ sales.forEach(r=>{const d=datePart(r);const key=state.level==="year"?d.slice(0,4):state.level==="month"?d.slice(0,7):d;groups.set(key,(groups.get(key)||0)+Number(r.total_amount||0));});
+ const entries=Array.from(groups.entries()).sort((a,b)=>a[0].localeCompare(b[0]));
+ const max=Math.max(1,...entries.map(x=>x[1]));
+ const label=key=>state.level==="year"?key:state.level==="month"?new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,1).toLocaleDateString("en-PH",{month:"short"}):new Date(key+"T00:00:00").toLocaleDateString("en-PH",{day:"2-digit",month:"short"});
+ const heading=state.level==="year"?"Sales by Year":state.level==="month"?"Sales by Month · "+state.period:"Sales by Day · "+new Date(state.period+"-01T00:00:00").toLocaleDateString("en-PH",{month:"long",year:"numeric"});
+ const crumb=state.level==="year"?"All years":state.level==="month"?state.period.slice(0,4):state.period.slice(0,4)+" / "+label(state.period);
+ const bars=entries.map(([key,value])=>{const canDrill=state.level!=="day";return "<button type='button' class='reports-chart-column demo-history-bar' "+(canDrill?"data-demo-drill='"+safeText(key)+"'":"disabled aria-disabled='true'")+" title='"+safeText(key+": "+money(value))+"' aria-label='"+safeText("Open "+key+", sales "+money(value))+"' style='appearance:none;border:0;background:transparent;font:inherit;cursor:"+(canDrill?"pointer":"default")+";min-width:0'><b>"+safeText(compactPeso(value))+"</b><i style='height:"+Math.max(value>0?4:0,value/max*90)+"px'></i><small>"+safeText(label(key))+"</small></button>";}).join("");
+ host.innerHTML="<div class='panelhead'><div><h3>Three-Year Demo History</h3><p>Supabase sample records · "+safeText(crumb)+"</p></div><span class='count'>SAMPLE DATA ONLY</span></div><p class='sales-scope-note' role='note'>SAMPLE DATA ONLY · NOT REAL BUSINESS TRANSACTIONS. These examples do not affect actual orders, payments, inventory stock, or purchasing records.</p><div class='stats dashboard-purchasing-stats'><article class='card stat'><div>Demo Sales</div><strong>"+safeText(money(salesTotal))+"</strong></article><article class='card stat'><div>Demo Purchases</div><strong>"+safeText(money(purchaseTotal))+"</strong></article><article class='card stat'><div>Demo Inventory Events</div><strong>"+inventory.length+"</strong></article><article class='card stat'><div>Demo Records</div><strong>"+scoped.length+"</strong></article></div><div class='panelhead' style='margin-top:14px'><div><h3>"+safeText(heading)+"</h3><p>Click a bar to drill down; use Roll up to return.</p></div><div style='display:flex;gap:8px;align-items:center'><button type='button' class='outline' data-demo-rollup "+(state.level==="year"?"disabled":"")+">← Roll up</button><button type='button' class='outline' data-demo-reset>All years</button></div></div><div class='reports-sales-chart'>"+(bars||"<p class='category-sales-empty'>No demo sales records for this period.</p>")+"</div>";
+ host.onclick=event=>{const drill=event.target.closest("[data-demo-drill]");if(drill){const key=drill.getAttribute("data-demo-drill");if(state.level==="year")renderOrgADemoDashboard(rows,"month",key);else if(state.level==="month")renderOrgADemoDashboard(rows,"day",key);return;}if(event.target.closest("[data-demo-rollup]")){if(state.level==="day")renderOrgADemoDashboard(rows,"month",state.period.slice(0,4));else if(state.level==="month")renderOrgADemoDashboard(rows,"year","all");return;}if(event.target.closest("[data-demo-reset]"))renderOrgADemoDashboard(rows,"year","all");};
 }
 function renderOrgADemoReports(rows,year="all"){
  const host=document.getElementById("orgADemoReportContent");if(!host)return;const s=summarizeOrgADemoHistory(rows,year),months=Array.from(s.monthly.entries()).sort((a,b)=>a[0].localeCompare(b[0]));
