@@ -134,8 +134,8 @@ function summarizeOrgADemoHistory(rows,year="all"){
  const scoped=rows.filter(r=>year==="all"||String(r.event_date||"").slice(0,4)===String(year));
  const sales=scoped.filter(r=>r.record_type==="sale"), purchases=scoped.filter(r=>r.record_type==="purchase"), inventory=scoped.filter(r=>r.record_type==="inventory");
  const sum=list=>list.reduce((n,r)=>n+Number(r.total_amount||0),0), monthly=new Map(), categories=new Map(), suppliers=new Map();
- sales.forEach(r=>{const k=String(r.event_date||"").slice(0,7);monthly.set(k,(monthly.get(k)||0)+Number(r.total_amount||0));const c=r.product_category_snapshot||"Uncategorized";categories.set(c,(categories.get(c)||0)+Number(r.total_amount||0));});
- purchases.forEach(r=>{const s=r.supplier_name_snapshot||"Supplier not recorded";suppliers.set(s,(suppliers.get(s)||0)+Number(r.total_amount||0));});
+ sales.forEach(r=>{const k=String(r.event_date||"").slice(0,7);monthly.set(k,(monthly.get(k)||0)+Number(r.total_amount||0));const c=r.product_category_snapshot||"—";categories.set(c,(categories.get(c)||0)+Number(r.total_amount||0));});
+ purchases.forEach(r=>{const s=r.supplier_name_snapshot||"—";suppliers.set(s,(suppliers.get(s)||0)+Number(r.total_amount||0));});
  return {scoped,sales,purchases,inventory,salesTotal:sum(sales),purchaseTotal:sum(purchases),monthly,categories,suppliers};
 }
 function renderOrgADemoDashboard(rows){
@@ -1012,7 +1012,7 @@ async function renderSuppliersPage() {
     modal.hidden=false;modal.querySelector("#supplierModalTitle").textContent=record.supplier_name;
     const fields=[["Supplier No.",record.supplier_code],["Record Type",record.record_type],["Contact Person",record.contact_person],["Email",record.email],["Phone",record.phone],["Address",record.address],["Legal Registration Number",record.registration_number],["Payment Terms",record.payment_terms],["Status",record.status==="active"?"Active":"Inactive"],["Notes",record.notes]];
     const grid=modal.querySelector("#supplierDetailGrid");
-    fields.forEach(([label,value])=>{const item=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"Not provided";item.append(dt,dd);grid.appendChild(item);});
+    fields.forEach(([label,value])=>{const item=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"—";item.append(dt,dd);grid.appendChild(item);});
     modal.querySelector(".supplier-modal-close").addEventListener("click",closeSupplierModal);
     modal.querySelector("[data-modal-close]").addEventListener("click",closeSupplierModal);
     modal.querySelector("#supplierViewEdit").addEventListener("click",()=>showSupplierForm(record));
@@ -1073,7 +1073,7 @@ async function renderSuppliersPage() {
     if(!filtered.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="No supplier records match your search.";tr.appendChild(td);tbody.appendChild(tr);return;}
     filtered.forEach(row=>{
       const tr=document.createElement("tr");
-      [["Supplier No.",row.supplier_code||"—","suppliers-code-cell"],["Supplier Name",row.supplier_name,"suppliers-name-cell"],["Contact Person",row.contact_person||"Not provided",""],["Email",row.email||"Not provided",""],["Phone",row.phone||"Not provided",""]].forEach(([label,value,className])=>{const td=document.createElement("td");td.dataset.label=label;td.textContent=value;if(className)td.className=className;tr.appendChild(td);});
+      [["Supplier No.",row.supplier_code||"—","suppliers-code-cell"],["Supplier Name",row.supplier_name,"suppliers-name-cell"],["Contact Person",row.contact_person||"—",""],["Email",row.email||"—",""],["Phone",row.phone||"—",""]].forEach(([label,value,className])=>{const td=document.createElement("td");td.dataset.label=label;td.textContent=value;if(className)td.className=className;tr.appendChild(td);});
       const statusCell=document.createElement("td"),status=document.createElement("span");statusCell.dataset.label="Status";status.className="suppliers-status "+(row.status==="active"?"is-active":"is-inactive");status.textContent=row.status==="active"?"Active":"Inactive";statusCell.appendChild(status);tr.appendChild(statusCell);
       const typeCell=document.createElement("td"),type=document.createElement("span");typeCell.dataset.label="Record Type";type.className="suppliers-record-type";type.textContent=row.record_type||"General Agricultural Supplier";typeCell.appendChild(type);tr.appendChild(typeCell);
       const actions=document.createElement("td");actions.dataset.label="Actions";actions.className="supplier-actions-cell";
