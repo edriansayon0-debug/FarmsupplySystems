@@ -3,7 +3,8 @@ const TEST_PROJECT_URL = "https://oikteknabksrnzlqvcsj.supabase.co";
 const PRODUCTION_PROJECT_URL = "https://honvalvhndzulxsdhrmq.supabase.co";
 const TEST_PREVIEW_BRANCHES = new Set([
   "feature/simple-pos",
-  "review/customer-admin-ux-fixes"
+  "review/customer-admin-ux-fixes",
+  "feature/guest-product-browsing"
 ]);
 
 function isPublishableKey(value) {
