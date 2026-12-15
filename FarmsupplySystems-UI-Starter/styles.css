@@ -3653,3 +3653,25 @@ body[data-auth-loading="true"]::before {
 .shop-brand-emblem{width:44px;height:44px;}
 @media(max-width:720px){.admin-brand-emblem{width:38px;height:38px;}.org-brand-emblem{width:48px;height:48px;}}
 @media(max-width:680px){.shop-brand-emblem{width:36px;height:36px;}}
+
+
+/* Guest shopping access */
+#customerGuestSignIn,
+#guestContinueBrowsing,
+#customerScreen [hidden] {
+  display: none !important;
+}
+#customerScreen[data-guest="true"] .shop-account-nav,
+#customerScreen[data-guest="true"] .shop-account-nav-label,
+#customerScreen[data-guest="true"] .shop-account,
+#customerScreen[data-guest="true"] .shop-greeting,
+#customerScreen[data-guest="true"] #customerTopbarAvatar,
+#customerScreen[data-guest="true"] #customerAccountButton {
+  display: none !important;
+}
+#customerScreen[data-guest="true"] #customerGuestSignIn:not([hidden]) {
+  display: inline-flex !important;
+}
+#guestContinueBrowsing:not([hidden]) {
+  display: block !important;
+}
