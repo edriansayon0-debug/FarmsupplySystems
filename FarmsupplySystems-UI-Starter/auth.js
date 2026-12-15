@@ -2630,31 +2630,17 @@ await loadCustomerOrderHistory();
 // ==========================================
 
 async function checkSession() {
-  // Password recovery must remain on its dedicated screen.
+  // The public storefront is always the first page, even when this browser
+  // has a saved administrator, staff, or customer session. Signing in is an
+  // intentional action from the storefront's Log in / Sign up control.
   if (passwordRecoveryPending) {
     document.body.dataset.authLoading = "false";
     showPasswordRecovery();
     return;
   }
 
-  // Guest browsing is the default. Render the catalogue immediately instead
-  // of making visitors wait for Supabase's persisted-session lookup.
   showGuestShop();
   document.body.dataset.authLoading = "false";
-
-  // Restore a returning customer's session in the background. If this lookup
-  // is slow, the public catalogue remains usable while it completes.
-  try {
-    const { data, error } = await supabase.auth.getSession();
-    if (error) throw error;
-
-    if (data.session) {
-      await loadUserAndOpenScreen(data.session.user);
-    }
-  } catch (error) {
-    console.error("Background session restoration failed:", error);
-    // Stay in guest mode; product browsing does not require an account.
-  }
 }
 
 // ==========================================
