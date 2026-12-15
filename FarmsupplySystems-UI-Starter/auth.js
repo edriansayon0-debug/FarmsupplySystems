@@ -689,21 +689,61 @@ function updateCustomerFavoriteButton(button, productId) {
 }
 
 async function loadCustomerProducts() {
-  customerProducts.textContent = "Loading products...";
+  customerProducts.replaceChildren();
+  const loading = document.createElement("p");
+  loading.className = "shop-loading";
+  loading.textContent = "Loading products...";
+  customerProducts.appendChild(loading);
 
-  const { data: products, error } = await supabase
-    .from("products")
-    .select(
-      "id, product_code, product_name, description, category, price, stock_quantity, unit, image_url"
-    )
-    .eq("organization_id", ORGANIZATION_ID)
-    .eq("is_active", true)
-    .order("product_name");
+  let result;
+  let timeoutId;
+  try {
+    result = await Promise.race([
+      supabase
+        .from("products")
+        .select(
+          "id, product_code, product_name, description, category, price, stock_quantity, unit, image_url"
+        )
+        .eq("organization_id", ORGANIZATION_ID)
+        .eq("is_active", true)
+        .order("product_name"),
+      new Promise((_, reject) => {
+        timeoutId = window.setTimeout(
+          () => reject(new Error("Product catalogue request timed out after 15 seconds.")),
+          15000
+        );
+      })
+    ]);
+  } catch (error) {
+    console.error("Product catalogue request failed:", error);
+    customerProducts.replaceChildren();
+    const message = document.createElement("p");
+    message.className = "shop-loading";
+    message.textContent = "We couldn't load the product catalogue. Please check your connection and try again.";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "shop-add-button";
+    retry.textContent = "Try again";
+    retry.addEventListener("click", loadCustomerProducts);
+    customerProducts.append(message, retry);
+    return;
+  } finally {
+    if (timeoutId) window.clearTimeout(timeoutId);
+  }
 
+  const { data: products, error } = result;
   if (error) {
-    customerProducts.textContent =
-      "Unable to load products. Please try again later.";
     console.error("Product loading error:", error);
+    customerProducts.replaceChildren();
+    const message = document.createElement("p");
+    message.className = "shop-loading";
+    message.textContent = "The product catalogue is not available right now. Please try again.";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "shop-add-button";
+    retry.textContent = "Try again";
+    retry.addEventListener("click", loadCustomerProducts);
+    customerProducts.append(message, retry);
     return;
   }
 
