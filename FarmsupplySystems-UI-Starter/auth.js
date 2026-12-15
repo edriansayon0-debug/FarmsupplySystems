@@ -275,6 +275,8 @@ function showCustomer(profile) {
   document.querySelectorAll(".shop-account-nav, .shop-account-nav-label, .shop-account").forEach(element => {
     element.hidden = false;
   });
+  const favoritesNav = document.querySelector('[data-customer-view="favorites"]');
+  if (favoritesNav) favoritesNav.hidden = false;
   const guestSignIn = document.getElementById("customerGuestSignIn");
   if (guestSignIn) guestSignIn.hidden = true;
   document.querySelectorAll(".shop-greeting, #customerTopbarAvatar, #customerAccountButton").forEach(element => {
@@ -318,6 +320,9 @@ function showGuestShop() {
   document.querySelectorAll(".shop-account-nav, .shop-account-nav-label, .shop-account").forEach(element => {
     element.hidden = true;
   });
+  const favoritesNav = document.querySelector('[data-customer-view="favorites"]');
+  if (favoritesNav) favoritesNav.hidden = true;
+  showFavoritesOnly = false;
   document.querySelectorAll(".shop-greeting, #customerTopbarAvatar, #customerAccountButton").forEach(element => {
     element.hidden = true;
   });
@@ -1696,7 +1701,11 @@ function applyCustomerProductView() {
   }
 }
 function syncCustomerPortalView() {
-  const mode = customerScreen?.dataset.customerView || "shop";
+  let mode = customerScreen?.dataset.customerView || "shop";
+  if (!currentCustomer && mode !== "shop") {
+    mode = "shop";
+    if (customerScreen) customerScreen.dataset.customerView = "shop";
+  }
   const shopView = document.getElementById("customerShopView");
   const accountViews = document.getElementById("customerAccountViews");
   const orderHistory = document.getElementById("customerOrderHistory");
