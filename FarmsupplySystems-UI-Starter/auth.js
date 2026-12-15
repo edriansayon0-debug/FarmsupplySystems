@@ -2630,31 +2630,30 @@ await loadCustomerOrderHistory();
 // ==========================================
 
 async function checkSession() {
-  // Keep every workspace hidden behind a neutral loading screen until Supabase
-  // has restored the saved session. Do not flash the login screen for signed-in users.
-  document.body.dataset.authLoading = "true";
+  // Password recovery must remain on its dedicated screen.
+  if (passwordRecoveryPending) {
+    document.body.dataset.authLoading = "false";
+    showPasswordRecovery();
+    return;
+  }
 
+  // Guest browsing is the default. Render the catalogue immediately instead
+  // of making visitors wait for Supabase's persisted-session lookup.
+  showGuestShop();
+  document.body.dataset.authLoading = "false";
+
+  // Restore a returning customer's session in the background. If this lookup
+  // is slow, the public catalogue remains usable while it completes.
   try {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
 
-    // A recovery redirect must never be routed through the normal customer/admin
-    // session flow. The URL marker is set when the reset email is requested.
-    if (passwordRecoveryPending) {
-      showPasswordRecovery();
-      return;
-    }
-
     if (data.session) {
       await loadUserAndOpenScreen(data.session.user);
-    } else {
-      showGuestShop();
     }
   } catch (error) {
-    showGuestShop();
-    console.error("Session restoration failed:", error);
-  } finally {
-    document.body.dataset.authLoading = "false";
+    console.error("Background session restoration failed:", error);
+    // Stay in guest mode; product browsing does not require an account.
   }
 }
 
