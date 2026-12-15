@@ -93,7 +93,7 @@ let customerCart = new Map();
 function getCustomerCartStorageKey() {
   return currentCustomer?.id
     ? `stpb_customer_cart_${currentCustomer.id}`
-    : null;
+    : "stpb_guest_cart";
 }
 
 function saveCustomerCart() {
@@ -116,39 +116,43 @@ function restoreCustomerCart() {
   customerCart = new Map();
 
   const storageKey = getCustomerCartStorageKey();
-  if (!storageKey) return;
+  const guestStorageKey = "stpb_guest_cart";
+  const storageKeys = currentCustomer?.id ? [storageKey, guestStorageKey] : [guestStorageKey];
 
   try {
-    const savedItems = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    if (!Array.isArray(savedItems)) return;
+    const combinedItems = [];
+    storageKeys.forEach(key => {
+      const savedItems = JSON.parse(localStorage.getItem(key) || "[]");
+      if (Array.isArray(savedItems)) combinedItems.push(...savedItems);
+    });
 
-    savedItems.forEach((savedItem) => {
+    combinedItems.forEach(savedItem => {
       const product = availableProducts.find(
         item => String(item.id) === String(savedItem?.product_id)
       );
       const requestedQuantity = Number(savedItem?.quantity);
-
-      if (!product || !Number.isInteger(requestedQuantity) || requestedQuantity <= 0) {
-        return;
-      }
+      if (!product || !Number.isInteger(requestedQuantity) || requestedQuantity <= 0) return;
 
       const availableStock = Number(product.stock_quantity);
       if (!Number.isFinite(availableStock) || availableStock <= 0) return;
 
+      const existing = customerCart.get(product.id);
+      const combinedQuantity = (existing?.quantity || 0) + requestedQuantity;
       customerCart.set(product.id, {
         product,
-        quantity: Math.min(requestedQuantity, Math.floor(availableStock))
+        quantity: Math.min(combinedQuantity, Math.floor(availableStock))
       });
     });
 
     saveCustomerCart();
+    if (currentCustomer?.id) localStorage.removeItem(guestStorageKey);
   } catch (error) {
     console.warn("Saved customer cart could not be restored:", error);
-    try {
-      localStorage.removeItem(storageKey);
-    } catch (storageError) {
-      console.warn("Invalid saved customer cart could not be cleared:", storageError);
-    }
+    storageKeys.forEach(key => {
+      try { localStorage.removeItem(key); } catch (storageError) {
+        console.warn("Invalid saved cart could not be cleared:", storageError);
+      }
+    });
   }
 }
 let favoriteProductIds = new Set();
@@ -166,6 +170,7 @@ function setAdminAvatar(element,name,url){if(!element)return;const initials=getA
 function clearAdminAvatars(){setAdminAvatar(document.getElementById("sidebarAvatar"),"ST",null);setAdminAvatar(document.getElementById("headerAvatar"),"ST",null);}
 
 function showLogin() {
+  if (!currentCustomer) saveCustomerCart();
   if (loginForm) loginForm.hidden = false;
   if (passwordRecoveryForm) passwordRecoveryForm.hidden = true;
   clearAdminAvatars();
@@ -175,6 +180,8 @@ function showLogin() {
   app.style.display = "none";
   if (customerScreen) customerScreen.style.display = "none";
   if (staffScreen) staffScreen.style.display = "none";
+  const continueBrowsing = document.getElementById("guestContinueBrowsing");
+  if (continueBrowsing) continueBrowsing.hidden = false;
 }
 
 function showPasswordRecovery() {
@@ -264,6 +271,15 @@ function showCustomer(profile) {
   app.style.display = "none";
   customerScreen.style.display = "block";
 
+  customerScreen.dataset.guest = "false";
+  document.querySelectorAll(".shop-account-nav, .shop-account-nav-label, .shop-account").forEach(element => {
+    element.hidden = false;
+  });
+  const guestSignIn = document.getElementById("customerGuestSignIn");
+  if (guestSignIn) guestSignIn.hidden = true;
+  document.querySelectorAll(".shop-greeting, #customerTopbarAvatar, #customerAccountButton").forEach(element => {
+    element.hidden = false;
+  });
   customerName.textContent = profile.full_name || "Customer";
   const displayName = profile.full_name || "Customer";
   const sidebarName = document.getElementById("customerSidebarName");
@@ -281,6 +297,46 @@ loadCustomerProducts();
 loadCustomerOrderHistory();
 
 renderCart();
+}
+
+function showGuestShop() {
+  clearAdminAvatars();
+  window.__stpbStaffMode = false;
+  window.__stpbAuthRouting = false;
+  if (staffScreen) staffScreen.style.display = "none";
+  currentCustomer = null;
+  favoriteProductIds = new Set();
+
+  if (authScreen) authScreen.style.display = "none";
+  if (app) app.style.display = "none";
+  if (customerScreen) {
+    customerScreen.style.display = "block";
+    customerScreen.dataset.guest = "true";
+    customerScreen.dataset.customerView = "shop";
+  }
+
+  document.querySelectorAll(".shop-account-nav, .shop-account-nav-label, .shop-account").forEach(element => {
+    element.hidden = true;
+  });
+  document.querySelectorAll(".shop-greeting, #customerTopbarAvatar, #customerAccountButton").forEach(element => {
+    element.hidden = true;
+  });
+  const guestSignIn = document.getElementById("customerGuestSignIn");
+  if (guestSignIn) guestSignIn.hidden = false;
+  const guestContinue = document.getElementById("guestContinueBrowsing");
+  if (guestContinue) guestContinue.hidden = true;
+
+  if (customerName) customerName.textContent = "Guest";
+  const sidebarName = document.getElementById("customerSidebarName");
+  if (sidebarName) sidebarName.textContent = "Guest";
+  setCustomerAvatar(document.getElementById("customerAvatar"), "Guest", null);
+  setCustomerAvatar(document.getElementById("customerTopbarAvatarImage"), "Guest", null);
+  applyCustomerTheme("system");
+
+  createCartElements();
+  syncCustomerPortalView();
+  loadCustomerProducts();
+  renderCart();
 }
 
 function showMessage(message, success = false) {
@@ -574,7 +630,13 @@ async function loadCustomerFavorites() {
 }
 
 async function toggleCustomerFavorite(productId, button) {
-  if (!currentCustomer || button.disabled) return;
+  if (!currentCustomer) {
+    showLogin();
+    setAuthMode("login");
+    showMessage("Please sign in or create an account to save favorites. Your cart will be kept.");
+    return;
+  }
+  if (button.disabled) return;
 
   const wasSaved = favoriteProductIds.has(productId);
   button.disabled = true;
@@ -648,7 +710,9 @@ async function loadCustomerProducts() {
   availableProducts = products || [];
   restoreCustomerCart();
   try {
-    const savedRecent = localStorage.getItem("stpb_recent_products_" + currentCustomer.id);
+    const savedRecent = currentCustomer?.id
+      ? localStorage.getItem("stpb_recent_products_" + currentCustomer.id)
+      : null;
     recentlyViewedProductIds = savedRecent ? JSON.parse(savedRecent) : [];
     if (!Array.isArray(recentlyViewedProductIds)) recentlyViewedProductIds = [];
   } catch {
@@ -1625,6 +1689,12 @@ function syncCustomerPortalView() {
 
 function setCustomerProductMode(mode) {
   const nextMode = ["shop", "favorites", "orders", "account"].includes(mode) ? mode : "shop";
+  if (!currentCustomer && nextMode !== "shop") {
+    showLogin();
+    setAuthMode("login");
+    showMessage("Please sign in or create an account to access favorites, orders, and account settings. Your cart will be kept.");
+    return;
+  }
   showFavoritesOnly = nextMode === "favorites";
   if (customerScreen) customerScreen.dataset.customerView = nextMode;
 
@@ -2062,7 +2132,7 @@ function createCartElements() {
       id="customerCheckoutButton" disabled>
       <span>Continue to checkout</span><span aria-hidden="true">→</span>
     </button>
-    <p class="shop-cart-secure">✓ Secure order processing</p>
+    <p class="shop-cart-secure" id="customerCartNotice">✓ Secure order processing</p>
   `;
 
   const cartMount = document.getElementById("customerCartMount");
@@ -2250,6 +2320,11 @@ function renderCart() {
   const container = document.getElementById("customerCartItems");
   const checkoutButton = document.getElementById("customerCheckoutButton");
   if (!container || !checkoutButton) return;
+  checkoutButton.textContent = currentCustomer ? "Continue to checkout" : "Log in to checkout";
+  const cartNotice = document.getElementById("customerCartNotice");
+  if (cartNotice) cartNotice.textContent = currentCustomer
+    ? "✓ Secure order processing"
+    : "Your cart is saved in this browser. Sign in to place your order.";
 
   container.replaceChildren();
 
@@ -2405,6 +2480,12 @@ function renderCheckoutSummary() {
 
 function openCheckout() {
   if (customerCart.size === 0) return;
+  if (!currentCustomer) {
+    showLogin();
+    setAuthMode("login");
+    showMessage("Please sign in or create a customer account to complete your purchase. Your cart has been saved.");
+    return;
+  }
 
   renderCheckoutSummary();
   document.getElementById("checkoutMessage").textContent = "";
@@ -2458,6 +2539,13 @@ function updateCheckoutFields() {
 
 async function submitCustomerOrder() {
   if (customerCart.size === 0) return;
+  if (!currentCustomer) {
+    closeCheckout();
+    showLogin();
+    setAuthMode("login");
+    showMessage("Please sign in or create a customer account to place your order. Your cart has been saved.");
+    return;
+  }
 
   const button = document.getElementById("placeCustomerOrder");
   const message = document.getElementById("checkoutMessage");
@@ -2560,11 +2648,11 @@ async function checkSession() {
     if (data.session) {
       await loadUserAndOpenScreen(data.session.user);
     } else {
-      showLogin();
+      showGuestShop();
     }
   } catch (error) {
-    showLogin();
-    showMessage(error?.message || "Unable to restore your session. Please sign in again.");
+    showGuestShop();
+    console.error("Session restoration failed:", error);
   } finally {
     document.body.dataset.authLoading = "false";
   }
@@ -2707,6 +2795,15 @@ if (customerSignOut) {
   });
 }
 
+document.getElementById("customerGuestSignIn")?.addEventListener("click", () => {
+  showLogin();
+  setAuthMode("login");
+  showMessage("Sign in or create an account to continue. Your guest cart will be kept.");
+});
+document.getElementById("guestContinueBrowsing")?.addEventListener("click", () => {
+  showGuestShop();
+});
+
 const customerMobileMenu = document.getElementById("customerMobileMenu");
 const customerMobileMenuClose = document.getElementById("customerMobileMenuClose");
 const setCustomerMobileMenuOpen = open => {
@@ -2749,11 +2846,7 @@ supabase.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") {
     customerCart.clear();
     currentCustomer = null;
-
-    showLogin();
-    loginForm.reset();
-    setAuthMode("login");
-    showMessage("You have been signed out.");
+    showGuestShop();
   }
 });
 
