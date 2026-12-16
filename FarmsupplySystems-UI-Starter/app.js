@@ -2867,7 +2867,13 @@ function renderDashboardOlap(){
 function bindDashboardOlapControls(){
   const host=document.getElementById("adminOlapPanel");if(!host||host.dataset.bound==="true")return;host.dataset.bound="true";
   ["olapDataset","olapGroupBy","olapPivotBy","olapDateRange","olapCategoryFilter","olapChannelFilter"].forEach(id=>document.getElementById(id)?.addEventListener("change",()=>{
-    if(host.__olapState&&id==="olapGroupBy")host.__olapState.path=[];
+    if(host.__olapState&&id==="olapDataset"){
+      const defaults={sales:["year","none"],products:["category","channel"],customers:["customer_type","channel"],inventory:["movement","category"]};
+      const choice=defaults[document.getElementById("olapDataset").value]||defaults.sales;
+      host.__olapState.group=choice[0];host.__olapState.pivot=choice[1];host.__olapState.path=[];
+      const groupSelect=document.getElementById("olapGroupBy"),pivotSelect=document.getElementById("olapPivotBy");
+      if(groupSelect)groupSelect.value=choice[0];if(pivotSelect)pivotSelect.value=choice[1];
+    }else if(host.__olapState&&id==="olapGroupBy"){host.__olapState.path=[];host.__olapState.group=document.getElementById("olapGroupBy").value;}
     renderDashboardOlap();
   }));
   host.addEventListener("click",event=>{
