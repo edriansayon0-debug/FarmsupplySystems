@@ -124,6 +124,42 @@
   </div>
   <div class="tablewrap"><table><thead><tr><th>PO NUMBER</th><th>SUPPLIER</th><th>ORDER DATE</th><th>STATUS</th><th>ORDER VALUE</th></tr></thead><tbody id="dashboardRecentPurchaseOrders"><tr><td colspan="5">Loading purchase orders...</td></tr></tbody></table></div>
 </section>
+
+<section class="card panel dashboard-olap-panel" id="adminOlapPanel" aria-labelledby="adminOlapTitle">
+  <div class="panelhead"><div><span class="reports-kicker">BUSINESS INTELLIGENCE</span><h3 id="adminOlapTitle">OLAP Analysis</h3><p>Explore actual operational sales and inventory data with drill-down, roll-up, slice, dice, and pivot.</p></div><span class="count">LIVE DATA</span></div>
+  <p class="sales-scope-note" role="note">Operational analysis only. Includes paid, non-cancelled online orders and recorded POS sales. Historical sample records and sample purchasing records are excluded.</p>
+  <div class="olap-controls">
+    <label>Analysis
+      <select id="olapDataset"><option value="sales">Sales</option><option value="products">Product Performance</option><option value="customers">Customer Analysis</option><option value="inventory">Inventory Movements</option></select>
+    </label>
+    <label>Group rows by
+      <select id="olapGroupBy"><option value="year">Year</option><option value="quarter">Quarter</option><option value="month">Month</option><option value="day">Day</option><option value="category">Product Category</option><option value="product">Product</option><option value="channel">Sales Channel</option><option value="payment">Payment Method</option><option value="customer_type">Customer Type</option><option value="movement">Movement Type</option></select>
+    </label>
+    <label>Pivot columns
+      <select id="olapPivotBy"><option value="none">No pivot</option><option value="channel">Sales Channel</option><option value="category">Product Category</option><option value="payment">Payment Method</option><option value="customer_type">Customer Type</option><option value="movement">Movement Type</option></select>
+    </label>
+    <label>Date range
+      <select id="olapDateRange"><option value="all">All available dates</option><option value="year">Current year</option><option value="12m">Last 12 months</option><option value="month">Current month</option></select>
+    </label>
+    <label>Slice · Category
+      <select id="olapCategoryFilter"><option value="all">All categories</option></select>
+    </label>
+    <label>Dice · Channel
+      <select id="olapChannelFilter"><option value="all">All channels</option><option value="Online">Online</option><option value="POS">POS</option></select>
+    </label>
+  </div>
+  <div class="olap-toolbar"><div><span id="olapBreadcrumb" aria-live="polite">All available dates</span><small id="olapStatus" role="status" aria-live="polite">Loading operational data...</small></div><div class="olap-actions"><button type="button" class="outline" id="olapRollUp" disabled>← Roll up</button><button type="button" class="outline" id="olapReset">Reset analysis</button><button type="button" class="outline" id="olapExport">Export CSV ↓</button></div></div>
+  <div class="stats olap-kpis">
+    <article class="card stat"><div id="olapMetricOneLabel">Sales Revenue</div><strong id="olapMetricOne">—</strong></article>
+    <article class="card stat"><div id="olapMetricTwoLabel">Transactions</div><strong id="olapMetricTwo">—</strong></article>
+    <article class="card stat"><div id="olapMetricThreeLabel">Units Sold</div><strong id="olapMetricThree">—</strong></article>
+    <article class="card stat"><div id="olapMetricFourLabel">Data Records</div><strong id="olapMetricFour">—</strong></article>
+  </div>
+  <div class="olap-results-grid">
+    <section><div class="panelhead"><div><h4 id="olapTableTitle">Operational Summary</h4><p>Click a time period to drill down into the next level.</p></div></div><div class="tablewrap"><table><thead id="olapTableHead"></thead><tbody id="olapTableRows"><tr><td>Loading OLAP data...</td></tr></tbody></table></div></section>
+    <section class="olap-pivot-panel"><div class="panelhead"><div><h4>Pivot Analysis</h4><p id="olapPivotCaption">Compare measures across a second dimension.</p></div></div><div class="tablewrap"><table><thead id="olapPivotHead"></thead><tbody id="olapPivotRows"><tr><td>Select a pivot column to compare dimensions.</td></tr></tbody></table></div></section>
+  </div>
+</section>
 <section class="card panel dashboard-purchasing-panel" id="orgAHistoryDashboard"><div class="panelhead"><div><h3>Three-Year Historical Records</h3><p>January 2024 – December 10, 2026</p></div><span class="count">SAMPLE DATA ONLY</span></div><p class="sales-scope-note" role="note">SAMPLE DATA ONLY · NOT REAL BUSINESS TRANSACTIONS.</p><p>Loading historical sample data...</p></section>
 <section class="grid lower">
 <article class="card panel"><div class="panelhead"><div><h3>Recent Orders</h3><p>Latest customer orders</p></div><button class="link" data-goto="customers">View all →</button></div>

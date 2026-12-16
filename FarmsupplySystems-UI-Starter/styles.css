@@ -3675,3 +3675,35 @@ body[data-auth-loading="true"]::before {
 #guestContinueBrowsing:not([hidden]) {
   display: block !important;
 }
+
+
+/* Admin Dashboard OLAP analysis */
+.dashboard-olap-panel{margin:18px 0;min-width:0}
+.dashboard-olap-panel>.panelhead{align-items:flex-start}
+.dashboard-olap-panel .reports-kicker{display:block;margin-bottom:5px}
+.olap-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:16px 0}
+.olap-controls label{display:grid;gap:6px;color:#656b60;font-size:10px;font-weight:700}
+.olap-controls select{width:100%;min-width:0;min-height:38px;border:1px solid #dedfd6;border-radius:8px;background:#fff;padding:8px 10px;color:#343a31;font:inherit;font-size:11px}
+.olap-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #eeeee7;border-bottom:1px solid #eeeee7}
+.olap-toolbar>div:first-child{display:grid;gap:4px;min-width:0}
+#olapBreadcrumb{font-size:11px;font-weight:750;color:#333b31}
+#olapStatus{font-size:9px;color:#858a80}
+.olap-actions{display:flex;gap:7px;flex-wrap:wrap}
+.olap-actions button{font-size:10px;padding:8px 10px}
+.olap-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.olap-kpis .stat{min-width:0;padding:13px}
+.olap-kpis .stat>div{font-size:9px;color:#71766b}
+.olap-kpis .stat strong{font-size:clamp(15px,2vw,22px);overflow-wrap:anywhere}
+.olap-results-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:14px;min-width:0}
+.olap-results-grid>section{min-width:0}
+.olap-results-grid .panelhead{margin:0 0 8px}
+.olap-results-grid h4{margin:0;font-size:12px}
+.olap-results-grid .panelhead p{margin:4px 0 0;color:#858a80;font-size:9px}
+.olap-results-grid .tablewrap{max-width:100%;overflow:auto}
+.olap-results-grid table{min-width:430px}
+.olap-results-grid th{font-size:8px;padding:9px 8px}
+.olap-results-grid td{font-size:9px;padding:9px 8px}
+.olap-drill-link{border:0;background:transparent;padding:0;color:#267449;font:inherit;font-weight:750;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.olap-pivot-panel{padding-left:12px;border-left:1px solid #eeeee7}
+@media(max-width:900px){.olap-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.olap-results-grid{grid-template-columns:1fr}.olap-pivot-panel{padding:14px 0 0;border-left:0;border-top:1px solid #eeeee7}}
+@media(max-width:560px){.olap-controls{grid-template-columns:1fr 1fr;gap:8px}.olap-toolbar{align-items:flex-start;flex-direction:column}.olap-actions{width:100%}.olap-actions button{flex:1}.olap-kpis{grid-template-columns:1fr 1fr!important;gap:8px}.olap-kpis .stat{padding:10px}.dashboard-olap-panel{padding:13px}.olap-results-grid table{min-width:390px}}
