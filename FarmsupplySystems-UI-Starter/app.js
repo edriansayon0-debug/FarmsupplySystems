@@ -2852,7 +2852,7 @@ function renderDashboardOlap(){
   if(head)head.innerHTML="<tr><th>"+safeText(OLAP_GROUP_LABELS[group]||"GROUP")+"</th><th>"+(isInventory?"MOVEMENT EVENTS":"TRANSACTIONS")+"</th><th>"+(isInventory?"NET UNITS":"UNITS SOLD")+"</th><th>"+(isInventory?"NET STOCK CHANGE":"SALES VALUE")+"</th></tr>";
   if(body)body.innerHTML=sorted.length?sorted.map(row=>{
     const label=olapFormatGroupLabel(row.key,group),drill=canDrill?"<button type='button' class='olap-drill-link' data-olap-drill='"+safeText(row.key)+"' aria-label='Drill down into "+safeText(label)+"'>"+safeText(label)+" ↘</button>":safeText(label);
-    return "<tr><td>"+drill+"</td><td>"+row.transactions.toLocaleString("en-PH")+"</td><td>"+row.quantity.toLocaleString("en-PH")+"</td><td>"+(isInventory?safeText((row.quantity>0?"+":"")+row.quantity.toLocaleString("en-PH")+" units"):safeText(money(row.revenue)))+"</td></tr>";
+    return "<tr><td>"+drill+"</td><td>"+row.transactions.size.toLocaleString("en-PH")+"</td><td>"+row.quantity.toLocaleString("en-PH")+"</td><td>"+(isInventory?safeText((row.quantity>0?"+":"")+row.quantity.toLocaleString("en-PH")+" units"):safeText(money(row.revenue)))+"</td></tr>";
   }).join(""):"<tr><td colspan='4'>No records match the selected OLAP filters.</td></tr>";
   const pivotHead=get("olapPivotHead"),pivotBody=get("olapPivotRows"),pivots=Array.from(pivotValues).sort((a,b)=>a.localeCompare(b));
   set("olapPivotCaption",pivot==="none"?"Choose a pivot column above to compare dimensions.":"Rows: "+(OLAP_GROUP_LABELS[group]||group)+" · Columns: "+(OLAP_GROUP_LABELS[pivot]||pivot));
