@@ -2661,6 +2661,8 @@ async function loadDashboardData(requestId) {
   renderDashboardRecentOrders();
   renderDashboardLowStock();
   renderDashboardInsights();
+  bindDashboardOlapControls();
+  loadDashboardOlapData(requestId);
   try {
     const purchasingSnapshot = await fetchPurchasingOverviewSnapshot();
     if (isDashboardRequestCurrent(requestId)) renderPurchasingDashboard(purchasingSnapshot);
@@ -2678,6 +2680,230 @@ async function loadDashboardData(requestId) {
     if (historyHost) historyHost.innerHTML = "<p>Historical records are unavailable. Actual Dashboard data remains unaffected.</p>";
   }
   return true;
+}
+
+
+let dashboardOlapFacts = null;
+let dashboardOlapLastRows = [];
+const OLAP_GROUP_LABELS = {year:"Year",quarter:"Quarter",month:"Month",day:"Day",category:"Product Category",product:"Product",channel:"Sales Channel",payment:"Payment Method",customer_type:"Customer Type",movement:"Movement Type"};
+const OLAP_TIME_LEVELS = ["year","quarter","month","day"];
+async function fetchOlapTableRows(table, selection, orderColumn) {
+  const all = [];
+  for (let from=0; ; from+=500) {
+    const {data,error}=await supabase.from(table).select(selection).eq("organization_id",ORG_ID).order(orderColumn||"created_at",{ascending:true}).range(from,from+499);
+    if(error) throw error;
+    all.push(...(data||[]));
+    if(!data||data.length<500) break;
+  }
+  return all;
+}
+async function fetchOlapLineItems(table,parentColumn,parentIds,amountColumn) {
+  const ids=Array.from(new Set(parentIds||[])), rows=[];
+  for(let offset=0;offset<ids.length;offset+=100){
+    const batch=ids.slice(offset,offset+100);
+    for(let from=0;;from+=500){
+      const {data,error}=await supabase.from(table).select(parentColumn+",product_id,product_name,quantity,"+amountColumn).in(parentColumn,batch).range(from,from+499);
+      if(error) throw error;
+      rows.push(...(data||[]));
+      if(!data||data.length<500)break;
+    }
+  }
+  return rows;
+}
+async function loadDashboardOlapData(requestId) {
+  const status=document.getElementById("olapStatus");
+  if(status)status.textContent="Loading operational records from Supabase...";
+  try {
+    const [onlineOrders,posSales,movements,customers,products]=await Promise.all([
+      fetchOlapTableRows("customer_orders","id,order_number,customer_id,total_amount,order_status,payment_status,created_at,paid_at,payment_method","created_at"),
+      fetchOlapTableRows("pos_sales","id,sale_number,customer_id,customer_name,total_amount,created_at,payment_method","created_at"),
+      fetchOlapTableRows("inventory_stock_movements","id,product_id,movement_type,quantity,quantity_change,created_at,product_name_snapshot,product_code_snapshot,unit_snapshot,reason_code,reference_number","created_at"),
+      fetchOlapTableRows("organization_customers","id,auth_user_id,customer_type,full_name,business_name,status","created_at"),
+      fetchOlapTableRows("products","id,product_name,product_code,category,unit","created_at")
+    ]);
+    const paidOrders=onlineOrders.filter(isDashboardPaidSale);
+    const [onlineItems,posItems]=await Promise.all([
+      fetchOlapLineItems("customer_order_items","order_id",paidOrders.map(row=>row.id),"subtotal"),
+      fetchOlapLineItems("pos_sale_items","sale_id",posSales.map(row=>row.id),"line_total")
+    ]);
+    if(!isDashboardRequestCurrent(requestId))return;
+    const productById=new Map(products.map(row=>[row.id,row]));
+    const customerById=new Map();
+    customers.forEach(row=>{customerById.set(row.id,row);if(row.auth_user_id)customerById.set(row.auth_user_id,row);});
+    const onlineByParent=new Map(),posByParent=new Map();
+    onlineItems.forEach(item=>{const key=item.order_id;if(!onlineByParent.has(key))onlineByParent.set(key,[]);onlineByParent.get(key).push(item);});
+    posItems.forEach(item=>{const key=item.sale_id;if(!posByParent.has(key))posByParent.set(key,[]);posByParent.get(key).push(item);});
+    const salesFacts=[];
+    const appendSale=(sale,channel,items)=>{
+      const customer=customerById.get(sale.customer_id);
+      const list=items||[];
+      if(list.length){
+        list.forEach(item=>{
+          const product=productById.get(item.product_id);
+          salesFacts.push({date:channel==="Online"?(sale.paid_at||sale.created_at):sale.created_at,amount:Number(item.revenue??item.subtotal??item.line_total??0),quantity:Number(item.quantity||0),transaction:sale.id,reference:sale.order_number||sale.sale_number||"—",category:product?.category||"Uncategorized",product:item.product_name||product?.product_name||"Unnamed product",channel:channel,payment:sale.payment_method||"Unspecified",customer_type:customer?.customer_type||"Unclassified",movement:"—"});
+        });
+      }else{
+        salesFacts.push({date:channel==="Online"?(sale.paid_at||sale.created_at):sale.created_at,amount:Number(sale.total_amount||0),quantity:0,transaction:sale.id,reference:sale.order_number||sale.sale_number||"—",category:"Uncategorized",product:"Order total (item detail unavailable)",channel:channel,payment:sale.payment_method||"Unspecified",customer_type:customer?.customer_type||"Unclassified",movement:"—"});
+      }
+    };
+    paidOrders.forEach(row=>appendSale(row,"Online",onlineByParent.get(row.id)));
+    posSales.forEach(row=>appendSale(row,"POS",posByParent.get(row.id)));
+    const inventoryFacts=movements.map(row=>{
+      const product=productById.get(row.product_id);
+      return {date:row.created_at,amount:0,quantity:Number(row.quantity_change??row.quantity??0),transaction:row.id,reference:row.reference_number||row.reason_code||"—",category:product?.category||"Uncategorized",product:row.product_name_snapshot||product?.product_name||"Unnamed product",channel:"Inventory",payment:"—",customer_type:"—",movement:row.movement_type||"Unspecified"};
+    });
+    dashboardOlapFacts={sales:salesFacts,inventory:inventoryFacts,loadedAt:new Date()};
+    const categorySelect=document.getElementById("olapCategoryFilter");
+    if(categorySelect){
+      const previous=categorySelect.value;
+      const categories=Array.from(new Set(salesFacts.concat(inventoryFacts).map(row=>row.category).filter(Boolean))).sort((a,b)=>a.localeCompare(b));
+      categorySelect.innerHTML="<option value='all'>All categories</option>"+categories.map(value=>"<option value='"+safeText(value)+"'>"+safeText(value)+"</option>").join("");
+      if(categories.includes(previous))categorySelect.value=previous;
+    }
+    renderDashboardOlap();
+  } catch(error) {
+    console.error("Dashboard OLAP data could not be loaded:",error);
+    if(status)status.textContent="OLAP data could not be loaded. Refresh the Dashboard to try again.";
+    const rows=document.getElementById("olapTableRows");
+    if(rows)rows.innerHTML="<tr><td colspan='4'>Operational analysis is temporarily unavailable.</td></tr>";
+  }
+}
+function olapDateParts(value){
+  const d=new Date(value);
+  if(!Number.isFinite(d.getTime()))return null;
+  const y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate();
+  return {year:String(y),quarter:String(y)+"-Q"+(Math.floor((m-1)/3)+1),month:String(y)+"-"+String(m).padStart(2,"0"),day:String(y)+"-"+String(m).padStart(2,"0")+"-"+String(day).padStart(2,"0")};
+}
+function olapGroupValue(row,group){
+  const date=olapDateParts(row.date);
+  if(OLAP_TIME_LEVELS.includes(group))return date?date[group]:"Unknown date";
+  return String(row[group]||"Unspecified");
+}
+function olapDateRangeStart(range){
+  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  if(range==="year")return new Date(now.getFullYear(),0,1);
+  if(range==="12m")return new Date(now.getFullYear(),now.getMonth()-11,1);
+  if(range==="month")return new Date(now.getFullYear(),now.getMonth(),1);
+  return null;
+}
+function olapNextTimeLevel(level){const i=OLAP_TIME_LEVELS.indexOf(level);return i>=0&&i<OLAP_TIME_LEVELS.length-1?OLAP_TIME_LEVELS[i+1]:null;}
+function olapMatchesPath(row,path){
+  const date=olapDateParts(row.date);if(!date)return !path.length;
+  return path.every(part=>date[part.level]===part.key);
+}
+function olapCurrentFacts(state){
+  const source=state.dataset==="inventory"?dashboardOlapFacts.inventory:dashboardOlapFacts.sales;
+  const start=olapDateRangeStart(document.getElementById("olapDateRange")?.value||"all");
+  const category=document.getElementById("olapCategoryFilter")?.value||"all";
+  const channel=document.getElementById("olapChannelFilter")?.value||"all";
+  return source.filter(row=>{
+    const d=new Date(row.date);
+    if(start&&(!Number.isFinite(d.getTime())||d<start))return false;
+    if(category!=="all"&&row.category!==category)return false;
+    if(state.dataset!=="inventory"&&channel!=="all"&&row.channel!==channel)return false;
+    return olapMatchesPath(row,state.path||[]);
+  });
+}
+function olapFormatGroupLabel(key,group){
+  if(group==="quarter")return key.replace("-Q"," · Q");
+  if(group==="month"){const d=new Date(key+"-01T00:00:00");return Number.isFinite(d.getTime())?d.toLocaleDateString("en-PH",{month:"long",year:"numeric"}):key;}
+  if(group==="day"){const d=new Date(key+"T00:00:00");return Number.isFinite(d.getTime())?d.toLocaleDateString("en-PH",{day:"2-digit",month:"short",year:"numeric"}):key;}
+  return key;
+}
+function renderDashboardOlap(){
+  const host=document.getElementById("adminOlapPanel");if(!host||!dashboardOlapFacts)return;
+  const state=host.__olapState||(host.__olapState={dataset:"sales",group:"year",pivot:"none",path:[]});
+  const get=id=>document.getElementById(id);
+  const dataset=get("olapDataset")?.value||state.dataset;
+  const group=get("olapGroupBy")?.value||state.group;
+  const pivot=get("olapPivotBy")?.value||state.pivot;
+  if(dataset!==state.dataset){state.dataset=dataset;state.path=[];}
+  if(group!==state.group){state.group=group;state.path=[];}
+  state.dataset=dataset;state.group=group;state.pivot=pivot;
+  const facts=olapCurrentFacts(state);
+  const isInventory=dataset==="inventory";
+  const metricLabel=isInventory?"Net Stock Change":"Sales Revenue";
+  const totalAmount=facts.reduce((sum,row)=>sum+(isInventory?0:Number(row.amount||0)),0);
+  const totalQuantity=facts.reduce((sum,row)=>sum+Number(row.quantity||0),0);
+  const transactionCount=new Set(facts.map(row=>row.transaction)).size;
+  const set=(id,value)=>{const el=get(id);if(el)el.textContent=value;};
+  set("olapMetricOneLabel",metricLabel);set("olapMetricOne",isInventory?totalQuantity.toLocaleString("en-PH")+" units":money(totalAmount));
+  set("olapMetricTwoLabel",isInventory?"Movement Events":"Transactions");set("olapMetricTwo",transactionCount.toLocaleString("en-PH"));
+  set("olapMetricThreeLabel",isInventory?"Products Affected":"Units Sold");set("olapMetricThree",isInventory?new Set(facts.map(row=>row.product)).size.toLocaleString("en-PH"):totalQuantity.toLocaleString("en-PH"));
+  set("olapMetricFourLabel","Fact Records");set("olapMetricFour",facts.length.toLocaleString("en-PH"));
+  const pathText=(state.path||[]).map(p=>olapFormatGroupLabel(p.key,p.level));
+  set("olapBreadcrumb",pathText.length?pathText.join("  /  "):"All available dates");
+  set("olapStatus",facts.length.toLocaleString("en-PH")+" fact records · refreshed "+new Date(dashboardOlapFacts.loadedAt).toLocaleTimeString("en-PH"));
+  const roll=get("olapRollUp");if(roll)roll.disabled=!(state.path||[]).length;
+  const rowsMap=new Map(),pivotValues=new Set();
+  facts.forEach(row=>{
+    const key=olapGroupValue(row,group);
+    if(!rowsMap.has(key))rowsMap.set(key,{key,revenue:0,quantity:0,transactions:new Set(),records:0,pivot:new Map()});
+    const bucket=rowsMap.get(key),pivotKey=pivot==="none"?"Total":String(row[pivot]||"Unspecified");
+    bucket.revenue+=Number(row.amount||0);bucket.quantity+=Number(row.quantity||0);bucket.transactions.add(row.transaction);bucket.records++;
+    bucket.pivot.set(pivotKey,(bucket.pivot.get(pivotKey)||0)+(isInventory?Number(row.quantity||0):Number(row.amount||0)));
+    pivotValues.add(pivotKey);
+  });
+  const sorted=Array.from(rowsMap.values()).sort((a,b)=>OLAP_TIME_LEVELS.includes(group)?a.key.localeCompare(b.key):(isInventory?b.quantity-a.quantity:b.revenue-a.revenue));
+  dashboardOlapLastRows=sorted.map(row=>({label:row.key,transactions:row.transactions.size,quantity:row.quantity,revenue:row.revenue,records:row.records}));
+  const canDrill=OLAP_TIME_LEVELS.includes(group)&&!!olapNextTimeLevel(group);
+  set("olapTableTitle",(OLAP_GROUP_LABELS[group]||"Operational")+" Summary");
+  const head=get("olapTableHead"),body=get("olapTableRows");
+  if(head)head.innerHTML="<tr><th>"+safeText(OLAP_GROUP_LABELS[group]||"GROUP")+"</th><th>"+(isInventory?"MOVEMENT EVENTS":"TRANSACTIONS")+"</th><th>"+(isInventory?"NET UNITS":"UNITS SOLD")+"</th><th>"+(isInventory?"NET STOCK CHANGE":"SALES VALUE")+"</th></tr>";
+  if(body)body.innerHTML=sorted.length?sorted.map(row=>{
+    const label=olapFormatGroupLabel(row.key,group),drill=canDrill?"<button type='button' class='olap-drill-link' data-olap-drill='"+safeText(row.key)+"' aria-label='Drill down into "+safeText(label)+"'>"+safeText(label)+" ↘</button>":safeText(label);
+    return "<tr><td>"+drill+"</td><td>"+row.transactions.toLocaleString("en-PH")+"</td><td>"+row.quantity.toLocaleString("en-PH")+"</td><td>"+(isInventory?safeText((row.quantity>0?"+":"")+row.quantity.toLocaleString("en-PH")+" units"):safeText(money(row.revenue)))+"</td></tr>";
+  }).join(""):"<tr><td colspan='4'>No records match the selected OLAP filters.</td></tr>";
+  const pivotHead=get("olapPivotHead"),pivotBody=get("olapPivotRows"),pivots=Array.from(pivotValues).sort((a,b)=>a.localeCompare(b));
+  set("olapPivotCaption",pivot==="none"?"Choose a pivot column above to compare dimensions.":"Rows: "+(OLAP_GROUP_LABELS[group]||group)+" · Columns: "+(OLAP_GROUP_LABELS[pivot]||pivot));
+  if(pivot==="none"){
+    if(pivotHead)pivotHead.innerHTML="";
+    if(pivotBody)pivotBody.innerHTML="<tr><td>Choose a pivot column to compare sales or stock movement across dimensions.</td></tr>";
+  }else{
+    if(pivotHead)pivotHead.innerHTML="<tr><th>"+safeText(OLAP_GROUP_LABELS[group]||group)+"</th>"+pivots.map(value=>"<th>"+safeText(value)+"</th>").join("")+"</tr>";
+    if(pivotBody)pivotBody.innerHTML=sorted.length?sorted.map(row=>"<tr><td>"+safeText(olapFormatGroupLabel(row.key,group))+"</td>"+pivots.map(value=>{const amount=row.pivot.get(value)||0;return "<td>"+(isInventory?safeText(amount.toLocaleString("en-PH")):safeText(money(amount)))+"</td>";}).join("")+"</tr>").join(""):"<tr><td colspan='"+(pivots.length+1)+"'>No pivot data for this selection.</td></tr>";
+  }
+}
+function bindDashboardOlapControls(){
+  const host=document.getElementById("adminOlapPanel");if(!host||host.dataset.bound==="true")return;host.dataset.bound="true";
+  ["olapDataset","olapGroupBy","olapPivotBy","olapDateRange","olapCategoryFilter","olapChannelFilter"].forEach(id=>document.getElementById(id)?.addEventListener("change",()=>{
+    if(host.__olapState&&id==="olapGroupBy")host.__olapState.path=[];
+    renderDashboardOlap();
+  }));
+  host.addEventListener("click",event=>{
+    const drill=event.target.closest("[data-olap-drill]");
+    if(drill){
+      const state=host.__olapState;if(!state)return;
+      const next=olapNextTimeLevel(state.group);if(!next)return;
+      state.path.push({level:state.group,key:drill.dataset.olapDrill});
+      state.group=next;
+      const select=document.getElementById("olapGroupBy");if(select)select.value=next;
+      renderDashboardOlap();return;
+    }
+    if(event.target.closest("#olapRollUp")){
+      const state=host.__olapState;if(!state||!state.path.length)return;
+      const previous=state.path.pop();state.group=previous.level;
+      const select=document.getElementById("olapGroupBy");if(select)select.value=state.group;
+      renderDashboardOlap();return;
+    }
+    if(event.target.closest("#olapReset")){
+      const state=host.__olapState;if(state){state.path=[];state.group="year";state.dataset="sales";state.pivot="none";}
+      [["olapDataset","sales"],["olapGroupBy","year"],["olapPivotBy","none"],["olapDateRange","all"],["olapCategoryFilter","all"],["olapChannelFilter","all"]].forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value;});
+      renderDashboardOlap();return;
+    }
+    if(event.target.closest("#olapExport"))exportDashboardOlap();
+  });
+}
+function exportDashboardOlap(){
+  const host=document.getElementById("adminOlapPanel");if(!host||!dashboardOlapFacts)return;
+  const state=host.__olapState||{dataset:"sales",group:"year",path:[]},facts=olapCurrentFacts(state);
+  const rowsMap=new Map();
+  facts.forEach(row=>{const key=olapGroupValue(row,state.group);if(!rowsMap.has(key))rowsMap.set(key,{count:new Set(),quantity:0,revenue:0});const b=rowsMap.get(key);b.count.add(row.transaction);b.quantity+=Number(row.quantity||0);b.revenue+=Number(row.amount||0);});
+  const data=[["Group","Transactions or Events","Units or Net Stock Change","Sales Value","Analysis"]];
+  Array.from(rowsMap.entries()).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([key,value])=>data.push([key,value.count.size,value.quantity,value.revenue,state.dataset]));
+  const csv="\uFEFF"+data.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),link=document.createElement("a");
+  link.href=url;link.download="stpb-olap-"+state.dataset+"-"+state.group+".csv";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
 function isDashboardPaidSale(order) {
@@ -3110,6 +3336,7 @@ async function refreshDashboardData({ notifySuccess = true } = {}) {
 }
 
 function bindDashboardControls() {
+  bindDashboardOlapControls();
   const refreshButton = document.getElementById("refresh");
   if (refreshButton) {
     refreshButton.onclick = () => refreshDashboardData({ notifySuccess: true });
