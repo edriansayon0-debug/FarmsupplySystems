@@ -2685,12 +2685,13 @@ async function loadDashboardData(requestId) {
 
 let dashboardOlapFacts = null;
 let dashboardOlapLastRows = [];
-const OLAP_GROUP_LABELS = {year:"Year",quarter:"Quarter",month:"Month",day:"Day",category:"Product Category",product:"Product",unit:"Product Unit",channel:"Sales Channel",payment:"Payment Method",customer_type:"Customer Type",fulfillment:"Fulfillment Method",order_status:"Order Status",payment_status:"Payment Status",staff:"Salesperson",movement:"Movement Type",reason:"Movement Reason",stock_status:"Stock Status"};
+const OLAP_GROUP_LABELS = {year:"Year",quarter:"Quarter",month:"Month",day:"Day",category:"Product Category",product:"Product",unit:"Product Unit",channel:"Sales Channel",payment:"Payment Method",customer_type:"Customer Type",fulfillment:"Fulfillment Method",order_status:"Order Status",payment_status:"Payment Status",staff:"Salesperson",movement:"Movement Type",reason:"Movement Reason",stock_status:"Stock Status",supplier:"Supplier",purchase_status:"Purchase Order Status"};
 const OLAP_DIMENSIONS = {
   sales:["year","quarter","month","day","category","product","unit","channel","payment","customer_type","fulfillment","order_status","payment_status","staff"],
   products:["year","quarter","month","day","category","product","unit","channel","payment","customer_type"],
   customers:["year","quarter","month","day","customer_type","channel","payment","category","product","fulfillment","order_status","payment_status"],
-  inventory:["year","quarter","month","day","category","product","unit","movement","reason","stock_status"]
+  inventory:["year","quarter","month","day","category","product","unit","movement","reason","stock_status"],
+  purchasing:["year","quarter","month","day","supplier","product","category","purchase_status"]
 };
 function configureOlapDimensions(dataset){
   const allowed=OLAP_DIMENSIONS[dataset]||OLAP_DIMENSIONS.sales;
@@ -2711,6 +2712,19 @@ async function fetchOlapTableRows(table, selection, orderColumn) {
     if(!data||data.length<500) break;
   }
   return all;
+}
+async function fetchOlapRowsByIds(table,parentColumn,parentIds,selection){
+  const ids=Array.from(new Set(parentIds||[])),rows=[];
+  for(let offset=0;offset<ids.length;offset+=100){
+    const batch=ids.slice(offset,offset+100);
+    for(let from=0;;from+=500){
+      const {data,error}=await supabase.from(table).select(selection).in(parentColumn,batch).range(from,from+499);
+      if(error)throw error;
+      rows.push(...(data||[]));
+      if(!data||data.length<500)break;
+    }
+  }
+  return rows;
 }
 async function fetchOlapLineItems(table,parentColumn,parentIds,amountColumn) {
   const ids=Array.from(new Set(parentIds||[])), rows=[];
@@ -2744,6 +2758,17 @@ async function loadDashboardOlapData(requestId) {
     ]);
     if(profiles.error)throw profiles.error;
     if(inventorySettingsResult.error)throw inventorySettingsResult.error;
+    const [purchaseOrders,purchaseReceipts]=await Promise.all([
+      fetchOlapTableRows("purchase_orders","id,supplier_id,supplier_name_snapshot,po_number,order_date,status,total_amount,is_demo_record,created_at","created_at"),
+      fetchOlapTableRows("purchase_order_receipts","id,purchase_order_id,receipt_number,received_at,is_demo_record","created_at")
+    ]);
+    const operationalPurchaseOrders=purchaseOrders.filter(row=>row.is_demo_record===false&&!["cancelled","canceled","rejected"].includes(String(row.status||"").toLowerCase()));
+    const operationalPurchaseOrderIds=operationalPurchaseOrders.map(row=>row.id);
+    const operationalReceipts=purchaseReceipts.filter(row=>row.is_demo_record===false&&operationalPurchaseOrderIds.includes(row.purchase_order_id));
+    const [purchaseOrderItems,purchaseReceiptItems]=await Promise.all([
+      fetchOlapRowsByIds("purchase_order_items","purchase_order_id",operationalPurchaseOrderIds,"id,purchase_order_id,product_id,product_name_snapshot,product_code_snapshot,unit_snapshot,quantity,unit_cost,line_total"),
+      fetchOlapRowsByIds("purchase_order_receipt_items","receipt_id",operationalReceipts.map(row=>row.id),"id,receipt_id,purchase_order_id,purchase_order_item_id,product_id,product_name_snapshot,unit_snapshot,quantity_received")
+    ]);
     const paidOrders=onlineOrders.filter(isDashboardPaidSale);
     const [onlineItems,posItems]=await Promise.all([
       fetchOlapLineItems("customer_order_items","order_id",paidOrders.map(row=>row.id),"subtotal"),
@@ -2779,7 +2804,24 @@ async function loadDashboardOlapData(requestId) {
       const stockStatus=!Number.isFinite(stock)?"Unknown":stock<=0?"Out of Stock":stock<=lowStockThreshold?"Low Stock":"In Stock";
       return {date:row.created_at,amount:0,quantity:Number(row.quantity_change??row.quantity??0),transaction:row.id,reference:row.reference_number||row.reason_code||"—",category:product?.category||"Uncategorized",product:row.product_name_snapshot||product?.product_name||"Unnamed product",unit:row.unit_snapshot||product?.unit||"Unspecified",channel:"Inventory",payment:null,customer_type:null,movement:row.movement_type||"Unspecified",reason:row.reason_code||"Unspecified",stock_status:stockStatus};
     });
-    dashboardOlapFacts={sales:salesFacts,inventory:inventoryFacts,loadedAt:new Date()};
+    const receiptsByItem=new Map();
+    purchaseReceiptItems.forEach(row=>{const key=row.purchase_order_item_id;if(!key)return;receiptsByItem.set(key,(receiptsByItem.get(key)||0)+Number(row.quantity_received||0));});
+    const purchaseOrderById=new Map(operationalPurchaseOrders.map(row=>[row.id,row]));
+    const purchasingFacts=[];
+    const itemsByOrder=new Map();
+    purchaseOrderItems.forEach(row=>{if(!itemsByOrder.has(row.purchase_order_id))itemsByOrder.set(row.purchase_order_id,[]);itemsByOrder.get(row.purchase_order_id).push(row);});
+    operationalPurchaseOrders.forEach(order=>{
+      const items=itemsByOrder.get(order.id)||[];
+      if(items.length){
+        items.forEach(item=>{
+          const ordered=Number(item.quantity||0),received=Math.min(ordered,receiptsByItem.get(item.id)||0);
+          purchasingFacts.push({date:order.order_date||order.created_at,amount:Number(item.line_total??(Number(item.unit_cost||0)*ordered)),quantity:ordered,received_quantity:received,outstanding_quantity:Math.max(0,ordered-received),transaction:order.id,reference:order.po_number||"—",supplier:order.supplier_name_snapshot||"Supplier unavailable",product:item.product_name_snapshot||"Unnamed product",category:productById.get(item.product_id)?.category||"Uncategorized",purchase_status:order.status||"Unspecified",channel:"Purchasing",receipt_count:operationalReceipts.filter(receipt=>receipt.purchase_order_id===order.id).length});
+        });
+      }else{
+        purchasingFacts.push({date:order.order_date||order.created_at,amount:Number(order.total_amount||0),quantity:0,received_quantity:0,outstanding_quantity:0,transaction:order.id,reference:order.po_number||"—",supplier:order.supplier_name_snapshot||"Supplier unavailable",product:"Purchase order total (item detail unavailable)",category:"Uncategorized",purchase_status:order.status||"Unspecified",channel:"Purchasing",receipt_count:operationalReceipts.filter(receipt=>receipt.purchase_order_id===order.id).length});
+      }
+    });
+    dashboardOlapFacts={sales:salesFacts,inventory:inventoryFacts,purchasing:purchasingFacts,loadedAt:new Date()};
     const categorySelect=document.getElementById("olapCategoryFilter");
     if(categorySelect){
       const previous=categorySelect.value;
@@ -2819,7 +2861,7 @@ function olapMatchesPath(row,path){
   return path.every(part=>date[part.level]===part.key);
 }
 function olapCurrentFacts(state){
-  const source=state.dataset==="inventory"?dashboardOlapFacts.inventory:dashboardOlapFacts.sales;
+  const source=state.dataset==="inventory"?dashboardOlapFacts.inventory:state.dataset==="purchasing"?dashboardOlapFacts.purchasing:dashboardOlapFacts.sales;
   const start=olapDateRangeStart(document.getElementById("olapDateRange")?.value||"all");
   const category=document.getElementById("olapCategoryFilter")?.value||"all";
   const channel=document.getElementById("olapChannelFilter")?.value||"all";
@@ -2827,7 +2869,7 @@ function olapCurrentFacts(state){
     const d=new Date(row.date);
     if(start&&(!Number.isFinite(d.getTime())||d<start))return false;
     if(category!=="all"&&row.category!==category)return false;
-    if(state.dataset!=="inventory"&&channel!=="all"&&row.channel!==channel)return false;
+    if(["sales","products","customers"].includes(state.dataset)&&channel!=="all"&&row.channel!==channel)return false;
     return olapMatchesPath(row,state.path||[]);
   });
 }
@@ -2849,16 +2891,16 @@ function renderDashboardOlap(){
   if(group!==state.group){state.group=group;state.path=[];}
   state.dataset=dataset;state.group=group;state.pivot=pivot;
   const facts=olapCurrentFacts(state);
-  const isInventory=dataset==="inventory";
-  const metricLabel=isInventory?"Net Stock Change":"Sales Revenue";
+  const isInventory=dataset==="inventory",isPurchasing=dataset==="purchasing";
+  const metricLabel=isInventory?"Net Stock Change":isPurchasing?"Ordered Purchase Value":"Sales Revenue";
   const totalAmount=facts.reduce((sum,row)=>sum+(isInventory?0:Number(row.amount||0)),0);
   const totalQuantity=facts.reduce((sum,row)=>sum+Number(row.quantity||0),0);
   const transactionCount=new Set(facts.map(row=>row.transaction)).size;
   const set=(id,value)=>{const el=get(id);if(el)el.textContent=value;};
   set("olapMetricOneLabel",metricLabel);set("olapMetricOne",isInventory?totalQuantity.toLocaleString("en-PH")+" units":money(totalAmount));
-  set("olapMetricTwoLabel",isInventory?"Movement Events":"Transactions");set("olapMetricTwo",transactionCount.toLocaleString("en-PH"));
-  set("olapMetricThreeLabel",isInventory?"Products Affected":"Units Sold");set("olapMetricThree",isInventory?new Set(facts.map(row=>row.product)).size.toLocaleString("en-PH"):totalQuantity.toLocaleString("en-PH"));
-  set("olapMetricFourLabel","Fact Records");set("olapMetricFour",facts.length.toLocaleString("en-PH"));
+  set("olapMetricTwoLabel",isInventory?"Movement Events":isPurchasing?"Purchase Orders":"Transactions");set("olapMetricTwo",transactionCount.toLocaleString("en-PH"));
+  set("olapMetricThreeLabel",isInventory?"Products Affected":isPurchasing?"Goods Received":"Units Sold");set("olapMetricThree",isInventory?new Set(facts.map(row=>row.product)).size.toLocaleString("en-PH"):isPurchasing?facts.reduce((sum,row)=>sum+Number(row.received_quantity||0),0).toLocaleString("en-PH"):totalQuantity.toLocaleString("en-PH"));
+  set("olapMetricFourLabel",isPurchasing?"Outstanding Quantity": "Fact Records");set("olapMetricFour",isPurchasing?facts.reduce((sum,row)=>sum+Number(row.outstanding_quantity||0),0).toLocaleString("en-PH"):facts.length.toLocaleString("en-PH"));
   const pathText=(state.path||[]).map(p=>olapFormatGroupLabel(p.key,p.level));
   set("olapBreadcrumb",pathText.length?pathText.join("  /  "):"All available dates");
   set("olapStatus",facts.length.toLocaleString("en-PH")+" fact records · refreshed "+new Date(dashboardOlapFacts.loadedAt).toLocaleTimeString("en-PH"));
@@ -2872,12 +2914,12 @@ function renderDashboardOlap(){
     bucket.pivot.set(pivotKey,(bucket.pivot.get(pivotKey)||0)+(isInventory?Number(row.quantity||0):Number(row.amount||0)));
     pivotValues.add(pivotKey);
   });
-  const sorted=Array.from(rowsMap.values()).sort((a,b)=>OLAP_TIME_LEVELS.includes(group)?a.key.localeCompare(b.key):(isInventory?b.quantity-a.quantity:b.revenue-a.revenue));
+  const sorted=Array.from(rowsMap.values()).sort((a,b)=>OLAP_TIME_LEVELS.includes(group)?a.key.localeCompare(b.key):(isInventory||isPurchasing?b.quantity-a.quantity:b.revenue-a.revenue));
   dashboardOlapLastRows=sorted.map(row=>({label:row.key,transactions:row.transactions.size,quantity:row.quantity,revenue:row.revenue,records:row.records}));
   const canDrill=OLAP_TIME_LEVELS.includes(group)&&!!olapNextTimeLevel(group);
   set("olapTableTitle",(OLAP_GROUP_LABELS[group]||"Operational")+" Summary");
   const head=get("olapTableHead"),body=get("olapTableRows");
-  if(head)head.innerHTML="<tr><th>"+safeText(OLAP_GROUP_LABELS[group]||"GROUP")+"</th><th>"+(isInventory?"MOVEMENT EVENTS":"TRANSACTIONS")+"</th><th>"+(isInventory?"NET UNITS":"UNITS SOLD")+"</th><th>"+(isInventory?"NET STOCK CHANGE":"SALES VALUE")+"</th></tr>";
+  if(head)head.innerHTML="<tr><th>"+safeText(OLAP_GROUP_LABELS[group]||"GROUP")+"</th><th>"+(isInventory?"MOVEMENT EVENTS":isPurchasing?"PURCHASE ORDERS":"TRANSACTIONS")+"</th><th>"+(isInventory?"NET UNITS":isPurchasing?"ORDERED UNITS":"UNITS SOLD")+"</th><th>"+(isInventory?"NET STOCK CHANGE":isPurchasing?"PURCHASE VALUE":"SALES VALUE")+"</th></tr>";
   if(body)body.innerHTML=sorted.length?sorted.map(row=>{
     const label=olapFormatGroupLabel(row.key,group),drill=canDrill?"<button type='button' class='olap-drill-link' data-olap-drill='"+safeText(row.key)+"' aria-label='Drill down into "+safeText(label)+"'>"+safeText(label)+" ↘</button>":safeText(label);
     return "<tr><td>"+drill+"</td><td>"+row.transactions.size.toLocaleString("en-PH")+"</td><td>"+row.quantity.toLocaleString("en-PH")+"</td><td>"+(isInventory?safeText((row.quantity>0?"+":"")+row.quantity.toLocaleString("en-PH")+" units"):safeText(money(row.revenue)))+"</td></tr>";
@@ -2896,7 +2938,7 @@ function bindDashboardOlapControls(){
   const host=document.getElementById("adminOlapPanel");if(!host||host.dataset.bound==="true")return;host.dataset.bound="true";
   ["olapDataset","olapGroupBy","olapPivotBy","olapDateRange","olapCategoryFilter","olapChannelFilter"].forEach(id=>document.getElementById(id)?.addEventListener("change",()=>{
     if(host.__olapState&&id==="olapDataset"){
-      const defaults={sales:["year","none"],products:["category","channel"],customers:["customer_type","channel"],inventory:["movement","category"]};
+      const defaults={sales:["year","none"],products:["category","channel"],customers:["customer_type","channel"],inventory:["movement","category"],purchasing:["supplier","purchase_status"]};
       const choice=defaults[document.getElementById("olapDataset").value]||defaults.sales;
       host.__olapState.group=choice[0];host.__olapState.pivot=choice[1];host.__olapState.path=[];
       const groupSelect=document.getElementById("olapGroupBy"),pivotSelect=document.getElementById("olapPivotBy");
