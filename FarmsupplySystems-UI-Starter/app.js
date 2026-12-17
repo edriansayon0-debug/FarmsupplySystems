@@ -2928,7 +2928,7 @@ function renderDashboardOlap(){
   set("olapPivotCaption",pivot==="none"?"Choose a pivot column above to compare dimensions.":"Rows: "+(OLAP_GROUP_LABELS[group]||group)+" · Columns: "+(OLAP_GROUP_LABELS[pivot]||pivot));
   if(pivot==="none"){
     if(pivotHead)pivotHead.innerHTML="";
-    if(pivotBody)pivotBody.innerHTML="<tr><td>Choose a pivot column to compare sales or stock movement across dimensions.</td></tr>";
+    if(pivotBody)pivotBody.innerHTML="<tr><td>Choose a pivot column to compare values across dimensions.</td></tr>";
   }else{
     if(pivotHead)pivotHead.innerHTML="<tr><th>"+safeText(OLAP_GROUP_LABELS[group]||group)+"</th>"+pivots.map(value=>"<th>"+safeText(value)+"</th>").join("")+"</tr>";
     if(pivotBody)pivotBody.innerHTML=sorted.length?sorted.map(row=>"<tr><td>"+safeText(olapFormatGroupLabel(row.key,group))+"</td>"+pivots.map(value=>{const amount=row.pivot.get(value)||0;return "<td>"+(isInventory?safeText(amount.toLocaleString("en-PH")):safeText(money(amount)))+"</td>";}).join("")+"</tr>").join(""):"<tr><td colspan='"+(pivots.length+1)+"'>No pivot data for this selection.</td></tr>";
@@ -2975,7 +2975,7 @@ function exportDashboardOlap(){
   const state=host.__olapState||{dataset:"sales",group:"year",path:[]},facts=olapCurrentFacts(state);
   const rowsMap=new Map();
   facts.forEach(row=>{const key=olapGroupValue(row,state.group);if(!rowsMap.has(key))rowsMap.set(key,{count:new Set(),quantity:0,revenue:0});const b=rowsMap.get(key);b.count.add(row.transaction);b.quantity+=Number(row.quantity||0);b.revenue+=Number(row.amount||0);});
-  const data=[["Group","Transactions or Events","Units or Net Stock Change","Sales Value","Analysis"]];
+  const data=[["Group",state.dataset==="purchasing"?"Purchase Orders":state.dataset==="inventory"?"Movement Events":"Transactions",state.dataset==="purchasing"?"Ordered Units":state.dataset==="inventory"?"Net Stock Change":"Units Sold",state.dataset==="purchasing"?"Purchase Value":state.dataset==="inventory"?"Net Stock Value":"Sales Value","Analysis"]];
   Array.from(rowsMap.entries()).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([key,value])=>data.push([key,value.count.size,value.quantity,value.revenue,state.dataset]));
   const csv="\uFEFF"+data.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),link=document.createElement("a");
