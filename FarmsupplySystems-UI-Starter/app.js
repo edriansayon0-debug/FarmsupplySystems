@@ -2729,15 +2729,21 @@ async function loadDashboardOlapData(requestId) {
   const status=document.getElementById("olapStatus");
   if(status)status.textContent="Loading operational records from Supabase...";
   try {
-    const [onlineOrders,posSales,movements,customers,products,profiles,inventorySettingsResult]=await Promise.all([
+    const [onlineOrders,posSales,movements,customers,products]=await Promise.all([
       fetchOlapTableRows("customer_orders","id,order_number,customer_id,total_amount,order_status,payment_status,fulfillment_method,created_at,paid_at,payment_method","created_at"),
       fetchOlapTableRows("pos_sales","id,sale_number,customer_id,customer_name,total_amount,created_by,created_at,payment_method","created_at"),
       fetchOlapTableRows("inventory_stock_movements","id,product_id,movement_type,quantity,quantity_change,created_at,product_name_snapshot,product_code_snapshot,unit_snapshot,reason_code,reference_number","created_at"),
       fetchOlapTableRows("organization_customers","id,auth_user_id,customer_type,full_name,business_name,status","created_at"),
-      supabase.from("profiles").select("id,full_name").in("id",posSales.map(row=>row.created_by).filter(Boolean)),
-      supabase.from("organization_inventory_settings").select("low_stock_threshold").eq("organization_id",ORG_ID).maybeSingle(),
       fetchOlapTableRows("products","id,product_name,product_code,category,unit,stock_quantity","created_at")
     ]);
+    const [profiles,inventorySettingsResult]=await Promise.all([
+      posSales.some(row=>row.created_by)
+        ? supabase.from("profiles").select("id,full_name").in("id",posSales.map(row=>row.created_by).filter(Boolean))
+        : Promise.resolve({data:[],error:null}),
+      supabase.from("organization_inventory_settings").select("low_stock_threshold").eq("organization_id",ORG_ID).maybeSingle()
+    ]);
+    if(profiles.error)throw profiles.error;
+    if(inventorySettingsResult.error)throw inventorySettingsResult.error;
     const paidOrders=onlineOrders.filter(isDashboardPaidSale);
     const [onlineItems,posItems]=await Promise.all([
       fetchOlapLineItems("customer_order_items","order_id",paidOrders.map(row=>row.id),"subtotal"),
