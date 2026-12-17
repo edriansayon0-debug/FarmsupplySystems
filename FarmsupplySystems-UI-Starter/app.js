@@ -2762,12 +2762,11 @@ async function loadDashboardOlapData(requestId) {
       fetchOlapTableRows("purchase_orders","id,supplier_id,supplier_name_snapshot,po_number,order_date,status,total_amount,is_demo_record,created_at","created_at"),
       fetchOlapTableRows("purchase_order_receipts","id,purchase_order_id,receipt_number,received_at,is_demo_record","created_at")
     ]);
-    const operationalPurchaseOrders=purchaseOrders.filter(row=>row.is_demo_record===false&&!["cancelled","canceled","rejected"].includes(String(row.status||"").toLowerCase()));
-    const operationalPurchaseOrderIds=operationalPurchaseOrders.map(row=>row.id);
-    const operationalReceipts=purchaseReceipts.filter(row=>row.is_demo_record===false&&operationalPurchaseOrderIds.includes(row.purchase_order_id));
+    const includedPurchaseOrders=purchaseOrders.filter(row=>!["cancelled","canceled","rejected"].includes(String(row.status||"").toLowerCase()));
+    const includedPurchaseOrderIds=includedPurchaseOrders.map(row=>row.id);
     const [purchaseOrderItems,purchaseReceiptItems]=await Promise.all([
-      fetchOlapRowsByIds("purchase_order_items","purchase_order_id",operationalPurchaseOrderIds,"id,purchase_order_id,product_id,product_name_snapshot,product_code_snapshot,unit_snapshot,quantity,unit_cost,line_total"),
-      fetchOlapRowsByIds("purchase_order_receipt_items","receipt_id",operationalReceipts.map(row=>row.id),"id,receipt_id,purchase_order_id,purchase_order_item_id,product_id,product_name_snapshot,unit_snapshot,quantity_received")
+      fetchOlapRowsByIds("purchase_order_items","purchase_order_id",includedPurchaseOrderIds,"id,purchase_order_id,product_id,product_name_snapshot,product_code_snapshot,unit_snapshot,quantity,unit_cost,line_total"),
+      fetchOlapRowsByIds("purchase_order_receipt_items","receipt_id",purchaseReceipts.map(row=>row.id),"id,receipt_id,purchase_order_id,purchase_order_item_id,product_id,product_name_snapshot,unit_snapshot,quantity_received")
     ]);
     const paidOrders=onlineOrders.filter(isDashboardPaidSale);
     const [onlineItems,posItems]=await Promise.all([
@@ -2806,19 +2805,38 @@ async function loadDashboardOlapData(requestId) {
     });
     const receiptsByItem=new Map();
     purchaseReceiptItems.forEach(row=>{const key=row.purchase_order_item_id;if(!key)return;receiptsByItem.set(key,(receiptsByItem.get(key)||0)+Number(row.quantity_received||0));});
-    const purchaseOrderById=new Map(operationalPurchaseOrders.map(row=>[row.id,row]));
+    const allPurchaseOrderById=new Map(purchaseOrders.map(row=>[row.id,row]));
+    const includedPurchaseOrderById=new Map(includedPurchaseOrders.map(row=>[row.id,row]));
     const purchasingFacts=[];
-    const itemsByOrder=new Map();
-    purchaseOrderItems.forEach(row=>{if(!itemsByOrder.has(row.purchase_order_id))itemsByOrder.set(row.purchase_order_id,[]);itemsByOrder.get(row.purchase_order_id).push(row);});
-    operationalPurchaseOrders.forEach(order=>{
+    const itemsByOrder=new Map(),itemsById=new Map();
+    purchaseOrderItems.forEach(row=>{itemsById.set(row.id,row);if(!itemsByOrder.has(row.purchase_order_id))itemsByOrder.set(row.purchase_order_id,[]);itemsByOrder.get(row.purchase_order_id).push(row);});
+    const purchaseRecordStatus=order=>(order.is_demo_record===true?"Sample/Demo PO · ":"Operational PO · ")+(order.status||"Unspecified");
+    includedPurchaseOrders.forEach(order=>{
       const items=itemsByOrder.get(order.id)||[];
       if(items.length){
         items.forEach(item=>{
           const ordered=Number(item.quantity||0),received=Math.min(ordered,receiptsByItem.get(item.id)||0);
-          purchasingFacts.push({date:order.order_date||order.created_at,amount:Number(item.line_total??(Number(item.unit_cost||0)*ordered)),quantity:ordered,received_quantity:received,outstanding_quantity:Math.max(0,ordered-received),transaction:order.id,reference:order.po_number||"—",supplier:order.supplier_name_snapshot||"Supplier unavailable",product:item.product_name_snapshot||"Unnamed product",category:productById.get(item.product_id)?.category||"Uncategorized",purchase_status:order.status||"Unspecified",channel:"Purchasing",receipt_count:operationalReceipts.filter(receipt=>receipt.purchase_order_id===order.id).length});
+          purchasingFacts.push({fact_type:"purchase_order",date:order.order_date||order.created_at,amount:Number(item.line_total??(Number(item.unit_cost||0)*ordered)),quantity:ordered,received_quantity:0,outstanding_quantity:Math.max(0,ordered-received),transaction:order.id,reference:order.po_number||"—",supplier:order.supplier_name_snapshot||"Supplier unavailable",product:item.product_name_snapshot||"Unnamed product",category:productById.get(item.product_id)?.category||"Uncategorized",purchase_status:purchaseRecordStatus(order),channel:"Purchasing"});
         });
       }else{
-        purchasingFacts.push({date:order.order_date||order.created_at,amount:Number(order.total_amount||0),quantity:0,received_quantity:0,outstanding_quantity:0,transaction:order.id,reference:order.po_number||"—",supplier:order.supplier_name_snapshot||"Supplier unavailable",product:"Purchase order total (item detail unavailable)",category:"Uncategorized",purchase_status:order.status||"Unspecified",channel:"Purchasing",receipt_count:operationalReceipts.filter(receipt=>receipt.purchase_order_id===order.id).length});
+        purchasingFacts.push({fact_type:"purchase_order",date:order.order_date||order.created_at,amount:Number(order.total_amount||0),quantity:0,received_quantity:0,outstanding_quantity:0,transaction:order.id,reference:order.po_number||"—",supplier:order.supplier_name_snapshot||"Supplier unavailable",product:"Purchase order total (item detail unavailable)",category:"Uncategorized",purchase_status:purchaseRecordStatus(order),channel:"Purchasing"});
+      }
+    });
+    const receiptItemsByReceipt=new Map();
+    purchaseReceiptItems.forEach(row=>{if(!receiptItemsByReceipt.has(row.receipt_id))receiptItemsByReceipt.set(row.receipt_id,[]);receiptItemsByReceipt.get(row.receipt_id).push(row);});
+    purchaseReceipts.forEach(receipt=>{
+      const parent=receipt.purchase_order_id?allPurchaseOrderById.get(receipt.purchase_order_id):null;
+      const qualifyingParent=receipt.purchase_order_id?includedPurchaseOrderById.get(receipt.purchase_order_id):null;
+      const recordStatus=receipt.is_demo_record===true?"Sample/Demo Receipt":qualifyingParent&&qualifyingParent.is_demo_record!==true?"Operational Receipt":"Unlinked / Non-qualifying Receipt";
+      const supplier=parent?.supplier_name_snapshot||"Supplier unavailable";
+      const lines=receiptItemsByReceipt.get(receipt.id)||[];
+      if(lines.length){
+        lines.forEach(line=>{
+          const poItem=itemsById.get(line.purchase_order_item_id),product=productById.get(line.product_id);
+          purchasingFacts.push({fact_type:"receipt",date:receipt.received_at||receipt.created_at,amount:0,quantity:0,received_quantity:Number(line.quantity_received||0),outstanding_quantity:0,transaction:receipt.id,reference:receipt.receipt_number||"—",supplier,product:line.product_name_snapshot||poItem?.product_name_snapshot||product?.product_name||"Receipt line",category:product?.category||"Uncategorized",purchase_status:recordStatus,channel:"Purchasing"});
+        });
+      }else{
+        purchasingFacts.push({fact_type:"receipt",date:receipt.received_at||receipt.created_at,amount:0,quantity:0,received_quantity:0,outstanding_quantity:0,transaction:receipt.id,reference:receipt.receipt_number||"—",supplier,product:"Receipt record (line detail unavailable)",category:"Uncategorized",purchase_status:recordStatus,channel:"Purchasing"});
       }
     });
     dashboardOlapFacts={sales:salesFacts,inventory:inventoryFacts,purchasing:purchasingFacts,loadedAt:new Date()};
@@ -2896,34 +2914,38 @@ function renderDashboardOlap(){
   const totalAmount=facts.reduce((sum,row)=>sum+(isInventory?0:Number(row.amount||0)),0);
   const totalQuantity=facts.reduce((sum,row)=>sum+Number(row.quantity||0),0);
   const transactionCount=new Set(facts.map(row=>row.transaction)).size;
+  const purchaseOrderCount=isPurchasing?new Set(facts.filter(row=>row.fact_type==="purchase_order").map(row=>row.transaction)).size:0;
+  const receiptCount=isPurchasing?new Set(facts.filter(row=>row.fact_type==="receipt").map(row=>row.transaction)).size:0;
   const set=(id,value)=>{const el=get(id);if(el)el.textContent=value;};
   set("olapMetricOneLabel",metricLabel);set("olapMetricOne",isInventory?totalQuantity.toLocaleString("en-PH")+" units":money(totalAmount));
-  set("olapMetricTwoLabel",isInventory?"Movement Events":isPurchasing?"Purchase Orders":"Transactions");set("olapMetricTwo",transactionCount.toLocaleString("en-PH"));
+  set("olapMetricTwoLabel",isInventory?"Movement Events":isPurchasing?"Purchase Orders":"Transactions");set("olapMetricTwo",(isPurchasing?purchaseOrderCount:transactionCount).toLocaleString("en-PH"));
   set("olapMetricThreeLabel",isInventory?"Products Affected":isPurchasing?"Goods Received":"Units Sold");set("olapMetricThree",isInventory?new Set(facts.map(row=>row.product)).size.toLocaleString("en-PH"):isPurchasing?facts.reduce((sum,row)=>sum+Number(row.received_quantity||0),0).toLocaleString("en-PH"):totalQuantity.toLocaleString("en-PH"));
   set("olapMetricFourLabel",isPurchasing?"Outstanding Quantity": "Fact Records");set("olapMetricFour",isPurchasing?facts.reduce((sum,row)=>sum+Number(row.outstanding_quantity||0),0).toLocaleString("en-PH"):facts.length.toLocaleString("en-PH"));
   const pathText=(state.path||[]).map(p=>olapFormatGroupLabel(p.key,p.level));
   set("olapBreadcrumb",pathText.length?pathText.join("  /  "):"All available dates");
-  set("olapStatus",isPurchasing&&!facts.length?"No verified operational purchasing records yet · sample records excluded":facts.length.toLocaleString("en-PH")+(isPurchasing?" verified purchasing fact records · refreshed ":" fact records · refreshed ")+new Date(dashboardOlapFacts.loadedAt).toLocaleTimeString("en-PH"));
+  set("olapStatus",isPurchasing?purchaseOrderCount+" purchase orders · "+receiptCount+" receipt records · operational, sample/demo, and non-qualifying receipts labelled · refreshed "+new Date(dashboardOlapFacts.loadedAt).toLocaleTimeString("en-PH"):facts.length.toLocaleString("en-PH")+" fact records · refreshed "+new Date(dashboardOlapFacts.loadedAt).toLocaleTimeString("en-PH"));
   const roll=get("olapRollUp");if(roll)roll.disabled=!(state.path||[]).length;
   const rowsMap=new Map(),pivotValues=new Set();
   facts.forEach(row=>{
     const key=olapGroupValue(row,group);
-    if(!rowsMap.has(key))rowsMap.set(key,{key,revenue:0,quantity:0,transactions:new Set(),records:0,pivot:new Map()});
+    if(!rowsMap.has(key))rowsMap.set(key,{key,revenue:0,quantity:0,transactions:new Set(),purchaseOrders:new Set(),records:0,pivot:new Map()});
     const bucket=rowsMap.get(key),pivotKey=pivot==="none"?"Total":String(row[pivot]||"Unspecified");
-    bucket.revenue+=Number(row.amount||0);bucket.quantity+=Number(row.quantity||0);bucket.transactions.add(row.transaction);bucket.records++;
+    bucket.revenue+=Number(row.amount||0);bucket.quantity+=Number(row.quantity||0);bucket.transactions.add(row.transaction);
+    if(row.fact_type==="purchase_order")bucket.purchaseOrders.add(row.transaction);
+    bucket.records++;
     bucket.pivot.set(pivotKey,(bucket.pivot.get(pivotKey)||0)+(isInventory?Number(row.quantity||0):Number(row.amount||0)));
     pivotValues.add(pivotKey);
   });
   const sorted=Array.from(rowsMap.values()).sort((a,b)=>OLAP_TIME_LEVELS.includes(group)?a.key.localeCompare(b.key):(isInventory||isPurchasing?b.quantity-a.quantity:b.revenue-a.revenue));
-  dashboardOlapLastRows=sorted.map(row=>({label:row.key,transactions:row.transactions.size,quantity:row.quantity,revenue:row.revenue,records:row.records}));
+  dashboardOlapLastRows=sorted.map(row=>({label:row.key,transactions:isPurchasing?row.purchaseOrders.size:row.transactions.size,quantity:row.quantity,revenue:row.revenue,records:row.records}));
   const canDrill=OLAP_TIME_LEVELS.includes(group)&&!!olapNextTimeLevel(group);
   set("olapTableTitle",(OLAP_GROUP_LABELS[group]||"Operational")+" Summary");
   const head=get("olapTableHead"),body=get("olapTableRows");
   if(head)head.innerHTML="<tr><th>"+safeText(OLAP_GROUP_LABELS[group]||"GROUP")+"</th><th>"+(isInventory?"MOVEMENT EVENTS":isPurchasing?"PURCHASE ORDERS":"TRANSACTIONS")+"</th><th>"+(isInventory?"NET UNITS":isPurchasing?"ORDERED UNITS":"UNITS SOLD")+"</th><th>"+(isInventory?"NET STOCK CHANGE":isPurchasing?"PURCHASE VALUE":"SALES VALUE")+"</th></tr>";
   if(body)body.innerHTML=sorted.length?sorted.map(row=>{
     const label=olapFormatGroupLabel(row.key,group),drill=canDrill?"<button type='button' class='olap-drill-link' data-olap-drill='"+safeText(row.key)+"' aria-label='Drill down into "+safeText(label)+"'>"+safeText(label)+" ↘</button>":safeText(label);
-    return "<tr><td>"+drill+"</td><td>"+row.transactions.size.toLocaleString("en-PH")+"</td><td>"+row.quantity.toLocaleString("en-PH")+"</td><td>"+(isInventory?safeText((row.quantity>0?"+":"")+row.quantity.toLocaleString("en-PH")+" units"):safeText(money(row.revenue)))+"</td></tr>";
-  }).join(""):"<tr><td colspan='4'>"+(isPurchasing?"No verified operational purchase orders are available. Sample purchasing records are excluded.":"No records match the selected OLAP filters.")+"</td></tr>";
+    return "<tr><td>"+drill+"</td><td>"+(isPurchasing?row.purchaseOrders.size:row.transactions.size).toLocaleString("en-PH")+"</td><td>"+row.quantity.toLocaleString("en-PH")+"</td><td>"+(isInventory?safeText((row.quantity>0?"+":"")+row.quantity.toLocaleString("en-PH")+" units"):safeText(money(row.revenue)))+"</td></tr>";
+  }).join(""):"<tr><td colspan='4'>"+(isPurchasing?"No purchase orders or receipt records match the selected date range and filters.":"No records match the selected OLAP filters.")+"</td></tr>";
   const pivotHead=get("olapPivotHead"),pivotBody=get("olapPivotRows"),pivots=Array.from(pivotValues).sort((a,b)=>a.localeCompare(b));
   set("olapPivotCaption",pivot==="none"?"Choose a pivot column above to compare dimensions.":"Rows: "+(OLAP_GROUP_LABELS[group]||group)+" · Columns: "+(OLAP_GROUP_LABELS[pivot]||pivot));
   if(pivot==="none"){
