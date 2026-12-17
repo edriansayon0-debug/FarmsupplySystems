@@ -2745,7 +2745,7 @@ async function loadDashboardOlapData(requestId) {
     ]);
     if(!isDashboardRequestCurrent(requestId))return;
     const productById=new Map(products.map(row=>[row.id,row]));
-    const staffById=new Map((profiles||[]).map(row=>[row.id,row.full_name||"Unassigned"]));
+    const staffById=new Map((profiles?.data||[]).map(row=>[row.id,row.full_name||"Unassigned"]));
     const lowStockThreshold=Number(inventorySettingsResult?.data?.low_stock_threshold??10);
     const customerById=new Map();
     customers.forEach(row=>{customerById.set(row.id,row);if(row.auth_user_id)customerById.set(row.auth_user_id,row);});
