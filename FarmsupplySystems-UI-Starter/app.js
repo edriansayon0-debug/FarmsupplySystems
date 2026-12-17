@@ -2685,7 +2685,7 @@ async function loadDashboardData(requestId) {
 
 let dashboardOlapFacts = null;
 let dashboardOlapLastRows = [];
-const OLAP_GROUP_LABELS = {year:"Year",quarter:"Quarter",month:"Month",day:"Day",category:"Product Category",product:"Product",unit:"Product Unit",channel:"Sales Channel",payment:"Payment Method",customer_type:"Customer Type",fulfillment:"Fulfillment Method",order_status:"Order Status",payment_status:"Payment Status",staff:"Salesperson",movement:"Movement Type",reason:"Movement Reason",stock_status:"Stock Status",supplier:"Supplier",purchase_status:"Purchase Order Status"};
+const OLAP_GROUP_LABELS = {year:"Year",quarter:"Quarter",month:"Month",day:"Day",category:"Product Category",product:"Product",unit:"Product Unit",channel:"Sales Channel",payment:"Payment Method",customer_type:"Customer Type",fulfillment:"Fulfillment Method",order_status:"Order Status",payment_status:"Payment Status",staff:"Salesperson",movement:"Movement Type",reason:"Movement Reason",stock_status:"Stock Status",supplier:"Supplier",purchase_status:"Purchasing Record / Status"};
 const OLAP_DIMENSIONS = {
   sales:["year","quarter","month","day","category","product","unit","channel","payment","customer_type","fulfillment","order_status","payment_status","staff"],
   products:["year","quarter","month","day","category","product","unit","channel","payment","customer_type"],
@@ -2760,7 +2760,7 @@ async function loadDashboardOlapData(requestId) {
     if(inventorySettingsResult.error)throw inventorySettingsResult.error;
     const [purchaseOrders,purchaseReceipts]=await Promise.all([
       fetchOlapTableRows("purchase_orders","id,supplier_id,supplier_name_snapshot,po_number,order_date,status,total_amount,is_demo_record,created_at","created_at"),
-      fetchOlapTableRows("purchase_order_receipts","id,purchase_order_id,receipt_number,received_at,is_demo_record","created_at")
+      fetchOlapTableRows("purchase_order_receipts","id,purchase_order_id,receipt_number,received_at,is_demo_record,created_at","created_at")
     ]);
     const includedPurchaseOrders=purchaseOrders.filter(row=>!["cancelled","canceled","rejected"].includes(String(row.status||"").toLowerCase()));
     const includedPurchaseOrderIds=includedPurchaseOrders.map(row=>row.id);
@@ -2928,9 +2928,9 @@ function renderDashboardOlap(){
   const rowsMap=new Map(),pivotValues=new Set();
   facts.forEach(row=>{
     const key=olapGroupValue(row,group);
-    if(!rowsMap.has(key))rowsMap.set(key,{key,revenue:0,quantity:0,transactions:new Set(),purchaseOrders:new Set(),records:0,pivot:new Map()});
+    if(!rowsMap.has(key))rowsMap.set(key,{key,revenue:0,quantity:0,received:0,transactions:new Set(),purchaseOrders:new Set(),records:0,pivot:new Map()});
     const bucket=rowsMap.get(key),pivotKey=pivot==="none"?"Total":String(row[pivot]||"Unspecified");
-    bucket.revenue+=Number(row.amount||0);bucket.quantity+=Number(row.quantity||0);bucket.transactions.add(row.transaction);
+    bucket.revenue+=Number(row.amount||0);bucket.quantity+=Number(row.quantity||0);bucket.received+=Number(row.received_quantity||0);bucket.transactions.add(row.transaction);
     if(row.fact_type==="purchase_order")bucket.purchaseOrders.add(row.transaction);
     bucket.records++;
     bucket.pivot.set(pivotKey,(bucket.pivot.get(pivotKey)||0)+(isInventory?Number(row.quantity||0):Number(row.amount||0)));
@@ -2941,11 +2941,11 @@ function renderDashboardOlap(){
   const canDrill=OLAP_TIME_LEVELS.includes(group)&&!!olapNextTimeLevel(group);
   set("olapTableTitle",(OLAP_GROUP_LABELS[group]||"Operational")+" Summary");
   const head=get("olapTableHead"),body=get("olapTableRows");
-  if(head)head.innerHTML="<tr><th>"+safeText(OLAP_GROUP_LABELS[group]||"GROUP")+"</th><th>"+(isInventory?"MOVEMENT EVENTS":isPurchasing?"PURCHASE ORDERS":"TRANSACTIONS")+"</th><th>"+(isInventory?"NET UNITS":isPurchasing?"ORDERED UNITS":"UNITS SOLD")+"</th><th>"+(isInventory?"NET STOCK CHANGE":isPurchasing?"PURCHASE VALUE":"SALES VALUE")+"</th></tr>";
+  if(head)head.innerHTML="<tr><th>"+safeText(OLAP_GROUP_LABELS[group]||"GROUP")+"</th><th>"+(isInventory?"MOVEMENT EVENTS":isPurchasing?"PURCHASE ORDERS":"TRANSACTIONS")+"</th><th>"+(isInventory?"NET UNITS":isPurchasing?"ORDERED UNITS":"UNITS SOLD")+"</th>"+(isPurchasing?"<th>GOODS RECEIVED</th>":"")+"<th>"+(isInventory?"NET STOCK CHANGE":isPurchasing?"PURCHASE VALUE":"SALES VALUE")+"</th></tr>";
   if(body)body.innerHTML=sorted.length?sorted.map(row=>{
     const label=olapFormatGroupLabel(row.key,group),drill=canDrill?"<button type='button' class='olap-drill-link' data-olap-drill='"+safeText(row.key)+"' aria-label='Drill down into "+safeText(label)+"'>"+safeText(label)+" ↘</button>":safeText(label);
-    return "<tr><td>"+drill+"</td><td>"+(isPurchasing?row.purchaseOrders.size:row.transactions.size).toLocaleString("en-PH")+"</td><td>"+row.quantity.toLocaleString("en-PH")+"</td><td>"+(isInventory?safeText((row.quantity>0?"+":"")+row.quantity.toLocaleString("en-PH")+" units"):safeText(money(row.revenue)))+"</td></tr>";
-  }).join(""):"<tr><td colspan='4'>"+(isPurchasing?"No purchase orders or receipt records match the selected date range and filters.":"No records match the selected OLAP filters.")+"</td></tr>";
+    return "<tr><td>"+drill+"</td><td>"+(isPurchasing?row.purchaseOrders.size:row.transactions.size).toLocaleString("en-PH")+"</td><td>"+row.quantity.toLocaleString("en-PH")+"</td>"+(isPurchasing?"<td>"+row.received.toLocaleString("en-PH")+"</td>":"")+"<td>"+(isInventory?safeText((row.quantity>0?"+":"")+row.quantity.toLocaleString("en-PH")+" units"):safeText(money(row.revenue)))+"</td></tr>";
+  }).join(""):"<tr><td colspan='"+(isPurchasing?5:4)+"'>"+(isPurchasing?"No purchase orders or receipt records match the selected date range and filters.":"No records match the selected OLAP filters.")+"</td></tr>";
   const pivotHead=get("olapPivotHead"),pivotBody=get("olapPivotRows"),pivots=Array.from(pivotValues).sort((a,b)=>a.localeCompare(b));
   set("olapPivotCaption",pivot==="none"?"Choose a pivot column above to compare dimensions.":"Rows: "+(OLAP_GROUP_LABELS[group]||group)+" · Columns: "+(OLAP_GROUP_LABELS[pivot]||pivot));
   if(pivot==="none"){
