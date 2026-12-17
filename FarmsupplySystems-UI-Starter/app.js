@@ -882,7 +882,7 @@ async function renderPurchasingPage() {
     modal.hidden = false;
     modal.querySelector("#poViewTitle").textContent = record.po_number;
     const grid = modal.querySelector("#poDetailGrid");
-    [["Supplier",record.supplier_name_snapshot],["Order Date",formatDate(record.order_date)],["Expected Delivery",formatDate(record.expected_delivery_date)],["Status",statusLabel(record.status)],["Record Type","Demo · Internal Only"],["Notes",record.notes || "No notes"]].forEach(([label,value])=>{
+    [["Supplier",record.supplier_name_snapshot],["Order Date",formatDate(record.order_date)],["Expected Delivery",formatDate(record.expected_delivery_date)],["Status",statusLabel(record.status)],["Record Type","Internal Record"],["Notes",record.notes || "No notes"]].forEach(([label,value])=>{
       const item=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
       dt.textContent=label;dd.textContent=value;item.append(dt,dd);grid.appendChild(item);
     });
