@@ -2903,7 +2903,7 @@ function renderDashboardOlap(){
   set("olapMetricFourLabel",isPurchasing?"Outstanding Quantity": "Fact Records");set("olapMetricFour",isPurchasing?facts.reduce((sum,row)=>sum+Number(row.outstanding_quantity||0),0).toLocaleString("en-PH"):facts.length.toLocaleString("en-PH"));
   const pathText=(state.path||[]).map(p=>olapFormatGroupLabel(p.key,p.level));
   set("olapBreadcrumb",pathText.length?pathText.join("  /  "):"All available dates");
-  set("olapStatus",facts.length.toLocaleString("en-PH")+" fact records · refreshed "+new Date(dashboardOlapFacts.loadedAt).toLocaleTimeString("en-PH"));
+  set("olapStatus",isPurchasing&&!facts.length?"No verified operational purchasing records yet · sample records excluded":facts.length.toLocaleString("en-PH")+(isPurchasing?" verified purchasing fact records · refreshed ":" fact records · refreshed ")+new Date(dashboardOlapFacts.loadedAt).toLocaleTimeString("en-PH"));
   const roll=get("olapRollUp");if(roll)roll.disabled=!(state.path||[]).length;
   const rowsMap=new Map(),pivotValues=new Set();
   facts.forEach(row=>{
@@ -2923,7 +2923,7 @@ function renderDashboardOlap(){
   if(body)body.innerHTML=sorted.length?sorted.map(row=>{
     const label=olapFormatGroupLabel(row.key,group),drill=canDrill?"<button type='button' class='olap-drill-link' data-olap-drill='"+safeText(row.key)+"' aria-label='Drill down into "+safeText(label)+"'>"+safeText(label)+" ↘</button>":safeText(label);
     return "<tr><td>"+drill+"</td><td>"+row.transactions.size.toLocaleString("en-PH")+"</td><td>"+row.quantity.toLocaleString("en-PH")+"</td><td>"+(isInventory?safeText((row.quantity>0?"+":"")+row.quantity.toLocaleString("en-PH")+" units"):safeText(money(row.revenue)))+"</td></tr>";
-  }).join(""):"<tr><td colspan='4'>No records match the selected OLAP filters.</td></tr>";
+  }).join(""):"<tr><td colspan='4'>"+(isPurchasing?"No verified operational purchase orders are available. Sample purchasing records are excluded.":"No records match the selected OLAP filters.")+"</td></tr>";
   const pivotHead=get("olapPivotHead"),pivotBody=get("olapPivotRows"),pivots=Array.from(pivotValues).sort((a,b)=>a.localeCompare(b));
   set("olapPivotCaption",pivot==="none"?"Choose a pivot column above to compare dimensions.":"Rows: "+(OLAP_GROUP_LABELS[group]||group)+" · Columns: "+(OLAP_GROUP_LABELS[pivot]||pivot));
   if(pivot==="none"){
