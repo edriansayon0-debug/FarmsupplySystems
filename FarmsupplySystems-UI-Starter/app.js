@@ -2734,7 +2734,7 @@ async function loadDashboardOlapData(requestId) {
       fetchOlapTableRows("pos_sales","id,sale_number,customer_id,customer_name,total_amount,created_by,created_at,payment_method","created_at"),
       fetchOlapTableRows("inventory_stock_movements","id,product_id,movement_type,quantity,quantity_change,created_at,product_name_snapshot,product_code_snapshot,unit_snapshot,reason_code,reference_number","created_at"),
       fetchOlapTableRows("organization_customers","id,auth_user_id,customer_type,full_name,business_name,status","created_at"),
-      fetchOlapTableRows("profiles","id,full_name","created_at"),
+      supabase.from("profiles").select("id,full_name"),
       supabase.from("organization_inventory_settings").select("low_stock_threshold").eq("organization_id",ORG_ID).maybeSingle(),
       fetchOlapTableRows("products","id,product_name,product_code,category,unit,stock_quantity","created_at")
     ]);
